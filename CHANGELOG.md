@@ -4,6 +4,14 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.003] — 2026-12-22
+
+### Added
+- `tests/`: automatic tests of the four games and the Firefighter relay, run on GitHub at each push and required before a release
+
+### Changed
+- Firefighter and Flood City ship their own copy of Three.js r160 (`vendor/three/`) instead of loading it from unpkg
+
 ## [2026.12.002] — 2026-12-22
 
 ### Removed

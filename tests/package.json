@@ -1,0 +1,14 @@
+{
+  "name": "minigames-tests",
+  "version": "1.0.0",
+  "description": "Automatic checks run before each MiniGames release",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "dependencies": {
+    "playwright": "1.63.0",
+    "ws": "8.23.4"
+  }
+}
