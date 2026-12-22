@@ -30,6 +30,7 @@ function newCode() {
 }
 function send(ws, obj) { if (ws.readyState === 1) ws.send(typeof obj === 'string' ? obj : JSON.stringify(obj)); }
 function cleanName(s) { return String(s || '').replace(/[<>&"'`\u0000-\u001f]/g, '').trim().slice(0, 16) || 'Pompier'; }
+const isObj = m => !!m && typeof m === 'object' && !Array.isArray(m);   // JSON.parse accepte aussi null, 3, "x"…
 const token = () => crypto.randomBytes(12).toString('hex');
 function peers(room) {
   // triés par numéro : les couleurs des joueurs restent stables même après une reconnexion
@@ -74,11 +75,15 @@ try { scores = JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')) || {}; } catch (
 let saveT = null;
 function saveScores() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
+  saveT = setTimeout(writeScores, 2000);
+}
+function writeScores() {
+    clearTimeout(saveT); saveT = null;
     try { fs.mkdirSync(path.dirname(SCORES_FILE), { recursive: true }); const tmp = SCORES_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(scores)); fs.renameSync(tmp, SCORES_FILE); }
     catch (e) { console.error('scores: écriture impossible', e.message); }
-  }, 2000);
 }
+// Arrêt du conteneur : on écrit les scores en attente avant de sortir
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { if (saveT) writeScores(); process.exit(0); });
 const lastPost = new Map();   // anti-spam : un envoi toutes les 15 s par adresse
 function json(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }); res.end(JSON.stringify(obj)); }
 function handleScores(req, res, q) {
@@ -92,7 +97,8 @@ function handleScores(req, res, q) {
   let body = '';
   req.on('data', c => { body += c; if (body.length > 4000) req.destroy(); });
   req.on('end', () => {
-    let m; try { m = JSON.parse(body); } catch (_) { return json(res, 400, { error: 'json' }); }
+    let m; try { m = JSON.parse(body); } catch (_) { m = null; }
+    if (!isObj(m)) return json(res, 400, { error: 'json' });
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const now = Date.now();
     if (now - (lastPost.get(ip) || 0) < 15000) return json(res, 429, { error: 'Patiente quelques secondes avant de publier un autre score' });
@@ -129,6 +135,7 @@ wss.on('connection', ws => {
   ws.on('message', (raw, isBin) => {
     if (isBin) return;
     let m; try { m = JSON.parse(raw); } catch (_) { return; }
+    if (!isObj(m)) return;
     const room = ws.room;
     if (m.t === 'create' && !room) {
       if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'error', msg: 'Serveur plein, réessaie plus tard' });
@@ -142,6 +149,12 @@ wss.on('connection', ws => {
     if (m.t === 'join' && !room) {
       const r = rooms.get(String(m.code || '').toUpperCase().trim());
       if (!r) return send(ws, { t: 'error', msg: 'Salon introuvable : vérifie le code' });
+      // coupure réseau franche : l'ancienne connexion peut sembler vivante jusqu'à 40 s.
+      // Le jeton prouve que c'est le même joueur, la nouvelle connexion remplace l'ancienne.
+      if (m.token) for (const o of r.players.values()) if (o.pid !== r.host && o.token === String(m.token)) {
+        send(o, { t: 'closed', why: 'Partie reprise depuis une autre connexion' });
+        leave(o, false); o.terminate(); break;
+      }
       // retour d'un joueur déconnecté : il reprend sa place grâce à son jeton
       if (m.token) for (const [id, a] of r.away) if (a.token === String(m.token)) {
         clearTimeout(a.timer); r.away.delete(id);

@@ -209,8 +209,6 @@
   .gar-it .gok { color: #9fe39f; font-weight: 700; font-size: 0.85em; }
   .fbtn.evb { border-color: rgba(179,136,255,0.45); }
   .fbtn.evb.active { border-color: #b388ff; background: rgba(179,136,255,0.25); box-shadow: 0 0 0 1px #b388ff inset; }
-  #qpill { margin: -14px 0 18px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.8); font: 600 0.8em Inter, sans-serif; cursor: pointer; }
-  #qpill:hover { background: rgba(255,140,60,0.2); }
   .specnote { padding: 10px 16px; font-size: 0.85em; color: rgba(255,255,255,0.85); }
   .mp-specs { margin-top: 8px; font-size: 0.85em; color: rgba(255,255,255,0.7); }
   .lb-art { background: linear-gradient(135deg, #f9a825, #6a1b9a); }
@@ -542,7 +540,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.11.001";
+const GAME_VERSION = "2026.11.001-c1";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Firefighter v" + GAME_VERSION);
@@ -3108,7 +3106,7 @@ function checkEnd() {
 }
 function endGame(win, why) {
   gameOver = true;
-  if (MP.isHost) { if (MP.players.length > 1) MP.send(mpMakeSnap()); MP.lastEnd = { win, why: why || '' }; MP.send({ k: 'end', win, why: why || '', stats, elapsed, pst: MP.pst }); }
+  if (MP.isHost) { if (mpAudience()) MP.send(mpMakeSnap()); MP.lastEnd = { win, why: why || '' }; MP.send({ k: 'end', win, why: why || '', stats, elapsed, pst: MP.pst }); }
   const fp = Math.round(forestBurnedPct());
   const score = Math.max(0, Math.round((stats.score + Math.min(elapsed, 900) * 2 + (stats.buildTotal - stats.lost) * 10 - fp * 15 - stats.victims * 150) * (nightMode ? 1.3 : 1)));
   stats.final = score;
@@ -3553,6 +3551,8 @@ function mpPreviewRoles(mapId, pids, shared) {
 }
 
 // ─── Connexion ─────────────────────────────────────────────────
+// Quelqu'un reçoit-il la partie de l'hôte ? (autre joueur ou spectateur)
+function mpAudience() { return MP.players.length > 1 || (MP.specs || []).length > 0; }
 function mpConnect(first, rejoin) {
   if (MP.ws) { try { MP.ws.close(); } catch (_) { /* déjà fermé */ } }
   mpError('');
@@ -3560,7 +3560,7 @@ function mpConnect(first, rejoin) {
   try { ws = new WebSocket(MP.url()); } catch (e) { mpError('Connexion impossible au serveur de jeu en ligne'); return; }
   MP.ws = ws;
   ws.onopen = () => ws.send(JSON.stringify(first));
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } mpOnServer(m); };
+  ws.onmessage = e => { if (MP.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch (_) { return; } mpOnServer(m); };
   ws.onerror = () => { if (MP.ws === ws && !MP.code) mpError('Serveur multijoueur injoignable. Réessaie dans un instant.'); };
   ws.onclose = () => {
     if (MP.ws !== ws) return;
@@ -3603,7 +3603,7 @@ function mpOnServer(m) {
   if (m.t === 'peers') {
     const before = MP.players.map(p => p.id).join();
     MP.players = m.players; MP.host = m.host; MP.locked = m.locked; MP.specs = m.specs || [];
-    if (MP.isHost && before !== MP.players.map(p => p.id).join()) mpSendCfg();
+    if (MP.id === MP.host && before !== MP.players.map(p => p.id).join()) mpSendCfg();
     mpRender(); updateMpBar(); return;
   }
   if (m.t === 'left') {
@@ -3930,8 +3930,8 @@ function mpFrame(dt, t) {
       }
     }
     MP.snapAcc += dt;
-    if (MP.snapAcc >= MP_SNAP && MP.players.length > 1) { MP.snapAcc = 0; MP.send(mpMakeSnap()); }
-    else if (MP.players.length <= 1) { MP.outFlash = []; MP.events = []; }
+    if (MP.snapAcc >= MP_SNAP && mpAudience()) { MP.snapAcc = 0; MP.send(mpMakeSnap()); }
+    else if (!mpAudience()) { MP.outFlash = []; MP.events = []; }
   } else {
     // joueurs : lissage des véhicules vers la dernière position reçue, effets locaux
     const kk = 1 - Math.exp(-dt * 10);
@@ -4090,20 +4090,6 @@ function updateMpBar() {
 }
 
 // ─── Tuile de l'accueil ────────────────────────────────────────
-function mpHomeCard(box) {
-  const card = document.createElement('div');
-  card.className = 'map-card glass mp-card';
-  card.innerHTML = `
-    <div class="art mp-art"><span class="mp-ppl">👩‍🚒🧑‍🚒</span><span class="mp-net">📡</span></div>
-    <div class="body">
-      <div class="top"><h3>Multijoueur</h3><span class="badge bmp">👥 Coop 2-4</span></div>
-      <div class="desc">En ligne avec un code de salon : jusqu'à 4 pompiers, chacun sa ville et sa caserne sur une carte géante, avions communs. Renforts, feu frontière, messages rapides et bilan par joueur.</div>
-      <button class="play">▶ Jouer à plusieurs</button>
-    </div>`;
-  const go = e => { if (e) e.stopPropagation(); mpOpen(); };
-  card.querySelector('.play').onclick = go; card.onclick = go;
-  box.appendChild(card);
-}
 (function mpInitDom() {
   const ov = document.createElement('div');
   ov.id = 'mp-overlay'; ov.innerHTML = '<div id="mp-panel" class="glass"></div>';
@@ -4115,7 +4101,7 @@ function mpHomeCard(box) {
 
 // L'hôte change d'onglet : le navigateur gèle la simulation, on met donc la partie en pause pour tous
 document.addEventListener('visibilitychange', () => {
-  if (!MP.isHost || !currentMap || gameOver || MP.players.length < 2) return;
+  if (!MP.isHost || !currentMap || gameOver || !mpAudience()) return;
   if (document.hidden && !paused) {
     paused = true; MP.hiddenPause = true;
     MP.outFlash.push(['⏸ L\'hôte a changé d\'onglet : partie en pause', 3000]);
@@ -4427,20 +4413,21 @@ function mpReportHtml() {
 // ─── Reconnexion ───────────────────────────────────────────────
 // Le relais garde la place d'un joueur déconnecté 2 minutes ; on revient avec le jeton du salon.
 const SESS_KEY = 'mpsess';
+const MP_REJOIN_MAX = 25;   // environ 2 minutes d'essais, comme la place gardée par le relais
 function mpSaveSess(m) { store.set(SESS_KEY, { code: m.code, id: m.id, token: m.token, t: Date.now() }); }
 function mpSess() { const s = store.get(SESS_KEY, null); return s && Date.now() - s.t < 3 * 60 * 1000 ? s : null; }
 function mpTryRejoin() {
   const s = mpSess();
-  if (!s || s.code !== MP.code || MP.rejoinTry >= 6) return false;
+  if (!s || s.code !== MP.code || MP.rejoinTry >= MP_REJOIN_MAX) return false;
   MP.rejoinTry++;
-  mpPauseText(`🔌 Connexion perdue — reconnexion (${MP.rejoinTry}/6)…`);
-  setTimeout(() => mpConnect({ t: 'join', code: s.code, name: mpName() || 'Pompier', token: s.token }, true), 1500 + 500 * MP.rejoinTry);
+  mpPauseText(`🔌 Connexion perdue — reconnexion (${MP.rejoinTry}/${MP_REJOIN_MAX})…`);
+  setTimeout(() => mpConnect({ t: 'join', code: s.code, name: mpName() || 'Pompier', token: s.token }, true), Math.min(5000, 1500 + 500 * MP.rejoinTry));
   return true;
 }
 // L'hôte renvoie tout à un joueur revenu : départ, flotte, état complet
 function mpResync(pid) {
-  if (!MP.isHost) return;
-  if (!currentMap || !MP.lastStart) { mpSendCfg(); return; }
+  if (MP.id !== MP.host) return;
+  if (!MP.active || !currentMap || !MP.lastStart) { mpSendCfg(); return; }
   MP.send(MP.lastStart, pid);
   MP.send({ k: 'own', owners: MP.owners }, pid);
   MP.send(mpMakeSnap(true), pid);
@@ -4468,7 +4455,11 @@ function coopFrame(dt, t) {
   if (MP.isHost) mpSyncHelpFx(MP.helps);
   for (const fx of MP.helpFx.values()) { const s = 1 + 0.25 * Math.sin(t * 6); fx.ring.scale.set(s, s, s); fx.sp.position.y = 3.2 + 0.3 * Math.sin(t * 4); }
   mpBarAcc += dt;
-  if (mpBarAcc > 1) { mpBarAcc = 0; updateMpBar(); renderFeed(); }
+  if (mpBarAcc > 1) {
+    mpBarAcc = 0; updateMpBar(); renderFeed();
+    // tant qu'on est connecté, la session reste valable (elle expire 3 min après la coupure, pas après l'arrivée)
+    if (MP.ws && MP.ws.readyState === 1) { const s = store.get(SESS_KEY, null); if (s && s.code === MP.code) mpSaveSess(s); }
+  }
 }
 
 
@@ -4787,21 +4778,6 @@ function upgradeFleet(fleet) {
   for (const t of ['fpt', 'ccf', 'helico']) if (up[t] && f[t] !== undefined) f[t] = (f[t] || 0) + 1;
   return f;
 }
-function garageCard(box) {
-  const card = document.createElement('div');
-  card.className = 'map-card glass garage-card';
-  const n = Object.keys(ownedUp()).length;
-  card.innerHTML = `
-    <div class="art garage-art"><span>🔧</span></div>
-    <div class="body">
-      <div class="top"><h3>Caserne</h3><span class="badge bgar">💰 ${credits()}</span></div>
-      <div class="desc">Dépense les crédits gagnés en mission (score ÷ 10) : camions en plus, citernes, moteurs, protection, remplissage. ${n} amélioration${n > 1 ? 's' : ''} sur ${UPGRADES.length}. Valable en solo.</div>
-      <button class="play">🔧 Améliorer la caserne</button>
-    </div>`;
-  const go = e => { if (e) e.stopPropagation(); openGarage(); };
-  card.querySelector('.play').onclick = go; card.onclick = go;
-  box.appendChild(card);
-}
 function openGarage() {
   let ov = $('#garage-overlay');
   if (!ov) { ov = document.createElement('div'); ov.id = 'garage-overlay'; ov.innerHTML = '<div id="garage-panel" class="glass"></div>'; document.body.appendChild(ov); ov.onclick = e => { if (e.target === ov) ov.classList.remove('show'); }; }
@@ -4884,7 +4860,6 @@ function cycleQuality() {
   store.set('quality', quality);
   applyQuality(true);
   flash(`⚙️ Qualité graphique : ${Q().label}`, 1600);
-  const pill = $('#qpill'); if (pill) pill.textContent = `⚙️ Graphismes : ${Q().label}`;
 }
 // Ça rame ? On le propose une fois par session
 const fpsMon = { t: 0, n: 0, told: false };
@@ -4895,14 +4870,6 @@ function wave3Frame(dt) {
     if (fpsMon.n / fpsMon.t < 24) { fpsMon.told = true; flash(`⚙️ Ça rame ? Touche Q : qualité graphique plus légère (actuelle : ${Q().label})`, 4000); }
     fpsMon.t = 0; fpsMon.n = 0;
   }
-}
-function qualityPill() {
-  const h = $('#home'); if (!h || $('#qpill')) return;
-  const b = document.createElement('button'); b.id = 'qpill';
-  b.textContent = `⚙️ Graphismes : ${Q().label}`;
-  b.title = 'Haute : tout · Moyenne : résolution normale, 60 % des arbres · Basse : sans ombres, 35 % des arbres (touche Q en partie)';
-  b.onclick = cycleQuality;
-  h.insertBefore(b, $('#map-cards'));
 }
 
 // ─── Mode spectateur ───────────────────────────────────────────
@@ -4950,20 +4917,6 @@ function bindPublish(panel) {
   };
 }
 // Tuile et fenêtre du classement
-function leaderCard(box) {
-  const card = document.createElement('div');
-  card.className = 'map-card glass lb-card';
-  card.innerHTML = `
-    <div class="art lb-art"><span>🏆</span></div>
-    <div class="body">
-      <div class="top"><h3>Classement</h3><span class="badge blb">🌍 En ligne</span></div>
-      <div class="desc">Les meilleurs scores de tous les joueurs, par carte et par niveau, en solo et en coopération. Publie le tien depuis l'écran de fin de mission.</div>
-      <button class="play">🏆 Voir le classement</button>
-    </div>`;
-  const go = e => { if (e) e.stopPropagation(); openLeaders(); };
-  card.querySelector('.play').onclick = go; card.onclick = go;
-  box.appendChild(card);
-}
 const lbSel = { map: 'village', level: 1, mode: 'solo' };
 async function openLeaders() {
   let ov = $('#lb-overlay');

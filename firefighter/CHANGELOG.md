@@ -2,6 +2,24 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.11.001-c1] — 2026-12-22
+
+### Security
+- Relay: a valid JSON message that is not an object (such as `null`), sent over the WebSocket or to `POST /scores`, crashed the server and ended every game in progress; such messages are now ignored
+- Relay: `ws` updated to 8.23.4 (memory exhaustion, GHSA-37g9-w4hg-h9qr)
+
+### Fixed
+- Co-op reconnection:
+  - after a sudden network loss, the player was refused for up to 40 s, until the relay noticed the old connection was dead; the new connection now replaces it
+  - a place could only be recovered during the first 3 minutes of a game; the session now stays valid as long as the player is connected
+  - the game keeps trying for about 2 minutes, as long as the relay keeps the place, instead of about 20 s
+- A player or spectator joining a room now sees the map, level and options the host had already chosen
+- A spectator watching a host who plays alone now receives the game (the screen stayed at 0 s)
+- Relay: scores published just before the server stops are saved
+
+### Removed
+- Unused code of the previous home screen
+
 ## [2026.11.001] — 2026-11-01
 
 ### Changed
