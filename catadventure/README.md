@@ -4,51 +4,25 @@
 
 ## Version
 
-Current version: **2026.09.001-c2**
+Current version: **2026.09.001-c3**
 
 This game lives in the [MiniGames](../README.md) repository, in the `catadventure/` folder.
 
 [See all releases on GitHub](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `catadventure-`)
 
-## Installation and deployment
+## Run and deploy
 
-### Prerequisites
-
-- Docker and Docker Compose
-- A Traefik reverse proxy with a `traefik-public` network (for production deployment)
-
-### Local launch
+Static files, no build step and no dependency. Play it at <https://games.cloudfr.net/catadventure/>, or serve the folder:
 
 ```bash
-docker compose up -d
+python3 -m http.server 8080   # → http://localhost:8080/catadventure/ from the repository root
 ```
 
-The game is served by Nginx on port **8004** (overridable via the `PORT` environment variable).
-
-### Production deployment
-
-The `docker-compose.yml` is preconfigured for Traefik with Let's Encrypt on the `catadventure.cloudfr.net` domain. Adjust the domain in the Traefik labels if needed.
-
-```bash
-# Override the port if needed
-PORT=8080 docker compose up -d
-```
-
-## Configuration
-
-| Variable   | Default value | Description                |
-|------------|---------------|----------------------------|
-| `PORT`     | `8004`        | Nginx listen port          |
-
-A `.env.example` file is provided — copy it to `.env` to customize.
-
-### Dependencies
-
-No external dependency. The Docker image is based on `nginx:alpine`. The game runs in the browser on the client side (Canvas + JavaScript).
+To deploy, copy `index.html`, `version.json` and `preview.png` to any web server. The last version with a standalone Docker setup is the tag `catadventure-2026.09.001-c2`.
 
 ## Usage
 
-Open your browser at `http://localhost:8004`. Controls:
+Controls:
 
 - **Left/right arrows** or **A/D**: move
 - **Up arrow**, **W** or **Space**: jump
@@ -61,37 +35,9 @@ Goal: collect fish, level up, explore the city and its sewers.
 
 ## Update
 
-The game embeds a browser-side update client: on load, it compares the deployed version (`version.json`, generated at Docker build time from the `VERSION` file) with the latest GitHub release. If a newer version exists, a toast notification appears and a modal shows the cumulative changelog of all intermediate versions.
+The game embeds a browser-side update client. On load and every hour, it compares its own version with this repository's releases (`catadventure-` tags) and shows a toast and the changelog of every newer version. « Mettre à jour maintenant » reloads the page once the server has the new version (`version.json`). The optional auto-update does the same from the title screen, never during a game.
 
-GitHub API results are cached in the browser (localStorage, 6h TTL) to respect the 60 requests per hour limit.
-
-### Manual update (server)
-
-```bash
-cd /opt/catadventure   # or the installation directory
-bash update.sh
-```
-
-The script:
-1. Fetches remote tags (`git fetch --tags`)
-2. Finds the latest tag in `YEAR.MONTH.NNN` format
-3. Checks out the tag
-4. Rebuilds and restarts the container (`docker compose up -d --build`)
-
-Check-only mode:
-
-```bash
-bash update.sh --check   # exit 0 = update available, exit 1 = already up to date
-```
-
-### Automatic update (cron)
-
-The image is built locally, not pulled from a registry, so image watchers such as Watchtower cannot update it. Use `update.sh` from cron:
-
-```bash
-# Check every hour, update if needed
-0 * * * * cd /opt/catadventure && bash update.sh --check && bash update.sh
-```
+`version.json`, `VERSION` and `APP_VERSION` in `index.html` must carry the same version and be deployed together. GitHub results are cached for one hour in the browser.
 
 ## Development cost (LLM)
 

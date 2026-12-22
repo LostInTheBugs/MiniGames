@@ -2348,7 +2348,7 @@ fitScreen();
 #update-modal .btn-later:hover { background:#555; }
 #update-modal .auto-label { display:flex; align-items:center; gap:6px; font-size:13px; color:#aaa; cursor:pointer; margin-top:6px; }
 #update-modal .auto-label input { cursor:pointer; }
-#update-modal .update-cmd { margin-top:12px; padding:10px; background:#0d0d1a; border-radius:8px; font-family:monospace; font-size:12px; color:#aaa; word-break:break-all; }
+#update-modal .update-cmd { margin-top:12px; padding:10px; background:#0d0d1a; border-radius:8px; font-size:13px; color:#ccc; }
 </style>
 
 <div id="update-toast">
@@ -2368,7 +2368,7 @@ fitScreen();
     </div>
     <label class="auto-label">
       <input type="checkbox" id="auto-update-cb">
-      Mises à jour automatiques
+      Mises à jour automatiques (à l'écran titre)
     </label>
     <div class="update-cmd" id="update-cmd-block" style="display:none"></div>
   </div>
@@ -2387,7 +2387,8 @@ fitScreen();
   const CACHE_TTL = 60 * 60 * 1000; // 1 heure (~ aligné sur le check horaire)
   const AUTO_UPDATE_KEY = 'catadv_auto_update';
 
-  let APP_VERSION = null;
+  const APP_VERSION = '2026.09.001-c3'; // version de CETTE page ; identique à version.json au déploiement
+  let servedVersion = null;              // version installée sur le serveur (version.json)
   let latestRelease = null;
   let newerReleases = [];
   let dismissedVersion = null;  // dernière version dont le toast a été fermé
@@ -2441,15 +2442,14 @@ fitScreen();
   }
 
   // --- Fetch version.json ---
-  function fetchAppVersion() {
-    return fetch('version.json?' + Date.now()) // relatif : marche à la racine (Docker) comme sous /catadventure/ (hub)
+  function fetchServedVersion() {
+    return fetch('version.json?' + Date.now(), { cache: 'no-store' }) // relatif : dossier du jeu, pas la racine du site
       .then(function(r) { return r.json(); })
-      .then(function(data) { APP_VERSION = data.version; })
-      .catch(function() {
-        // Fallback: try meta tag or hardcoded
-        APP_VERSION = '2026.09.001-c2';
-      });
+      .then(function(data) { servedVersion = data.version; })
+      .catch(function() { /* hors ligne ou fichier absent : on garde la dernière valeur connue */ });
   }
+  // Le serveur a-t-il déjà une version plus récente que cette page ?
+  function readyToReload() { return !!servedVersion && isNewer(servedVersion, APP_VERSION); }
 
   // --- Fetch releases from GitHub ---
   function fetchReleases() {
@@ -2548,34 +2548,27 @@ fitScreen();
   }
 
   function triggerUpdate() {
-    var cmdBlock = document.getElementById('update-cmd-block');
-    cmdBlock.style.display = 'block';
-    cmdBlock.textContent = 'Exécutez sur le serveur : cd /opt/catadventure && bash update.sh';
-    // If an auto-update mechanism is in place, the update will be picked up.
-    // Poll for new version after a delay.
-    setTimeout(function() {
-      fetch('/version.json?' + Date.now())
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (compareVersions(data.version, APP_VERSION) > 0) {
-            closeUpdateModal();
-            dismissToast();
-            location.reload();
-          }
-        })
-        .catch(function() {});
-    }, 5000);
+    var msg = document.getElementById('update-cmd-block');
+    msg.style.display = 'block';
+    msg.textContent = 'Vérification…';
+    fetchServedVersion().then(function() {
+      if (readyToReload()) { location.reload(); return; }
+      msg.textContent = "Cette version est publiée, mais pas encore installée sur ce serveur. Réessaie un peu plus tard.";
+    });
   }
 
   function toggleAutoUpdate(enabled) {
     try { localStorage.setItem(AUTO_UPDATE_KEY, enabled ? '1' : '0'); } catch(e) {}
-    // Try to POST to auto-update endpoint if available
+    autoUpdate();
+  }
+
+  // Mise à jour automatique : à l'écran titre seulement, une seule fois par version (jamais de boucle)
+  function autoUpdate() {
     try {
-      fetch('/api/auto-update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: enabled })
-      }).catch(function() {});
+      if (localStorage.getItem(AUTO_UPDATE_KEY) !== '1' || !readyToReload() || state !== 'TITLE') return;
+      if (localStorage.getItem(AUTO_UPDATE_KEY + '_tried') === servedVersion) return;
+      localStorage.setItem(AUTO_UPDATE_KEY + '_tried', servedVersion);
+      location.reload();
     } catch(e) {}
   }
 
@@ -2588,7 +2581,8 @@ fitScreen();
 
   // --- Main check flow ---
   function checkForUpdates() {
-    fetchAppVersion().then(function() {
+    fetchServedVersion().then(function() {
+      autoUpdate();
       return fetchReleases();
     }).then(function(releases) {
       if (!releases) return;
@@ -2635,6 +2629,7 @@ fitScreen();
   // Run after a short delay so the page is ready
   setupEventListeners();
   setTimeout(checkForUpdates, 2000);            // check initial au chargement
+  setInterval(autoUpdate, 5000);                // en attente du retour à l'écran titre
   setInterval(checkForUpdates, 3600 * 1000);    // re-vérification toutes les heures
 })();
 </script>

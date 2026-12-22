@@ -5,6 +5,16 @@ Tous les changements notables de ce projet sont documentés ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le versionnement suit le schéma ANNEE.MM.NNN.
 
+## [2026.09.001-c3] — 2026-12-22
+
+### Fixed
+- Update window: the « Mettre à jour maintenant » button looked for the version at the root of the site and told players to run a server script; it now reloads the page when the new version is installed, or says it is not there yet
+- Auto-update: the box had no effect; it now reloads the game from the title screen, never during a game
+- A page left open now notices that a newer version was installed
+
+### Removed
+- Standalone Docker deployment (`Dockerfile`, `docker-compose.yml`, `nginx.conf`, `update.sh`, `.env.example`): the game is only served from the games hub
+
 ## [2026.09.001-c2] — 2026-10-25
 
 ### Fixed

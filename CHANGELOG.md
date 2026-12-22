@@ -4,6 +4,11 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.002] — 2026-12-22
+
+### Removed
+- CatAdventure: standalone Docker deployment; all games are served from the hub
+
 ## [2026.12.001] — 2026-12-22
 
 ### Added
