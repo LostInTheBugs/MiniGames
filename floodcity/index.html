@@ -94,6 +94,8 @@
   }
   #wave-banner .wb-pill.alert .wb-prog-fill { background: #ff8a65; }
 
+  #sound-btn { position: fixed; right: 16px; bottom: 16px; z-index: 55; width: 40px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(10,15,30,0.75); color: #fff; font-size: 17px; cursor: pointer; }
+  #sound-btn:hover { background: rgba(40,80,140,0.8); }
   /* ── Build toolbar ────────────────────────────────────── */
   #build-toolbar {
     position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); /* ajusté en JS au-dessus de #controls */
@@ -1100,6 +1102,7 @@
 <kbd>T</kbd> Tranchée &nbsp;|&nbsp;
 <kbd>E</kbd> Tourner &nbsp;|&nbsp;
 <kbd>N</kbd> Jour/Nuit &nbsp;|&nbsp;
+<kbd>S</kbd> Son &nbsp;|&nbsp;
 <kbd>H</kbd><kbd>?</kbd> Aide &nbsp;|&nbsp;
 <kbd>R</kbd> Recommencer &nbsp;|&nbsp;
 <kbd>M</kbd> Menu
@@ -1156,13 +1159,18 @@
   </div>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
+<script>
+// Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
+// le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
+(function () {
+  const web = location.protocol !== 'file:', base = 'https://unpkg.com/three@0.160.0/';
+  const m = document.createElement('script'); m.type = 'importmap';
+  m.textContent = JSON.stringify({ imports: {
+    'three': web ? './vendor/three/three.module.min.js' : base + 'build/three.module.min.js',
+    'three/addons/controls/OrbitControls.js': web ? './vendor/three/OrbitControls.js' : base + 'examples/jsm/controls/OrbitControls.js',
+  } });
+  document.currentScript.after(m);
+})();
 </script>
 
 <script type="module">
@@ -1170,7 +1178,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.10.013";
+const GAME_VERSION = "2026.12.001";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Flood City v" + GAME_VERSION);
@@ -6312,6 +6320,7 @@ function gameLoop() {
   let dt = now - lastFrameTime;
   lastFrameTime = now;
   if (dt > 0.2) dt = 0.2;
+  sfxFrame(now);
 
   if (!gameOver && currentMap) {
     resources = Math.min(resourceCap(), resources + RESOURCE_REGEN * dt);
@@ -8081,6 +8090,7 @@ window.addEventListener('keydown', (e) => {
     goToMenu();
     return;
   }
+  if (e.key === 's' || e.key === 'S') { sfxMute(!SFX.muted); return; }
   if (!currentMap || gameOver) return;
   if (e.key === '1' || e.key === '2' || e.key === '3') { selectTool(e.key); return; }
   if (e.key === 't' || e.key === 'T') { selectTool('trench'); return; }
@@ -8101,6 +8111,7 @@ let helpOpen = false;
 
 // ─── End card (victory / defeat) ─────────────────────────────
 function showEndCard(kind) {
+  sfxEnd(kind === 'victory');
   const $goOverlay = document.getElementById('gameover-overlay');
   const $goPanel = document.getElementById('gameover-panel');
   const $vPanel = document.getElementById('victory-panel');
@@ -8195,7 +8206,7 @@ function buildHelpContent() {
     '<h3 style="color:#64b5f6;margin:12px 0 8px">🏆 Niveaux</h3>' +
     '<p>10 niveaux : tenez le nombre de vagues indiqué pour débloquer le niveau suivant (10 niveaux, le 10e est sans fin). Chaque niveau ajuste la densité de la ville, la hauteur des bâtiments, la présence de tours et la difficulté des vagues.</p>' +
     '<h3 style="color:#64b5f6;margin:12px 0 8px">⌨️ Touches</h3>' +
-    '<p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tier mur · <kbd>T</kbd> Tranchée · <kbd>E</kbd> Tourner les murs (nord-sud / est-ouest ; le long d\'un fleuve ou d\'un chenal ils se posent seuls le long du quai) · <kbd>N</kbd> Jour/Nuit · <kbd>H</kbd>/<kbd>?</kbd> Aide · <kbd>R</kbd> Recommencer · <kbd>M</kbd> Menu</p>';
+    '<p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tier mur · <kbd>T</kbd> Tranchée · <kbd>E</kbd> Tourner les murs (nord-sud / est-ouest ; le long d\'un fleuve ou d\'un chenal ils se posent seuls le long du quai) · <kbd>N</kbd> Jour/Nuit · <kbd>S</kbd> Son · <kbd>H</kbd>/<kbd>?</kbd> Aide · <kbd>R</kbd> Recommencer · <kbd>M</kbd> Menu</p>';
 }
 
 function toggleHelp(show) {
@@ -8219,6 +8230,100 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target === overlay) toggleHelp(false);
   });
 });
+
+// ═══════════════════════════════════════════════════════════════
+// Sons (synthétisés par le navigateur, aucun fichier à télécharger)
+// ═══════════════════════════════════════════════════════════════
+// On observe l'état du jeu à chaque image : ressac, vagues qui approchent, sirène d'alerte,
+// murs posés ou emportés, bâtiments détruits, orage, victoire ou défaite.
+const _MUTE_KEY = _STORAGE_PREFIX + 'muted';
+const SFX = { ctx: null, out: null, noise: null, loops: {}, muted: _ssGet(_MUTE_KEY) === 'true', map: null, t: 0, last: 0 };
+function sfxInit() {
+  if (SFX.ctx) { if (SFX.ctx.state === 'suspended' && !document.hidden) SFX.ctx.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  let c; try { c = new AC(); } catch (_) { return; }
+  SFX.ctx = c; SFX.out = c.createGain(); SFX.out.gain.value = SFX.muted ? 0 : 0.6;
+  const comp = c.createDynamicsCompressor(); SFX.out.connect(comp); comp.connect(c.destination);
+  SFX.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = SFX.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = NATIVE_RANDOM() * 2 - 1;
+  const loop = (name, type, f) => {
+    const n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = SFX.noise; n.loop = true; b.type = type; b.frequency.value = f; g.gain.value = 0;
+    n.connect(b); b.connect(g); g.connect(SFX.out); n.start(0, NATIVE_RANDOM()); SFX.loops[name] = { g, b };
+  };
+  loop('surf', 'lowpass', 620); loop('wave', 'lowpass', 300); loop('spray', 'bandpass', 2400); loop('rain', 'highpass', 2600);
+}
+function sfxTone(f, at, dur, vol, type, to) {
+  const c = SFX.ctx; if (!c || SFX.muted) return;
+  const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  o.connect(g); g.connect(SFX.out); o.start(t); o.stop(t + dur + 0.03);
+}
+function sfxNoise(at, dur, vol, type, f, to, attack) {
+  const c = SFX.ctx; if (!c || SFX.muted) return;
+  const t = c.currentTime + at, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+  n.buffer = SFX.noise; n.loop = true; b.type = type; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  n.connect(b); b.connect(g); g.connect(SFX.out); n.start(t, NATIVE_RANDOM()); n.stop(t + dur + 0.03);
+}
+// Sirène d'alerte à la population : monte puis redescend
+function sfxSiren() {
+  const c = SFX.ctx; if (!c || SFX.muted) return;
+  const t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.5); g.gain.setValueAtTime(0.13, t + 3.4); g.gain.linearRampToValueAtTime(0.0001, t + 4.6);
+  for (const k of [1, 1.01]) {
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(210 * k, t);
+    o.frequency.linearRampToValueAtTime(430 * k, t + 1.3); o.frequency.setValueAtTime(430 * k, t + 3); o.frequency.linearRampToValueAtTime(200 * k, t + 4.6);
+    o.connect(f); o.start(t); o.stop(t + 4.7);
+  }
+  f.connect(g); g.connect(SFX.out);
+}
+function sfxEnd(win) { (win ? [523, 659, 784, 1047] : [392, 349, 311, 262]).forEach((f, i) => sfxTone(f, i * (win ? 0.14 : 0.22), i === 3 ? 0.8 : 0.25, 0.18, 'triangle')); }
+function sfxMute(m) {
+  SFX.muted = m; _ssSet(_MUTE_KEY, m);
+  if (SFX.ctx) SFX.out.gain.setTargetAtTime(m ? 0 : 0.6, SFX.ctx.currentTime, 0.03);
+  if (currentMap) flashMessage(m ? '🔇 Son coupé' : '🔊 Son activé', 1000);
+  sfxButton();
+}
+function sfxButton() {
+  let b = document.getElementById('sound-btn');
+  if (!b) {
+    b = document.createElement('button'); b.id = 'sound-btn'; b.title = 'Son (S)'; b.setAttribute('aria-label', 'Son (S)'); document.body.appendChild(b);
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup']) b.addEventListener(ev, e => e.stopPropagation());
+    b.addEventListener('click', e => { e.stopPropagation(); b.blur(); sfxInit(); sfxMute(!SFX.muted); });
+  }
+  b.textContent = SFX.muted ? '🔇' : '🔊';
+}
+function sfxFrame(now) {
+  if (!SFX.ctx || now - SFX.last < 0.1) return;
+  SFX.last = now;
+  const at = SFX.ctx.currentTime, on = !!currentMap && !gameOver;
+  const set = (k, v) => SFX.loops[k].g.gain.setTargetAtTime(on ? v : 0, at, 0.2);
+  const alive = buildings.reduce((n, b) => n + (b.alive ? 1 : 0), 0);
+  const st = { alive, walls: walls.length, built: wallsBuiltTotal, dug: trenchesBuiltTotal, wave: waveNumber, held: wavesHeld, alert: alertTriggered, flash: lastLightningMs };
+  const p = SFX.st; SFX.st = st;
+  if (on && p && SFX.map === currentMap) {
+    if (st.built > p.built) { sfxNoise(0, 0.16, 0.5, 'lowpass', 500, 120); sfxTone(120, 0, 0.14, 0.35, 'sine', 60); }
+    else if (st.walls < p.walls) { sfxNoise(0, 0.5, 0.4, 'lowpass', 1500, 200); }
+    if (st.dug > p.dug) { sfxNoise(0, 0.18, 0.28, 'bandpass', 900, 400); sfxNoise(0.16, 0.2, 0.2, 'bandpass', 700, 300); }
+    if (st.alert && !p.alert) sfxSiren();
+    if (st.wave > p.wave) { sfxNoise(0, 2.6, 0.6, 'lowpass', 160, 420, 0.9); if (currentMap.isDam && st.wave === 1) { sfxNoise(0, 2, 1, 'lowpass', 900, 60); sfxTone(80, 0, 1.4, 0.8, 'sine', 28); } }
+    if (st.alive < p.alive) { sfxNoise(0, 1, 0.5, 'lowpass', 900, 90); for (let i = 0; i < Math.min(5, 2 + p.alive - st.alive); i++) sfxNoise(0.08 + i * 0.11, 0.12, 0.2, 'bandpass', 400 + 300 * NATIVE_RANDOM()); }
+    if (st.held > p.held) { sfxTone(660, 0, 0.13, 0.13, 'triangle'); sfxTone(990, 0.11, 0.24, 0.13, 'triangle'); }
+    if (st.flash !== p.flash && currentMap.storm) { const d = 0.3 + 1.2 * NATIVE_RANDOM(); sfxNoise(d, 2.8, 0.75, 'lowpass', 700, 60, 0.06); sfxNoise(d + 0.25, 2, 0.4, 'lowpass', 300, 50, 0.3); }
+  }
+  SFX.map = currentMap;
+  // ressac, puis grondement de la vague la plus proche de la vue
+  let near = 0;
+  for (const w of waves) { if (!w.segments || !w.segments.some(s => s.alive)) continue; const d = (w.z - controls.target.z) / 14; near = Math.max(near, 1 / (1 + d * d)); }
+  set('surf', 0.13 + 0.08 * Math.sin(now * 0.9) * Math.sin(now * 0.37));
+  set('wave', 1.1 * near); set('spray', 0.13 * near); set('rain', currentMap && currentMap.storm ? 0.12 : 0);
+}
+for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, sfxInit, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (SFX.ctx) (document.hidden ? SFX.ctx.suspend() : SFX.ctx.resume()).catch(() => {}); });
+sfxButton();
+window.__fcSfx = SFX;   // pour les tests
 
 // ─── Start ──────────────────────────────────────────────────
 buildHomeScreen();

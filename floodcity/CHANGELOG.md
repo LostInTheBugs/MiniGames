@@ -2,6 +2,15 @@
 
 All notable changes to Flood City are documented in this file.
 
+## [2026.12.001] — 2026-12-22
+
+### Added
+- **Sounds**, synthesised by the browser (nothing to download): surf, rumble of the approaching wave, warning siren 10 s before each wave, walls and trenches, walls swept away, collapsing buildings, dam breach, thunder and rain on Tempête, victory and defeat
+- Sound button (bottom right) and key **S**; the choice is remembered
+
+### Changed
+- Three.js r160 is served with the game (`vendor/three/`) instead of unpkg
+
 ## [2026.10.013] — 2026-10-27
 
 ### Added

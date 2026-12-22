@@ -128,7 +128,8 @@ Defenses can be built on the whole strip between the city and the sea, beach and
 
 ## 🛠️ Tech
 
-- [Three.js](https://threejs.org/) r160 (CDN importmap)
+- [Three.js](https://threejs.org/) r160 (MIT), bundled in `vendor/three/`
+- Sounds synthesised with the Web Audio API (button bottom right or key **S**)
 - Single-file HTML (~5 400 lines), no build step
 - Desktop only (WebGL + mouse recommended)
 
@@ -147,13 +148,13 @@ Deployed at https://games.cloudfr.net/floodcity/
 
 ## ⚙️ Configuration
 
-The project is a static HTML file served with Three.js from CDN. No dependency to install.
+The project is a static HTML file served with its own copy of Three.js (`vendor/three/`). No dependency to install.
 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `8002` | Local HTTP server listen port (overridable) |
 
-Dependencies: a recent browser with WebGL, [Three.js](https://threejs.org/) r160 (CDN importmap).
+Dependencies: a recent browser with WebGL, [Three.js](https://threejs.org/) r160 (bundled; fetched from unpkg only when `index.html` is opened straight from disk).
 
 ## ⚠️ Deployment consistency
 
@@ -206,6 +207,9 @@ https://games.cloudfr.net/floodcity/?seed=42
 The seed controls the layout of the city, buildings, street furniture and beach. Same seed and same level = same map, every time. Without the parameter, a random map is generated as before. Handy for comparing strategies, sharing a configuration or reproducing a bug.
 
 ## 📋 Release notes
+
+### 2026.12.001
+- Sounds with a mute button (key S); Three.js served with the game
 
 ### 2026.10.013
 - Walls can be turned north–south with **E**; next to a river or channel they are laid along the quay automatically
