@@ -2,7 +2,7 @@
 
 3D fire and rescue dispatch game — send canadairs, water-bombing helicopters and fire engines to forest fires, burning houses and towers, and road accidents.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.11.001-c1** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
 
 ## 🗺️ Maps
 
@@ -54,7 +54,10 @@ Trucks carry water (blue gauge): when empty they refill at the fire station or t
 | ⌨️ **H** / **?** | Help |
 | ⌨️ **R** | Restart |
 | ⌨️ **C** | Back to your fire station |
+| ⌨️ **S** | Sound on / off |
 | ⌨️ **M** | Menu |
+
+**Touch**: one finger moves the view, two fingers zoom and rotate, a tap sends the selected vehicle. For aircraft, the bulldozer and evacuation, the first tap shows the footprint and the second one confirms. Buttons on the right replace the keys.
 
 ### ⚠️ Major incidents, night, evacuation, upgrades
 
@@ -68,6 +71,11 @@ Trucks carry water (blue gauge): when empty they refill at the fire station or t
 - **Graphics quality** (home button or **Q**): Haute, Moyenne (1× resolution, 60 % of the trees) or Basse (no shadows, 35 % of the trees)
 - **Spectator**: « Regarder » in the room screen watches a co-op game, even one already started (**C** switches station)
 - **Online leaderboard**: publish your score from the end screen; the « Classement » tile shows the top 20 per map, level and mode
+
+### 🎓 Tutorial and 📅 daily challenge
+
+- **Tutoriel**: a guided first mission in nine steps, impossible to lose
+- **Défi du jour**: one mission per day (map, level 2–6, sometimes at night), the same for everyone — same terrain, weather and alert times, station upgrades ignored. It changes at midnight, Paris time. Unlimited tries; the daily leaderboard keeps the best published score of each name
 
 ### 🎲 Aléatoire
 
@@ -91,7 +99,9 @@ Up to **4 players online**, each with their **own town and fire station**, far a
 | ⛰️ **Vallées de montagne** | One town per valley, rocky ridges, winding roads: aircraft are king |
 | 🏙️ **Métropole et banlieues** | A big city cut by a river with its ring road, and suburbs around it; many towers and accidents |
 
-The host's browser runs the simulation (keep the tab in front: switching tab pauses the game for everyone) and sends 5 snapshots per second through the relay; the other players generate the same map from the same seed and send their orders to the host.
+The host's browser runs the simulation (switching tab pauses the game for everyone) and sends 5 snapshots per second through the relay; the other players generate the same map from the same seed and send their orders to the host.
+
+**If the host leaves or loses the connection**, the relay names another player, whose browser carries on with the mission (vehicles keep their orders). A host who was cut off can come back within 2 minutes, as a player. If everyone drops out, the first one back resumes the game.
 
 ## 🎯 Levels
 
@@ -105,13 +115,13 @@ The seed fixes the map: same seed and same level = same map.
 
 ## 🚀 Run / deploy
 
-Static files, no build step: serve the `firefighter/` folder (with `assets/`) from any web server, or open `index.html` (Three.js is loaded from unpkg, network access needed).
+Static files, no build step: serve the `firefighter/` folder (with `assets/`) from any web server, or open `index.html` (opened from disk, it fetches Three.js from unpkg; served over HTTP it uses the copy in `vendor/three/`).
 
 ```bash
 python3 -m http.server 8080   # → http://localhost:8080/firefighter/
 ```
 
-On the games hub it is served at `https://games.cloudfr.net/firefighter/`. Files to deploy: `index.html`, `version.json`, `preview.png`, `assets/map-*.jpg` (ten maps).
+On the games hub it is served at `https://games.cloudfr.net/firefighter/`. Files to deploy: `index.html`, `version.json`, `preview.png`, `assets/map-*.jpg` (ten maps), `vendor/three/`.
 
 ### 👥 Multiplayer relay
 
@@ -121,7 +131,7 @@ The co-op mode needs the small WebSocket relay in [`relay/`](relay/) (Node 22 + 
 cd firefighter/relay
 docker compose up -d --build        # listens on 127.0.0.1:8008
 FF_RELAY_PORT=8010 docker compose up -d --build   # other host port
-curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.11.001-c1","rooms":0}
+curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.001","rooms":0}
 ```
 
 | Variable | Default | Meaning |
@@ -131,6 +141,7 @@ curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.11.001-c1","roo
 | `FF_MAX_PLAYERS` | `4` | players per room |
 | `FF_MAX_ROOMS` | `200` | simultaneous rooms |
 | `FF_AWAY_MS` | `120000` | how long a disconnected player's slot is kept during a game |
+| `FF_PING_MS` | `8000` | heartbeat; a silent connection is dropped after two beats |
 | `FF_MAX_SPECTATORS` | `4` | spectators per room |
 | `FF_SCORES_FILE` | `/data/scores.json` | leaderboard file (keep `/data` on a volume: `ff-scores` in the compose file) |
 
@@ -146,7 +157,7 @@ location /firefighter/ws {
 }
 ```
 
-The relay also serves the leaderboard: `GET /scores?map=village&level=1&mode=solo` and `POST /scores` (JSON `{map, level, mode, name, score, night, players}`), reached by the game at `/firefighter/ws/scores`.
+The relay also serves the leaderboard: `GET /scores?map=village&level=1&mode=solo` and `POST /scores` (JSON `{map, level, mode, name, score, night, players}`; for the daily challenge `GET /scores?day=today` (or `YYYY-MM-DD`) and a `day` field in the POST), reached by the game at `/firefighter/ws/scores`.
 
 For local tests: `FF_SCORES_FILE=/tmp/scores.json node relay/server.js` then open `http://localhost:8080/firefighter/?relay=ws://localhost:8008`.
 
@@ -157,6 +168,9 @@ The game checks this repository's `firefighter-` releases every hour (GitHub API
 ## 📋 Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+### 2026.12.001
+- Sounds, daily challenge, tutorial, touch controls; a co-op game survives the host leaving
 
 ### 2026.10.005
 - Gentler start: levels 1–2 are easy again, difficulty ramps up from level 3

@@ -11,6 +11,7 @@ const MAX_ROOMS = parseInt(process.env.FF_MAX_ROOMS || '200', 10);
 const MAX_MSG = 512 * 1024;                       // un instantané de grande carte tient largement
 const ROOM_IDLE_MS = 30 * 60 * 1000;              // salon sans message depuis 30 min : fermé
 const AWAY_MS = parseInt(process.env.FF_AWAY_MS || '120000', 10);   // place gardée 2 min à un joueur déconnecté en pleine partie
+const PING_MS = parseInt(process.env.FF_PING_MS || '8000', 10);      // une connexion muette est déclarée morte après deux battements
 const MAX_SPECS = parseInt(process.env.FF_MAX_SPECTATORS || '4', 10);
 const SCORES_FILE = process.env.FF_SCORES_FILE || '/data/scores.json';   // classement en ligne (volume Docker)
 const fs = require('fs'), path = require('path');
@@ -45,31 +46,50 @@ function closeRoom(room, why) {
   for (const a of room.away.values()) clearTimeout(a.timer);
   rooms.delete(room.code);
 }
+// L'hôte n'est plus là : le joueur connecté au plus petit numéro reprend la partie
+function promote(room, old, name) {
+  const id = Math.min(...room.players.keys());
+  room.host = id;
+  const next = room.players.get(id).name;
+  for (const o of all(room)) send(o, { t: 'host', id, name: next, old, oldName: name });
+}
+// Place gardée AWAY_MS à un joueur déconnecté en pleine partie
+function keepPlace(room, ws) {
+  const a = { name: ws.name, token: ws.token };
+  a.timer = setTimeout(() => {
+    if (!room.away.delete(ws.pid)) return;
+    if (!room.players.size) { if (!room.away.size) closeRoom(room, 'Tous les joueurs sont partis'); return; }
+    for (const o of all(room)) send(o, { t: 'left', id: ws.pid, name: ws.name });
+    peers(room);
+  }, AWAY_MS);
+  room.away.set(ws.pid, a);
+}
 // gone = départ définitif ; sinon (fermeture de connexion en pleine partie) on garde la place un moment
 function leave(ws, gone) {
   const room = ws.room; if (!room) return;
   ws.room = null;
   if (ws.spec) { room.specs.delete(ws.pid); for (const o of all(room)) send(o, { t: 'specleft', id: ws.pid, name: ws.name }); return peers(room); }
   room.players.delete(ws.pid);
-  if (ws.pid === room.host || room.players.size === 0) return closeRoom(room, 'L\'hôte a quitté la partie');
-  if (!gone && room.locked) {
-    const a = { name: ws.name, token: ws.token };
-    a.timer = setTimeout(() => {
-      if (!room.away.delete(ws.pid)) return;
-      for (const o of room.players.values()) send(o, { t: 'left', id: ws.pid, name: ws.name });
-      peers(room);
-    }, AWAY_MS);
-    room.away.set(ws.pid, a);
-    for (const o of room.players.values()) send(o, { t: 'away', id: ws.pid, name: ws.name });
+  const keep = !gone && room.locked;
+  if (keep) keepPlace(room, ws);
+  if (!room.players.size) {
+    // plus personne de connecté : on attend un retour si une place est gardée, sinon le salon ferme
+    if (!room.away.size) return closeRoom(room, 'L\'hôte a quitté la partie');
+    for (const o of all(room)) send(o, { t: 'away', id: ws.pid, name: ws.name });
     return peers(room);
   }
-  for (const o of room.players.values()) send(o, { t: 'left', id: ws.pid, name: ws.name });
+  if (ws.pid === room.host) promote(room, ws.pid, ws.name);
+  for (const o of all(room)) send(o, { t: keep ? 'away' : 'left', id: ws.pid, name: ws.name });
   peers(room);
 }
 
 // ─── Classement en ligne ───────────────────────────────────────
+// scores['jour|AAAA-MM-JJ'] = défi du jour : une ligne par nom (son meilleur score), gardé 30 jours
 // scores[carte|niveau|mode] = [{ name, score, night, players, t }] (50 meilleurs gardés, 20 renvoyés)
 const MAPS_OK = /^(village|ville|port|montagne|massif|cote|mp_foret|mp_littoral|mp_montagne|mp_metro)$/;
+const DAY_OK = /^\d{4}-\d\d-\d\d$/;
+// Jour courant à Paris (les défis changent à minuit, heure française), décalé de n jours
+const day = n => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + (n || 0) * 864e5));
 let scores = {};
 try { scores = JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')) || {}; } catch (_) { scores = {}; }
 let saveT = null;
@@ -89,6 +109,11 @@ function json(res, code, obj) { res.writeHead(code, { 'content-type': 'applicati
 function handleScores(req, res, q) {
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (req.method === 'GET') {
+    if (q.has('day')) {
+      const d = q.get('day') === 'today' ? day() : String(q.get('day'));
+      if (!DAY_OK.test(d)) return json(res, 400, { error: 'paramètres invalides' });
+      return json(res, 200, { day: d, today: day(), top: (scores['jour|' + d] || []).slice(0, 20) });
+    }
     const map = String(q.get('map') || ''), level = parseInt(q.get('level'), 10), mode = q.get('mode') === 'coop' ? 'coop' : 'solo';
     if (!MAPS_OK.test(map) || !(level >= 1 && level <= 10)) return json(res, 400, { error: 'paramètres invalides' });
     return json(res, 200, { map, level, mode, top: (scores[`${map}|${level}|${mode}`] || []).slice(0, 20) });
@@ -104,10 +129,20 @@ function handleScores(req, res, q) {
     if (now - (lastPost.get(ip) || 0) < 15000) return json(res, 429, { error: 'Patiente quelques secondes avant de publier un autre score' });
     const map = String(m.map || ''), level = parseInt(m.level, 10), mode = m.mode === 'coop' ? 'coop' : 'solo', score = Math.round(+m.score);
     if (!MAPS_OK.test(map) || !(level >= 1 && level <= 10) || !(score >= 0 && score <= 500000)) return json(res, 400, { error: 'score invalide' });
+    // défi du jour : celui du jour ou de la veille (partie commencée avant minuit)
+    const d = m.day === undefined ? null : String(m.day);
+    if (d !== null && (mode !== 'solo' || (d !== day() && d !== day(-1)))) return json(res, 400, { error: 'Ce défi est terminé' });
     lastPost.set(ip, now);
     const e = { name: cleanName(m.name), score, night: !!m.night, t: now };
     if (mode === 'coop' && Array.isArray(m.players)) e.players = m.players.slice(0, 4).map(cleanName);
-    const key = `${map}|${level}|${mode}`, list = scores[key] = scores[key] || [];
+    const key = d ? 'jour|' + d : `${map}|${level}|${mode}`, list = scores[key] = scores[key] || [];
+    if (d) {
+      const old = list.findIndex(o => o.name.toLowerCase() === e.name.toLowerCase());
+      if (old >= 0 && list[old].score >= score) return json(res, 200, { ok: true, kept: list[old].score, rank: old + 1, top: list.slice(0, 20) });
+      if (old >= 0) list.splice(old, 1);
+      const limit = 'jour|' + day(-30);
+      for (const k of Object.keys(scores)) if (k.startsWith('jour|') && k < limit) delete scores[k];
+    }
     list.push(e); list.sort((a, b) => b.score - a.score); list.length = Math.min(list.length, 50);
     saveScores();
     const rank = list.indexOf(e) + 1;
@@ -149,9 +184,9 @@ wss.on('connection', ws => {
     if (m.t === 'join' && !room) {
       const r = rooms.get(String(m.code || '').toUpperCase().trim());
       if (!r) return send(ws, { t: 'error', msg: 'Salon introuvable : vérifie le code' });
-      // coupure réseau franche : l'ancienne connexion peut sembler vivante jusqu'à 40 s.
+      // coupure réseau franche : l'ancienne connexion peut sembler vivante une quinzaine de secondes.
       // Le jeton prouve que c'est le même joueur, la nouvelle connexion remplace l'ancienne.
-      if (m.token) for (const o of r.players.values()) if (o.pid !== r.host && o.token === String(m.token)) {
+      if (m.token) for (const o of r.players.values()) if ((o.pid !== r.host || r.locked) && o.token === String(m.token)) {
         send(o, { t: 'closed', why: 'Partie reprise depuis une autre connexion' });
         leave(o, false); o.terminate(); break;
       }
@@ -159,8 +194,9 @@ wss.on('connection', ws => {
       if (m.token) for (const [id, a] of r.away) if (a.token === String(m.token)) {
         clearTimeout(a.timer); r.away.delete(id);
         ws.pid = id; ws.name = a.name; ws.token = a.token; ws.room = r; r.players.set(id, ws); r.last = Date.now();
+        if (!r.players.has(r.host)) r.host = id;   // tout le monde était coupé : le premier revenu tient la partie
         send(ws, { t: 'joined', code: r.code, id, host: r.host, token: ws.token, rejoin: true });
-        for (const o of r.players.values()) if (o !== ws) send(o, { t: 'back', id, name: ws.name });
+        for (const o of all(r)) if (o !== ws) send(o, { t: 'back', id, name: ws.name });
         return peers(r);
       }
       if (m.spectator) {   // spectateur : peut arriver en pleine partie, ne commande rien
@@ -206,6 +242,6 @@ setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; try { ws.ping(); } catch (_) { /* fermé */ } }
   const now = Date.now();
   for (const r of rooms.values()) if (now - r.last > ROOM_IDLE_MS) for (const ws of all(r)) { send(ws, { t: 'closed', why: 'Salon inactif' }); ws.close(); }
-}, 20000).unref();
+}, PING_MS).unref();
 
 server.listen(PORT, () => console.log(`Firefighter relay ${VERSION} on :${PORT}`));

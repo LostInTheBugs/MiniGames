@@ -2,6 +2,24 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.12.001] — 2026-12-22
+
+### Added
+- **Sounds**, synthesised by the browser (nothing to download): radio alert, two-tone siren when a truck leaves, crackling fire, Canadair and helicopter, water drops, rain, explosions, victory and defeat. Sound button and key **S**; the choice is remembered
+- **Daily challenge** (« Défi du jour »): the same map, level, weather and alert times for everyone, without station upgrades; changes at midnight, Paris time. Daily leaderboard with each player's best score, kept 30 days
+- **Tutorial**: a guided first mission in nine steps (house fire, forest fire, accident, firebreak), selected by default on a first visit; nothing can be lost
+- **Tablets and phones**: one finger moves the view, two fingers zoom and rotate, a tap sends the vehicle; aircraft, bulldozer and evacuation show their footprint on the first tap and go on the second. Layout for small screens, vehicle list behind a button
+- On-screen buttons for sound, pause, help and menu (plus speed, station and vehicle list on small screens); 📍 button for co-op pings
+- Relay: `GET /scores?day=…`, `day` in `POST /scores`, `FF_PING_MS`
+
+### Changed
+- **Co-op: the game goes on when the host leaves or loses the connection.** Another player takes over the mission where it was; the former host has 2 minutes to come back, as a player. If everybody drops out, the first one back resumes
+- Relay: a dead connection is noticed in about 15 s instead of 40
+- Three.js r160 is served with the game (`vendor/three/`) instead of unpkg
+
+### Fixed
+- After a co-op game, solo games kept using the co-op game's random seed
+
 ## [2026.11.001-c1] — 2026-12-22
 
 ### Security

@@ -90,7 +90,7 @@
   .vrow .bar i { display: block; height: 100%; background: #4fc3f7; }
   #message { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 12; padding: 8px 18px; font-weight: 700; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
   #message.show { opacity: 1; }
-  #controls { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 10; padding: 6px 14px; font-size: 0.72em; color: rgba(255,255,255,0.7); display: none; white-space: nowrap; }
+  #controls { position: fixed; bottom: 10px; left: 14px; max-width: calc(100vw - 214px); overflow: hidden; text-overflow: ellipsis; z-index: 10; padding: 6px 14px; font-size: 0.72em; color: rgba(255,255,255,0.7); display: none; white-space: nowrap; }
   #pause-overlay { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.35); font-size: 2em; font-weight: 800; }
   #pause-overlay.show { display: flex; }
 
@@ -115,11 +115,54 @@
   #help-panel td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); vertical-align: top; }
   #help-panel .x { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #fff; font-size: 1.2em; cursor: pointer; }
 
-  @media (max-width: 900px) {
-    #vlist { display: none !important; }
-    .fbtn { width: 70px; } .fbtn .nm { font-size: 0.6em; }
+  /* ─── Boutons de jeu, tactile, tutoriel ───────────────── */
+  body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #tbar { position: fixed; right: 14px; bottom: 10px; z-index: 13; display: none; gap: 6px; }
+  #tbar button { width: 38px; height: 34px; border-radius: 9px; color: #fff; font-size: 16px; cursor: pointer; padding: 0; }
+  #tbar button:hover { background: rgba(255,120,50,0.35); }
+  body:not(.touch) #tbar .tonly { display: none; }
+  .fbtn.hint { animation: hint 0.9s infinite; }
+  @keyframes hint { 50% { border-color: #ffd54f; box-shadow: 0 0 0 3px #ffd54f, 0 0 22px rgba(255,213,79,0.7); } }
+  #tuto { position: fixed; left: 14px; bottom: 150px; z-index: 14; display: none; width: min(350px, calc(100vw - 28px)); padding: 14px 16px; font-size: 0.88em; line-height: 1.45; border-color: rgba(255,213,79,0.5); }
+  #tuto .tt-n { font-size: 0.8em; color: #ffd54f; font-weight: 600; }
+  #tuto h3 { margin: 3px 0 5px; font-size: 1.1em; }
+  #tuto p { color: rgba(255,255,255,0.85); }
+  #tuto .tt-b { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  #tuto button { padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.85); font: 600 0.92em Inter, sans-serif; cursor: pointer; }
+  #tuto button.primary { background: linear-gradient(90deg, #ff8a3d, #ff4b2b); border: none; color: #fff; }
+  .md-lb { margin-top: 6px; font-size: 0.9em; }
+
+  @media (max-width: 900px), (max-height: 520px) {
+    body:not(.vopen) #vlist { display: none !important; }
+    #vlist { top: 118px; right: 60px; z-index: 15; max-height: calc(100vh - 230px); }
+    .fbtn { width: 66px; flex: none; } .fbtn .nm { font-size: 0.6em; }
+    #fleet { bottom: 8px; max-width: calc(100vw - 16px); overflow-x: auto; gap: 5px; padding: 6px; scrollbar-width: none; }
     #controls { display: none !important; }
+    #tbar { flex-direction: column; bottom: auto; top: 126px; right: 8px; }
+    #tbar button { width: 42px; height: 38px; font-size: 18px; }
+    body:not(.touch) #tbar .tonly { display: block; }
+    #hud { top: 40px; left: 8px; min-width: 0; padding: 6px 9px; font-size: 0.68em; }
+    #hud .row { padding: 0; gap: 8px; }
+    #banner { top: 6px; font-size: 0.72em; padding: 5px 10px; max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; }
+    #wind { top: 40px; right: 8px; width: 54px; height: 54px; }
+    #wind .wtxt { font-size: 0.6em; bottom: -26px; left: -20px; right: -4px; text-align: right; }
+    #message { top: 40px; font-size: 0.8em; padding: 6px 12px; width: max-content; max-width: calc(100vw - 190px); z-index: 16; }
+    #tuto { left: 8px; bottom: 96px; width: min(330px, calc(100vw - 66px)); font-size: 0.8em; padding: 10px 12px; }
+    #mpbar, #mpfeed { max-width: calc(100vw - 70px) !important; }
+    #mpbar .mp-hint { display: none; }
+    #end-panel { width: min(440px, 94vw); min-width: 0; max-height: 94vh; overflow-y: auto; padding: 16px; }
+    #home { padding: 12px 10px 20px; }
+    .ht-tools button { padding: 7px 10px; }
   }
+  @media (max-width: 600px) { #message { top: 176px; max-width: calc(100vw - 76px); left: calc(50% - 26px); } }
+  @media (max-height: 520px) {   /* téléphone à l'horizontale */
+    #tbar { display: none; flex-flow: column wrap-reverse; height: 220px; align-content: flex-start; }
+    #vlist { right: 104px; top: 40px; max-height: calc(100vh - 140px); }
+    #tuto { width: 290px; font-size: 0.72em; bottom: 92px; }
+    body.tuto #hud { display: none !important; }
+  }
+  body.touch #controls { display: none !important; }
+  @media (min-width: 901px) and (min-height: 521px) { #tbar [data-k=v] { display: none !important; } }
 
   /* ─── Multijoueur ─────────────────────────────────────── */
   .mp-art { background: linear-gradient(135deg, #1a237e, #ff5f2e); }
@@ -185,10 +228,10 @@
   #mpbar .mp-hint { color: rgba(255,255,255,0.5); }
   .vrow.other { cursor: default; opacity: 0.62; }
   .vrow .vo { font-size: 0.85em; font-weight: 600; }
-  @media (max-width: 900px) { #mpbar { max-width: 60vw; bottom: 130px; } #mpbar .mp-hint { display: none; } }
   #minimap { position: fixed; left: 14px; bottom: 100px; z-index: 10; display: none; padding: 6px; cursor: crosshair; }
   #minimap canvas { display: block; width: 180px; height: 180px; border-radius: 8px; }
   @media (max-height: 640px) { #minimap canvas { width: 130px; height: 130px; } }
+  @media (max-width: 900px), (max-height: 520px) { #minimap { left: 8px; bottom: 92px; padding: 4px; } #minimap canvas { width: 104px; height: 104px; } }
   .night-chk { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 0.76em; color: rgba(255,255,255,0.7); cursor: pointer; }
   .garage-art { background: linear-gradient(135deg, #263238, #ff8f00); }
   .garage-art span { position: relative; font-size: 54px; }
@@ -489,7 +532,7 @@
 <div id="vlist" class="glass"></div>
 <div id="fleet" class="glass"></div>
 <div id="message" class="glass"></div>
-<div id="controls" class="glass">🖱️ <kbd>Clic</kbd> envoyer · <kbd>Clic droit</kbd> pivoter · <kbd>Molette</kbd> zoom · <kbd>Clic milieu</kbd> déplacer · <kbd>1</kbd>–<kbd>8</kbd> véhicule · <kbd>E</kbd> évacuer · <kbd>F</kbd> vitesse ×2 · <kbd>P</kbd> pause · <kbd>H</kbd> aide · <kbd>R</kbd> recommencer · <kbd>C</kbd> caserne · <kbd>Q</kbd> qualité · <kbd>M</kbd> menu</div>
+<div id="controls" class="glass">🖱️ <kbd>Clic</kbd> envoyer · <kbd>Clic droit</kbd> pivoter · <kbd>Molette</kbd> zoom · <kbd>Clic milieu</kbd> déplacer · <kbd>1</kbd>–<kbd>8</kbd> véhicule · <kbd>E</kbd> évacuer · <kbd>F</kbd> vitesse ×2 · <kbd>R</kbd> recommencer · <kbd>C</kbd> caserne · <kbd>Q</kbd> qualité</div>
 <div id="pause-overlay">⏸ Pause</div>
 
 <div id="end-overlay"><div id="end-panel" class="glass"></div></div>
@@ -527,20 +570,25 @@
 </div>
 
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
+<script>
+// Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
+// le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
+(function () {
+  const web = location.protocol !== 'file:', base = 'https://unpkg.com/three@0.160.0/';
+  const m = document.createElement('script'); m.type = 'importmap';
+  m.textContent = JSON.stringify({ imports: {
+    'three': web ? './vendor/three/three.module.min.js' : base + 'build/three.module.min.js',
+    'three/addons/controls/OrbitControls.js': web ? './vendor/three/OrbitControls.js' : base + 'examples/jsm/controls/OrbitControls.js',
+  } });
+  document.currentScript.after(m);
+})();
 </script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.11.001-c1";
+const GAME_VERSION = "2026.12.001";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Firefighter v" + GAME_VERSION);
@@ -564,7 +612,8 @@ let SEED = null;
   const q = new URLSearchParams(location.search).get('seed');
   if (q !== null) { SEED = parseInt(q, 10) || 0; console.log('Firefighter — graine ' + SEED); }
 })();
-function reseed(salt) { if (SEED !== null) Math.random = mulberry32(SEED * 7919 + salt); }
+let FORCED = null;   // graine imposée (défi du jour, tutoriel) : passe avant ?seed=N
+function reseed(salt) { const g = FORCED !== null ? FORCED : SEED; Math.random = g !== null ? mulberry32(g * 7919 + salt) : NATIVE_RANDOM; }
 
 // ─── Grille ───────────────────────────────────────────────────
 // Carte de N×N cases de 1 unité. Case (i, j) : x = i − HALF + 0.5 (est = +X),
@@ -2210,11 +2259,13 @@ const store = {
 const unlocked = id => Math.max(1, Math.min(10, store.get('unlocked_' + id, 1)));
 
 // ─── Lancement d'une partie ────────────────────────────────────
-function startGame(mapId, level) {
+function startGame(mapId, level, mode) {
+  DAILY = (mode && mode.daily) || null; TUTO = (mode && mode.tuto) || null; FORCED = DAILY ? DAILY.seed : TUTO ? TUTO.seed : null;
+  tutoPanel0(); aimTap = null; document.body.classList.remove('vopen');
   currentMap = mapId; currentLevel = level; gameOver = false; paused = false;
   L = levelCfg(mapId, level);
   hideAim();
-  store.set('last_map', mapId);
+  if (!DAILY && !TUTO) store.set('last_map', mapId);
   // nettoyage
   disposeTree(mapGroup); scene.remove(mapGroup);
   mapGroup = new THREE.Group(); scene.add(mapGroup);
@@ -2270,9 +2321,9 @@ function startGame(mapId, level) {
   $('#fleet').style.display = 'flex'; $('#vlist').style.display = 'block';
   $('#end-overlay').classList.remove('show'); $('#pause-overlay').classList.remove('show'); $('#pause-overlay').textContent = '⏸ Pause';
   wave2Reset();
-  buildFleetBar(); updateUI(true); updateMpBar(); miniBuild();
-  flash(`${MAPS[mapId].icon} ${MAPS[mapId].name} — niveau ${level}${nightMode ? ' · 🌙 de nuit (avions au sol)' : ''} · ${droughtText()}, vent ${Math.round(wind.s * 40)} km/h`, 3000);
-  if (!store.get('help_seen', false)) { store.set('help_seen', true); setTimeout(() => flash('Appuie sur H pour l\'aide', 3500), 2400); }
+  buildFleetBar(); updateUI(true); updateMpBar(); miniBuild(); updateToolbar();
+  flash(`${DAILY ? '📅 Défi du jour · ' : ''}${MAPS[mapId].icon} ${MAPS[mapId].name} — niveau ${level}${nightMode ? ' · 🌙 de nuit (avions au sol)' : ''} · ${droughtText()}, vent ${Math.round(wind.s * 40)} km/h`, 3000);
+  if (!TUTO && !store.get('help_seen', false)) { store.set('help_seen', true); setTimeout(() => flash(isTouch() ? 'Touche ❓ pour l\'aide' : 'Appuie sur H pour l\'aide', 3500), 2400); }
 }
 function setWind() { wind.x = Math.sin(wind.a) * wind.s; wind.z = -Math.cos(wind.a) * wind.s; }
 function droughtText() { const d = meteo.drought; return d > 0.75 ? '☀️ sécheresse extrême' : d > 0.55 ? '☀️ sécheresse forte' : d > 0.35 ? '🌤️ temps sec' : '⛅ temps humide'; }
@@ -2303,7 +2354,8 @@ function goToMenu(keepRoom) {
   hideAim();
   if (MP.active || MP.code) { if (keepRoom) MP.active = false; else mpReset(); }
   updateMpBar();
-  currentMap = null; gameOver = false; paused = false;
+  currentMap = null; gameOver = false; paused = false; DAILY = null; TUTO = null; FORCED = null;
+  tutoPanel0(); updateToolbar(); document.body.classList.remove('vopen');
   for (const id of ['#hud', '#banner', '#wind', '#controls', '#fleet', '#vlist', '#minimap']) { const el = $(id); if (el) el.style.display = 'none'; }
   $('#end-overlay').classList.remove('show'); $('#pause-overlay').classList.remove('show');
   $('#home').classList.remove('hidden');
@@ -2672,7 +2724,7 @@ function dispatch(x, z) {
   const v = pickVehicle(x, z);
   if (!v) { flash(vehicles.some(o => o.type === selectedType && mine(o)) ? 'Tous tes véhicules de ce type sont hors service' : MP.active ? 'Tu ne commandes aucun véhicule de ce type' : 'Aucun véhicule de ce type sur cette carte', 1500); return; }
   if (!usable(v)) { flash(`${v.def.short} ${v.num} est ${STATE_TXT[v.state]}`, 1500); selectedVehicle = null; return; }
-  selectedVehicle = null;
+  selectedVehicle = null; SND.order();
   if (MP.isClient) MP.send({ k: 'go', v: v.id, x: r2(x), z: r2(z) }, MP.host);   // l'hôte exécute l'ordre
   else { sendTo(v, x, z); v.by = MP.active ? MP.id : undefined; if (MP.isHost) mpOnOrder(v, x, z, MP.id); }
   const homes = aimMesh && aimMesh.visible && v.type !== 'helico' && aimMesh.material.color.getHex() === 0xff5252;
@@ -2941,6 +2993,7 @@ function airDrop(v) {
 }
 // Gerbe d'eau (ou de retardant) d'un largage
 function dropFx(type, x, y, z, heading) {
+  SND.drop(x, z);
   const hx = Math.sin(heading), hz = Math.cos(heading);
   if (type === 'canadair' || type === 'tanker') {
     const len = type === 'tanker' ? 14 : 9, n = type === 'tanker' ? 200 : 160;
@@ -3096,6 +3149,7 @@ function forestBurnedPct() {
   return 100 * n / world.forestTotal;
 }
 function checkEnd() {
+  if (TUTO) return;   // pas de défaite pendant le tutoriel
   const fp = forestBurnedPct();
   let why = null;
   if (stats.lost > stats.maxLost) why = `Trop de bâtiments détruits (${stats.lost} / ${stats.maxLost} tolérés).`;
@@ -3111,13 +3165,14 @@ function endGame(win, why) {
   const score = Math.max(0, Math.round((stats.score + Math.min(elapsed, 900) * 2 + (stats.buildTotal - stats.lost) * 10 - fp * 15 - stats.victims * 150) * (nightMode ? 1.3 : 1)));
   stats.final = score;
   const earned = earnCredits(score, win);
-  const bestKey = 'best_' + currentMap, best = store.get(bestKey, 0);
-  if (score > best) store.set(bestKey, score);
-  if (win && currentLevel < 10) store.set('unlocked_' + currentMap, Math.max(unlocked(currentMap), currentLevel + 1));
+  const bestKey = 'best_' + currentMap, best = DAILY ? dailyBest(DAILY.day) : store.get(bestKey, 0);
+  if (score > best) { if (DAILY) store.set('daily_best', { day: DAILY.day, score }); else store.set(bestKey, score); }
+  const more = win && currentLevel < 10 && !DAILY;
+  if (more) store.set('unlocked_' + currentMap, Math.max(unlocked(currentMap), currentLevel + 1));
   const p = $('#end-panel');
   p.innerHTML = `
     <h2>${win ? '🏆 Mission accomplie' : '💀 Mission échouée'}</h2>
-    <div class="sub">${win ? `${MAPS[currentMap].name} — niveau ${currentLevel} réussi${currentLevel < 10 ? ' : niveau ' + (currentLevel + 1) + ' débloqué' : ''}` : why}</div>
+    <div class="sub">${DAILY ? `📅 Défi du ${dayFr(DAILY.day)} — ` : ''}${win ? `${MAPS[currentMap].name} — niveau ${currentLevel} réussi${more ? ' : niveau ' + (currentLevel + 1) + ' débloqué' : ''}` : why}</div>
     <div class="stats">
       ✅ Interventions réussies : <b>${stats.resolved}</b><br>
       🏚️ Bâtiments détruits : <b>${stats.lost}</b> / ${stats.buildTotal}<br>
@@ -3132,8 +3187,8 @@ function endGame(win, why) {
     ${publishBlock()}
     <div class="btns">
       ${MP.isClient ? '<div class="mp-wait">⏳ L\'hôte choisit la suite…</div><button data-a="menu">Quitter le salon</button>' : `
-      ${win && currentLevel < 10 ? '<button class="primary" data-a="next">▶ Niveau suivant</button>' : ''}
-      <button ${win ? '' : 'class="primary"'} data-a="again">↻ Rejouer</button>
+      ${more ? '<button class="primary" data-a="next">▶ Niveau suivant</button>' : ''}
+      <button ${more ? '' : 'class="primary"'} data-a="again">↻ Rejouer</button>
       ${MP.isHost ? '<button data-a="lobby">👥 Salon</button>' : ''}
       <button data-a="menu">☰ Menu</button>`}
     </div>`;
@@ -3141,11 +3196,12 @@ function endGame(win, why) {
     const a = bt.dataset.a;
     if (MP.isHost && (a === 'next' || a === 'again')) mpHostStart(currentMap, currentLevel + (a === 'next' ? 1 : 0));
     else if (a === 'next') startGame(currentMap, currentLevel + 1);
-    else if (a === 'again') startGame(currentMap, currentLevel);
+    else if (a === 'again') restartGame();
     else if (a === 'lobby') { MP.send({ k: 'lobby' }); if (MP.ws) MP.ws.send(JSON.stringify({ t: 'lock', on: false })); mpBackToLobby(); }
     else goToMenu();
   });
   bindPublish(p);
+  (win ? SND.win : SND.lose)();
   $('#end-overlay').classList.add('show');
   _checkDeferredAutoReload();
 }
@@ -3205,7 +3261,7 @@ function updateUI(force) {
   b.textContent = `${MAPS[currentMap].icon} Niv. ${currentLevel} · ` +
     (accUrg ? `🚗 Accident : ${accUrg.extract < 100 ? 'désincarcération (fourgon)' : 'soins (VL)'} — ${fmt(accUrg.timer)} · ` : '') +
     (meteo.rain > 0.1 ? '🌧️ pluie · ' : '') +
-    (elapsed < L.duration ? `prochaine alerte ≈ ${Math.ceil(nextIn)} s` : 'fin de mission') +
+    (TUTO ? 'tutoriel' : elapsed < L.duration ? `prochaine alerte ≈ ${Math.ceil(nextIn)} s` : 'fin de mission') +
     (gameSpeed > 1 ? ' · ×2' : '');
   // vent
   $('#wind-arrow').setAttribute('transform', `rotate(${wind.a * 180 / Math.PI})`);   // la flèche montre où va le vent
@@ -3235,7 +3291,7 @@ function updateUI(force) {
       r.innerHTML = `<span class="vi">${v.def.icon}</span><div><div class="vn">${v.def.short} ${v.num}${MP.active && own >= 0 ? ` <span class="vo" style="color:${MP.color(own)}">● ${MP.name(own).replace(/[<>&]/g, '')}</span>` : ''}${MP.active && v.sta < 0 && !MP.shared && MP.players.length > 1 ? '<button class="vres" title="Réserver cet avion commun pour ton prochain largage (60 s)">🔒</button>' : ''}</div><div class="vs"></div><div class="bar"><i></i></div></div>`;
       const rb = r.querySelector('.vres');
       if (rb) rb.onclick = e => { e.stopPropagation(); mpReserve(v); };
-      r.onclick = e => { e.stopPropagation(); if (other) { flash(`${v.def.short} ${v.num} est commandé par ${MP.name(own)}`, 1500); return; } selectedVehicle = selectedVehicle === v ? null : v; if (selectedVehicle) selectedType = v.type; flash(selectedVehicle ? `${v.def.icon} ${v.def.short} ${v.num} sélectionné : clique sur la carte` : 'Sélection annulée', 1400); updateUI(true); };
+      r.onclick = e => { e.stopPropagation(); document.body.classList.remove('vopen'); if (other) { flash(`${v.def.short} ${v.num} est commandé par ${MP.name(own)}`, 1500); return; } selectedVehicle = selectedVehicle === v ? null : v; if (selectedVehicle) selectedType = v.type; flash(selectedVehicle ? `${v.def.icon} ${v.def.short} ${v.num} sélectionné : clique sur la carte` : 'Sélection annulée', 1400); updateUI(true); };
       vl.appendChild(r);
       return r;
     });
@@ -3258,17 +3314,27 @@ function updateUI(force) {
 // ─── Saisie ────────────────────────────────────────────────────
 const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let downAt = null;
-renderer.domElement.addEventListener('pointerdown', e => { if (e.button === 0) downAt = [e.clientX, e.clientY]; });
+const fingers = new Set(); let multi = false;   // deux doigts : zoom ou rotation, jamais un ordre
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') { fingers.add(e.pointerId); if (fingers.size > 1) multi = true; }
+  if (e.button === 0) downAt = [e.clientX, e.clientY];
+});
+renderer.domElement.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); downAt = null; if (!fingers.size) multi = false; });
 renderer.domElement.addEventListener('pointerup', e => {
+  const touch = e.pointerType === 'touch', wasMulti = multi;
+  if (touch) { fingers.delete(e.pointerId); if (!fingers.size) multi = false; if (wasMulti) return; }
   if (e.button !== 0 || !downAt || !currentMap || gameOver || paused) return;
-  if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > (touch ? 12 : 6)) return;
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
   const hit = raycaster.intersectObject(terrain)[0];
-  if (hit && MP.active && (e.shiftKey || e.altKey)) { mpPing(hit.point.x, hit.point.z); return; }
+  if (hit && MP.active && (e.shiftKey || e.altKey || MP.pingMode)) { MP.pingMode = false; mpPing(hit.point.x, hit.point.z); return; }
   if (hit && MP.active && MP.helpMode) { mpHelp(hit.point.x, hit.point.z, MP.helpMode); return; }
-  if (hit && evacMode) { evacClick(hit.point.x, hit.point.z); return; }
-  if (hit) dispatch(hit.point.x, hit.point.z);
+  if (!hit) return;
+  const pt = touch ? touchAim(hit.point.x, hit.point.z) : [hit.point.x, hit.point.z];
+  if (!pt) return;
+  if (evacMode) { evacClick(pt[0], pt[1]); return; }
+  dispatch(pt[0], pt[1]);
 });
 // ─── Visée des moyens aériens ──────────────────────────────────
 // En survolant la carte avec le Canadair ou l'hélicoptère choisi, on voit où l'eau tombera :
@@ -3314,6 +3380,7 @@ function updateAim(x, z) {
   aimMesh.material.color.setHex(homes && v.type !== 'helico' ? 0xff5252 : v.type === 'tanker' ? 0xff80ab : 0x4fc3f7);
 }
 renderer.domElement.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
   if (!currentMap || !terrain || gameOver) { hideAim(); return; }
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
@@ -3321,15 +3388,16 @@ renderer.domElement.addEventListener('pointermove', e => {
   MP.hover = hit ? [hit.point.x, hit.point.z] : null;
   if (hit) updateAim(hit.point.x, hit.point.z); else hideAim();
 });
-renderer.domElement.addEventListener('pointerleave', hideAim);
+renderer.domElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideAim(); });
 addEventListener('keydown', e => {
   if ($('#help-overlay').classList.contains('show')) { if (['Escape', 'h', 'H', '?'].includes(e.key)) toggleHelp(false); return; }
   if (!currentMap) return;
   const k = e.key.toLowerCase();
   if (k === 'h' || k === '?') { toggleHelp(true); return; }
   if (k === 'm') { if (!MP.active || confirm('Quitter la partie et le salon ?')) goToMenu(); return; }
-  if (k === 'r') { if (MP.isHost) mpHostStart(currentMap, currentLevel); else if (!MP.active) startGame(currentMap, currentLevel); return; }
+  if (k === 'r') { if (MP.isHost) mpHostStart(currentMap, currentLevel); else if (!MP.active) restartGame(); return; }
   if (k === 'q') { cycleQuality(); return; }
+  if (k === 's') { sfxMute(!SFX.muted); return; }
   if (spectatorKey(k)) return;
   if (k === 'c') { focusStation(MP.active ? MP.myStation() : 0); return; }
   if (gameOver) return;
@@ -3362,8 +3430,9 @@ function toggleHelp(show) {
       <h3>But</h3><p>Tenir jusqu'à la fin du temps sans dépasser les pertes tolérées (bâtiments, forêt, victimes : voir le panneau à gauche). Le niveau 10 est sans fin. Les grandes cartes ont deux casernes et un aérodrome.</p>
       <h3>Nouveautés</h3><p>🚜 <b>Bulldozer</b> (<kbd>8</kbd>) : clique où creuser, il trace une tranchée de terre nue de 13 cases en travers du vent (aperçu brun) — le feu ne la franchit pas, sauf brandons. 🏃 <b>Évacuer</b> (<kbd>E</kbd>, 3 ordres par mission) : les habitants d'un quartier (rayon 7) sortent avant l'arrivée du feu ; chaque personne épargnée rapporte 40 points. ⚠️ <b>Incidents majeurs</b> (dès le niveau 2) : incendie d'usine qui explose s'il chauffe trop longtemps, carambolage (plusieurs fourgons puis des VL), feu menaçant un camping (tous les camions évacuent les campeurs). 🌙 <b>Missions de nuit</b> (case à cocher sous la carte choisie) : avions au sol, feu un peu plus lent, points ×1,3. 🔧 <b>Caserne</b> (bouton de l'accueil) : les crédits gagnés en mission (score ÷ 10) achètent des améliorations en solo.</p>
       <h3>Graphismes, spectateur, classement</h3><p>⚙️ <kbd>Q</kbd> (ou le bouton de l'accueil) change la qualité graphique : Haute, Moyenne (résolution normale, 60 % des arbres) ou Basse (sans ombres, 35 % des arbres). 👁 Dans le salon, « Regarder » rejoint une partie en spectateur, même commencée : <kbd>C</kbd> passe d'une caserne à l'autre. 🏆 En fin de mission, « Publier » envoie ton score (ou celui de l'équipe) au classement en ligne, visible depuis le bouton 🏆 Classement de l'accueil.</p>
-      <h3>Multijoueur (coopération)</h3><p>Onglet <b>Multijoueur</b> de l'accueil, puis « Ouvrir le salon » : crée un salon et partage son code (ou le lien), jusqu'à 4 joueurs. L'hôte choisit une des 4 cartes multijoueur (192 × 192 cases) et le niveau : chaque pompier a <b>sa ville et sa caserne</b> (pompiers, échelle, VL, CCF, hélico), loin des autres ; Canadair et avion de retardant sont <b>communs</b>, à l'aérodrome — le premier qui les demande les prend. Les alertes tombent à tour de rôle dans chaque secteur, et chacun peut envoyer ses véhicules en renfort chez les autres. Tu ne commandes que tes véhicules ; ceux des autres portent la couleur de leur pompier. La <b>mini-carte</b> (en bas à gauche) montre feux, casernes et véhicules : un clic dessus y déplace la vue, <kbd>C</kbd> ramène sur ta caserne. <b>Entraide</b> : <kbd>B</kbd> (ou 🆘 Renforts) demande un type de véhicule à un endroit — le premier coéquipier qui y envoie le sien répond à l'appel ; <kbd>T</kbd> ouvre les messages rapides ; 🔒 dans la liste réserve un avion commun 60 s. Une fois par mission, un <b>feu majeur</b> démarre entre deux secteurs. En fin de partie, un <b>bilan par pompier</b> (ordres, renforts, évacués, secours, bâtiments sauvés, foyers éteints, dégâts). Coupure ou page rechargée : tu as 2 minutes pour reprendre ta place. <kbd>Maj</kbd> + clic (ou <kbd>G</kbd>) pose un repère visible par toute l'équipe. <kbd>P</kbd> met la partie en pause pour tout le monde ; seul l'hôte règle la vitesse et relance.</p>
-      <h3>Commandes</h3><p><kbd>Clic</kbd> envoyer · <kbd>Clic droit</kbd> pivoter · <kbd>Clic milieu</kbd> déplacer · <kbd>Molette</kbd> zoom · <kbd>1</kbd>–<kbd>8</kbd> type de véhicule · <kbd>E</kbd> évacuer · <kbd>C</kbd> caserne · <kbd>Q</kbd> qualité · <kbd>F</kbd> vitesse ×2 · <kbd>P</kbd>/<kbd>Échap</kbd> pause · <kbd>R</kbd> recommencer · <kbd>M</kbd> menu · à l'accueil, <kbd>Entrée</kbd> lance la carte choisie</p>`;
+      <h3>Multijoueur (coopération)</h3><p>Onglet <b>Multijoueur</b> de l'accueil, puis « Ouvrir le salon » : crée un salon et partage son code (ou le lien), jusqu'à 4 joueurs. L'hôte choisit une des 4 cartes multijoueur (192 × 192 cases) et le niveau : chaque pompier a <b>sa ville et sa caserne</b> (pompiers, échelle, VL, CCF, hélico), loin des autres ; Canadair et avion de retardant sont <b>communs</b>, à l'aérodrome — le premier qui les demande les prend. Les alertes tombent à tour de rôle dans chaque secteur, et chacun peut envoyer ses véhicules en renfort chez les autres. Tu ne commandes que tes véhicules ; ceux des autres portent la couleur de leur pompier. La <b>mini-carte</b> (en bas à gauche) montre feux, casernes et véhicules : un clic dessus y déplace la vue, <kbd>C</kbd> ramène sur ta caserne. <b>Entraide</b> : <kbd>B</kbd> (ou 🆘 Renforts) demande un type de véhicule à un endroit — le premier coéquipier qui y envoie le sien répond à l'appel ; <kbd>T</kbd> ouvre les messages rapides ; 🔒 dans la liste réserve un avion commun 60 s. Une fois par mission, un <b>feu majeur</b> démarre entre deux secteurs. En fin de partie, un <b>bilan par pompier</b> (ordres, renforts, évacués, secours, bâtiments sauvés, foyers éteints, dégâts). Coupure ou page rechargée : tu as 2 minutes pour reprendre ta place. Si l'hôte part ou perd sa connexion, un autre joueur reprend la partie là où elle en est. <kbd>Maj</kbd> + clic (ou <kbd>G</kbd>) pose un repère visible par toute l'équipe. <kbd>P</kbd> met la partie en pause pour tout le monde ; seul l'hôte règle la vitesse et relance.</p>
+      <h3>Sons, défi du jour, tactile</h3><p>🔊 <kbd>S</kbd> (ou le bouton) coupe ou remet le son. 📅 Le <b>défi du jour</b> propose la même mission à tout le monde, avec son propre classement ; il change à minuit. 🎓 Le <b>tutoriel</b> peut être refait depuis l'accueil. Sur tablette ou téléphone : un doigt déplace la vue, deux doigts zooment et pivotent, toucher envoie le véhicule ; pour les avions, le bulldozer et l'évacuation, le premier toucher montre la zone et le second confirme.</p>
+      <h3>Commandes</h3><p><kbd>Clic</kbd> envoyer · <kbd>Clic droit</kbd> pivoter · <kbd>Clic milieu</kbd> déplacer · <kbd>Molette</kbd> zoom · <kbd>1</kbd>–<kbd>8</kbd> type de véhicule · <kbd>E</kbd> évacuer · <kbd>C</kbd> caserne · <kbd>Q</kbd> qualité · <kbd>F</kbd> vitesse ×2 · <kbd>P</kbd>/<kbd>Échap</kbd> pause · <kbd>S</kbd> son · <kbd>R</kbd> recommencer · <kbd>M</kbd> menu · à l'accueil, <kbd>Entrée</kbd> lance la carte choisie</p>`;
   } else if (!MP.active) { paused = false; }
 }
 $('#help-overlay .x').onclick = () => toggleHelp(false);
@@ -3389,6 +3458,7 @@ function frame(now) {
     coopFrame(dt, t);
     wave2Frame(dt);
     wave3Frame(dt);
+    wave4Frame(dt, t);
     drawFire(t, dt);
     smoke.update(paused ? 0 : dt); spray.update(paused ? 0 : dt);
     rain.update(paused ? 0 : dt, meteo.rain, controls.target.x, controls.target.z);
@@ -3407,18 +3477,20 @@ function simStep(sdt) {
   elapsed += sdt;
   // alertes
   if (elapsed >= nextIncident && elapsed < L.duration) {
-    spawnIncident();
-    nextIncident = elapsed + L.interval * (0.7 + Math.random() * 0.6);
+    if (DAILY) withRng(mulberry32(DAILY.seed * 31 + ++DAILY.n * 7919), () => { nextIncident += L.interval * (0.7 + Math.random() * 0.6); spawnIncident(); });
+    else { spawnIncident(); nextIncident = elapsed + L.interval * (0.7 + Math.random() * 0.6); }
   }
   // vent qui tourne lentement, averses, rafales
-  windAcc += sdt;
-  if (windAcc > 35) { windAcc = 0; wind.a += (Math.random() - 0.5) * 0.9; setWind(); }
-  weatherTick(sdt);
+  const sky = d => { windAcc += d; if (windAcc > 35) { windAcc = 0; wind.a += (Math.random() - 0.5) * 0.9; setWind(); } weatherTick(d); };
+  if (DAILY) { DAILY.wxAcc += sdt; while (DAILY.wxAcc >= 0.25) { DAILY.wxAcc -= 0.25; withRng(DAILY.wx, () => sky(0.25)); } }   // pas fixe et tirage à part : même météo pour tous
+  else if (!TUTO) sky(sdt);
   fireAcc += sdt;
   while (fireAcc >= 0.25) { fireAcc -= 0.25; fireTick(0.25); }
   for (const v of vehicles) { v.jet = null; if (v.def.air) updateAir(v, sdt); else updateGround(v, sdt); placeMesh(v); }
   if (MP.isHost) mpSimHook(sdt);   // coop : feu frontière, réservations, appels à l'aide
-  evacTick(sdt); majorTick(sdt);   // évacuations en cours, incidents majeurs
+  evacTick(sdt);
+  if (DAILY) withRng(DAILY.mj, () => majorTick(sdt)); else if (!TUTO) majorTick(sdt);
+     // évacuations en cours, incidents majeurs
   updateIncidents(sdt);
   checkEnd();
 }
@@ -3566,8 +3638,8 @@ function mpConnect(first, rejoin) {
     if (MP.ws !== ws) return;
     const was = MP.code;
     MP.ws = null;
-    // joueur (pas l'hôte) en pleine partie : on tente de reprendre sa place
-    if (was && MP.active && MP.id !== MP.host && mpTryRejoin()) return;
+    // en pleine partie : on tente de reprendre sa place (l'hôte aussi ; entre-temps un autre joueur a pris le relais)
+    if (was && MP.active && mpTryRejoin()) return;
     if (was) mpClosed('Connexion au serveur perdue');
     else if (rejoin) mpClosed('Impossible de reprendre la partie');
   };
@@ -3577,13 +3649,19 @@ function mpOnServer(m) {
     if (MP.rejoinTry) { mpClosed(m.msg); return; }
     mpError(m.msg); return;
   }
+  if (m.t === 'host') { mpHostChanged(m); return; }
   if (m.t === 'joined') {
+    const wasHost = MP.active && MP.id === MP.host;
     MP.code = m.code; MP.id = m.id; MP.host = m.host; MP.spectator = !!m.spectator;
     if (m.token) mpSaveSess(m);
     mpSetJoinParam(m.code);
     if (m.rejoin) {   // place retrouvée : l'hôte va renvoyer la partie
       MP.rejoinTry = 0;
       $('#mp-overlay').classList.remove('show');
+      if (m.host === m.id) {   // personne d'autre n'est connecté : la partie continue ici, si cette page l'a encore
+        if (MP.active && currentMap && world) mpRejoinedAsHost(wasHost); else mpClosed('La partie n\'existait plus que dans la page fermée : elle est perdue');
+        return;
+      }
       if (!currentMap) { $('#home').classList.add('hidden'); }
       mpPauseText('⏳ Reprise de la partie…');
       return;
@@ -3602,13 +3680,13 @@ function mpOnServer(m) {
   }
   if (m.t === 'peers') {
     const before = MP.players.map(p => p.id).join();
-    MP.players = m.players; MP.host = m.host; MP.locked = m.locked; MP.specs = m.specs || [];
+    MP.players = m.players; if (!MP.active || MP.id !== m.host || MP.isHost) MP.host = m.host; MP.locked = m.locked; MP.specs = m.specs || [];
     if (MP.id === MP.host && before !== MP.players.map(p => p.id).join()) mpSendCfg();
     mpRender(); updateMpBar(); return;
   }
   if (m.t === 'left') {
     flash(`👋 ${m.name} a quitté la partie`, 2400);
-    if (MP.isHost && currentMap) {
+    if (MP.isHost && MP.owners.includes(m.id) && currentMap) {
       // ses véhicules passent à l'hôte
       let n = 0;
       MP.owners = MP.owners.map(o => o === m.id ? (n++, MP.id) : o);
@@ -3663,8 +3741,9 @@ function mpOnMsg(from, d) {
   if (d.k === 'start' && from === MP.host) { mpBeginGame(d); MP.send({ k: 'ready' }, MP.host); return; }
   if (d.k === 'chat') { mpShowChat(from, d); return; }
   if (d.k === 'own' && from === MP.host) { MP.owners = d.owners; mpAfterOwners(); return; }
+  if (d.k === 'bk' && from === MP.host) { MP.bk = d; return; }
   if (d.k === 'snap' && from === MP.host && MP.isClient && world) { mpApplySnap(d); return; }
-  if (d.k === 'end' && from === MP.host && MP.isClient && currentMap) { stats = d.stats; elapsed = d.elapsed; MP.pst = d.pst || {}; endGame(d.win, d.why); return; }
+  if (d.k === 'end' && from === MP.host && MP.isClient && currentMap) { stats = d.stats; elapsed = d.elapsed; MP.pst = d.pst || {}; MP.lastEnd = { win: d.win, why: d.why }; endGame(d.win, d.why); return; }
   if (d.k === 'lobby' && from === MP.host) { mpBackToLobby(); return; }
   if (d.k === 'ping') { mpPingFx(+d.x || 0, +d.z || 0, from); return; }
   if (!MP.isHost) return;
@@ -3722,6 +3801,7 @@ function mpBeginGame(d) {
   MP.stationPids = d.pids || MP.players.map(p => p.id);
   GEN_PLAYERS = MP.stationPids.length;   // une ville et une caserne par joueur
   MP.active = true; MP.shared = !!d.shared; MP.owners = [];
+  MP.lastStart = d; MP.lastEnd = null; MP.bk = null; MP.ev8 = null; MP.pingMode = false;
   MP.lastCell = null; MP.lastBld = []; MP.snapAcc = 0; MP.outFlash = []; MP.events = [];
   MP.pst = {}; MP.helps = []; MP.cHelps = []; MP.border = null; MP.helpMode = null; MP.feed = [];
   for (const fx of MP.helpFx.values()) fx.g.removeFromParent();
@@ -3731,6 +3811,7 @@ function mpBeginGame(d) {
   $('#mp-overlay').classList.remove('show');
   nightMode = !!d.night;
   startGame(d.map, d.level);
+  MP.initCell = new Int16Array(N * N); for (let k = 0; k < N * N; k++) MP.initCell[k] = mpCellCode(k);   // état de départ, commun à tous
   if (MP.isClient) { gameSpeed = 1; for (const v of vehicles) { v.path = null; } }
   mpStationLabels();
   updateMpBar();
@@ -3905,6 +3986,7 @@ function mpApplySnap(d) {
     Object.assign(c, { people, lost: !!lost, done: !!done });
   }
   for (const inc of incidents) if (inc.kind === 'camp' && !inc.camp) inc.camp = camps.find(c => Math.hypot(c.x - inc.x, c.z - inc.z) < 0.5);
+  if (d.ev8) MP.ev8 = d.ev8;
   if (d.ev8) MP.evacLeftMe = EVAC_MAX - (d.ev8[MP.id] || 0);
   // appels à l'aide
   MP.cHelps = (d.h || []).map(([id, from, x, z, type, need, got]) => ({ id, from, x, z, type, need, got, done: false }));
@@ -3932,6 +4014,7 @@ function mpFrame(dt, t) {
     MP.snapAcc += dt;
     if (MP.snapAcc >= MP_SNAP && mpAudience()) { MP.snapAcc = 0; MP.send(mpMakeSnap()); }
     else if (!mpAudience()) { MP.outFlash = []; MP.events = []; }
+    if ((MP.bkAcc = (MP.bkAcc || 0) + dt) > 2 && MP.players.length > 1 && !gameOver) { MP.bkAcc = 0; MP.send(mpMakeBk()); }
   } else {
     // joueurs : lissage des véhicules vers la dernière position reçue, effets locaux
     const kk = 1 - Math.exp(-dt * 10);
@@ -4004,7 +4087,7 @@ function mpRender() {
       <div class="mp-row"><label>Ton nom</label><input id="mp-name" maxlength="16" placeholder="Pompier" value="${esc(mpName())}"></div>
       <div class="mp-box">
         <h3>Créer un salon</h3>
-        <p>Tu héberges la partie (garde cet onglet ouvert) et tu choisis la carte.</p>
+        <p>Tu héberges la partie et tu choisis la carte. Si tu pars, un autre joueur prend le relais.</p>
         <button class="primary" data-a="create">➕ Créer un salon</button>
       </div>
       <div class="mp-box">
@@ -4419,7 +4502,7 @@ function mpSess() { const s = store.get(SESS_KEY, null); return s && Date.now() 
 function mpTryRejoin() {
   const s = mpSess();
   if (!s || s.code !== MP.code || MP.rejoinTry >= MP_REJOIN_MAX) return false;
-  MP.rejoinTry++;
+  MP.rejoinTry++; if (MP.isHost) paused = true;
   mpPauseText(`🔌 Connexion perdue — reconnexion (${MP.rejoinTry}/${MP_REJOIN_MAX})…`);
   setTimeout(() => mpConnect({ t: 'join', code: s.code, name: mpName() || 'Pompier', token: s.token }, true), Math.min(5000, 1500 + 500 * MP.rejoinTry));
   return true;
@@ -4437,11 +4520,12 @@ function mpResync(pid) {
 // ─── Barre des joueurs : boutons ───────────────────────────────
 function mpBarButtons() {
   const open = (MP.isHost ? MP.helps : MP.cHelps || []).filter(h => !h.done);
-  return `<button class="mpb" data-b="help" title="Demander des renforts (B)">🆘 Renforts</button><button class="mpb" data-b="chat" title="Message rapide (T)">💬</button>`
+  return `<button class="mpb" data-b="help" title="Demander des renforts (B)">🆘 Renforts</button><button class="mpb" data-b="ping" title="Poser un repère (Maj + clic)">📍</button><button class="mpb" data-b="chat" title="Message rapide (T)">💬</button>`
     + open.map(h => `<button class="mpb hq" data-hx="${h.x}" data-hz="${h.z}" style="border-color:${MP.color(h.from)}" title="Aller voir">🆘 ${String(MP.name(h.from)).replace(/[<>&]/g, '')} ${h.type === 'any' ? '🚨' : VEH[h.type].icon} ${h.got}/${h.need}</button>`).join('');
 }
 function bindMpBar(bar) {
   bar.querySelectorAll('[data-b=help]').forEach(b => b.onclick = e => { e.stopPropagation(); mpHelpMenu(); });
+  bar.querySelectorAll('[data-b=ping]').forEach(b => b.onclick = e => { e.stopPropagation(); MP.pingMode = true; flash('📍 Montre un endroit de la carte à ton équipe', 1800); });
   bar.querySelectorAll('[data-b=chat]').forEach(b => b.onclick = e => { e.stopPropagation(); mpChatMenu(); });
   bar.querySelectorAll('[data-hx]').forEach(b => b.onclick = e => {
     e.stopPropagation();
@@ -4665,6 +4749,7 @@ function explodeFactory(b) {
   if (MP.isHost) MP.events.push(['x', r2(x), r2(y), r2(z)]);
 }
 function explosionFx(x, y, z) {
+  SND.boom(x, z);
   for (let q = 0; q < 70; q++) smoke.emit(x + (NATIVE_RANDOM() - 0.5) * 4, y + NATIVE_RANDOM() * 2, z + (NATIVE_RANDOM() - 0.5) * 4);
   const sp = emojiSprite('💥', 6); sp.position.set(x, y + 2, z); mapGroup.add(sp);
   let t = 0; const grow = () => { t += 0.05; sp.scale.setScalar(6 + t * 10); sp.material.opacity = Math.max(0, 1 - t / 1.6); if (t < 1.6) setTimeout(grow, 50); else { sp.removeFromParent(); sp.material.dispose(); } };
@@ -4762,7 +4847,7 @@ const ownedUp = () => store.get('upgrades', {});
 const credits = () => store.get('credits', 0);
 function upgradedDef(type) {
   const base = VEH[type];
-  if (MP.active) return base;
+  if (MP.active || DAILY || TUTO) return base;
   const up = ownedUp(), d = Object.assign({}, base);
   if (!d.air) {
     if (up.tank && d.cap) d.cap = Math.round(d.cap * 1.3);
@@ -4773,7 +4858,7 @@ function upgradedDef(type) {
   return d;
 }
 function upgradeFleet(fleet) {
-  if (MP.active) return fleet;
+  if (MP.active || DAILY || TUTO) return fleet;
   const up = ownedUp(), f = Object.assign({}, fleet);
   for (const t of ['fpt', 'ccf', 'helico']) if (up[t] && f[t] !== undefined) f[t] = (f[t] || 0) + 1;
   return f;
@@ -4864,10 +4949,10 @@ function cycleQuality() {
 // Ça rame ? On le propose une fois par session
 const fpsMon = { t: 0, n: 0, told: false };
 function wave3Frame(dt) {
-  if (!currentMap || paused || fpsMon.told || quality === 'basse') return;
+  if (!currentMap || paused || TUTO || fpsMon.told || quality === 'basse') return;
   fpsMon.t += dt; fpsMon.n++;
   if (fpsMon.t > 8) {
-    if (fpsMon.n / fpsMon.t < 24) { fpsMon.told = true; flash(`⚙️ Ça rame ? Touche Q : qualité graphique plus légère (actuelle : ${Q().label})`, 4000); }
+    if (fpsMon.n / fpsMon.t < 24) { fpsMon.told = true; flash(`⚙️ Ça rame ? ${isTouch() ? 'Bouton ⚙️ de l\'accueil' : 'Touche Q'} : qualité graphique plus légère (actuelle : ${Q().label})`, 4000); }
     fpsMon.t = 0; fpsMon.n = 0;
   }
 }
@@ -4897,7 +4982,7 @@ function topHtml(top, mine) {
 function publishBlock() {
   if (MP.isClient) return '';
   const coop = MP.active;
-  return `<div class="pub"><div class="pub-r">${coop ? '' : `<input id="pub-name" maxlength="16" placeholder="Ton nom" value="${esc(mpName())}">`}<button data-a="publish">🏆 Publier ${coop ? 'le score de l\'équipe' : 'mon score'}</button></div><div class="pub-out"></div></div>`;
+  return `<div class="pub"><div class="pub-r">${coop ? '' : `<input id="pub-name" maxlength="16" placeholder="Ton nom" value="${esc(mpName())}">`}<button data-a="publish">🏆 Publier ${DAILY ? 'au défi du jour' : coop ? 'le score de l\'équipe' : 'mon score'}</button></div><div class="pub-out"></div></div>`;
 }
 function bindPublish(panel) {
   const b = panel.querySelector('[data-a=publish]'); if (!b) return;
@@ -4907,11 +4992,12 @@ function bindPublish(panel) {
     if (!coop) store.set('mpname', name);
     b.disabled = true; out.textContent = 'Envoi…';
     try {
-      const r = await fetch(scoresUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ map: currentMap, level: currentLevel, mode: coop ? 'coop' : 'solo', name, score: stats.final, night: nightMode, players: coop ? MP.players.map(p => p.name) : undefined }) });
+      const r = await fetch(scoresUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ map: currentMap, level: currentLevel, mode: coop ? 'coop' : 'solo', name, score: stats.final, night: nightMode, day: DAILY ? DAILY.day : undefined, players: coop ? MP.players.map(p => p.name) : undefined }) });
       const j = await r.json();
       if (!r.ok) { out.textContent = '⚠️ ' + (j.error || 'envoi impossible'); b.disabled = false; return; }
       const me = j.top.find(e => e.name === name && e.score === stats.final);
-      out.innerHTML = (j.rank ? `<div class="pub-rank">${j.rank <= 3 ? ['🥇', '🥈', '🥉'][j.rank - 1] : '🏆'} ${j.rank}${j.rank === 1 ? 'er' : 'e'} du classement ${MAPS[currentMap].name} niveau ${currentLevel}${coop ? ' (coop)' : ''}</div>` : '<div class="pub-rank">Pas dans les 50 meilleurs cette fois</div>') + topHtml(j.top.slice(0, 5), me);
+      const where = DAILY ? 'du défi du jour' : `du classement ${MAPS[currentMap].name} niveau ${currentLevel}${coop ? ' (coop)' : ''}`;
+      out.innerHTML = (j.kept ? `<div class="pub-rank">Ton meilleur score du jour reste ${j.kept} (${j.rank}${j.rank === 1 ? 'er' : 'e'})</div>` : j.rank ? `<div class="pub-rank">${j.rank <= 3 ? ['🥇', '🥈', '🥉'][j.rank - 1] : '🏆'} ${j.rank}${j.rank === 1 ? 'er' : 'e'} ${where}</div>` : '<div class="pub-rank">Pas dans les 50 meilleurs cette fois</div>') + topHtml(j.top.slice(0, 5), me);
       if (MP.isHost) MP.send({ k: 'chat', m: -1, txt: j.rank ? `🏆 score publié : ${j.rank}${j.rank === 1 ? 'er' : 'e'} du classement` : '🏆 score publié' });
     } catch (e) { out.textContent = '⚠️ Serveur de classement injoignable'; b.disabled = false; }
   };
@@ -4923,19 +5009,412 @@ async function openLeaders() {
   if (!ov) { ov = document.createElement('div'); ov.id = 'lb-overlay'; ov.innerHTML = '<div id="lb-panel" class="glass"></div>'; document.body.appendChild(ov); ov.onclick = e => { if (e.target === ov) ov.classList.remove('show'); }; }
   const p = $('#lb-panel');
   if (MAPS[lbSel.map].mp && lbSel.mode === 'solo') lbSel.mode = 'coop';
+  const daily = lbSel.mode === 'daily';
   p.innerHTML = `<button class="x">✕</button><h2>🏆 Classement en ligne</h2>
-    <div class="mp-row"><select id="lb-map">${Object.entries(MAPS).map(([id, m]) => `<option value="${id}" ${id === lbSel.map ? 'selected' : ''}>${m.icon} ${m.name}${m.mp ? ' (multi)' : ''}</option>`).join('')}</select>
-    <select id="lb-lvl">${Array.from({ length: 10 }, (_, q) => `<option value="${q + 1}" ${q + 1 === lbSel.level ? 'selected' : ''}>Niveau ${q + 1}</option>`).join('')}</select>
-    <select id="lb-mode"><option value="solo" ${lbSel.mode === 'solo' ? 'selected' : ''} ${MAPS[lbSel.map].mp ? 'disabled' : ''}>Solo</option><option value="coop" ${lbSel.mode === 'coop' ? 'selected' : ''}>Coopération</option></select></div>
+    <div class="mp-row"><select id="lb-map" ${daily ? 'disabled' : ''}>${Object.entries(MAPS).map(([id, m]) => `<option value="${id}" ${id === lbSel.map ? 'selected' : ''}>${m.icon} ${m.name}${m.mp ? ' (multi)' : ''}</option>`).join('')}</select>
+    <select id="lb-lvl" ${daily ? 'disabled' : ''}>${Array.from({ length: 10 }, (_, q) => `<option value="${q + 1}" ${q + 1 === lbSel.level ? 'selected' : ''}>Niveau ${q + 1}</option>`).join('')}</select>
+    <select id="lb-mode"><option value="solo" ${lbSel.mode === 'solo' ? 'selected' : ''} ${MAPS[lbSel.map].mp ? 'disabled' : ''}>Solo</option><option value="coop" ${lbSel.mode === 'coop' ? 'selected' : ''}>Coopération</option><option value="daily" ${daily ? 'selected' : ''}>📅 Défi du jour</option></select></div>
     <div class="lb-body">Chargement…</div>`;
   p.querySelector('.x').onclick = () => ov.classList.remove('show');
   for (const [id, key, num] of [['#lb-map', 'map'], ['#lb-lvl', 'level', 1], ['#lb-mode', 'mode']]) $(id).onchange = e => { lbSel[key] = num ? +e.target.value : e.target.value; openLeaders(); };
   ov.classList.add('show');
   try {
-    const r = await fetch(`${scoresUrl()}?map=${lbSel.map}&level=${lbSel.level}&mode=${lbSel.mode}`);
+    const r = await fetch(daily ? `${scoresUrl()}?day=${dayStr()}` : `${scoresUrl()}?map=${lbSel.map}&level=${lbSel.level}&mode=${lbSel.mode}`);
     const j = await r.json();
     p.querySelector('.lb-body').innerHTML = topHtml(j.top);
   } catch (e) { p.querySelector('.lb-body').textContent = '⚠️ Serveur de classement injoignable pour l\'instant.'; }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// Vague 4 : sons, défi du jour, tutoriel, tactile, reprise par un autre hôte
+// ═══════════════════════════════════════════════════════════════
+
+// ─── Sons (synthétisés, aucun fichier à télécharger) ───────────
+// Les sons se déduisent de l'état du jeu à chaque image : ils marchent donc pareil en solo,
+// chez l'hôte et chez les autres joueurs.
+const SFX = { ctx: null, out: null, noise: null, loops: {}, muted: !!store.get('muted', false), acc: 0, world: null, siren: 0, sirenT: 0 };
+function sfxInit() {
+  if (SFX.ctx) { if (SFX.ctx.state === 'suspended' && !document.hidden) SFX.ctx.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  let c; try { c = new AC(); } catch (_) { return; }
+  SFX.ctx = c;
+  SFX.out = c.createGain(); SFX.out.gain.value = SFX.muted ? 0 : 0.6;
+  const comp = c.createDynamicsCompressor(); SFX.out.connect(comp); comp.connect(c.destination);
+  SFX.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = SFX.noise.getChannelData(0); for (let q = 0; q < d.length; q++) d[q] = NATIVE_RANDOM() * 2 - 1;
+  const filt = (type, f, qv) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = qv || 0.7; return n; };
+  const src = () => { const n = c.createBufferSource(); n.buffer = SFX.noise; n.loop = true; n.start(0, NATIVE_RANDOM()); return n; };
+  const osc = (type, f) => { const n = c.createOscillator(); n.type = type; n.frequency.value = f; n.start(); return n; };
+  const loop = (name, sources, ...chain) => {
+    const g = c.createGain(); g.gain.value = 0;
+    for (const s of sources) s.connect(chain[0]);
+    for (let q = 0; q < chain.length - 1; q++) chain[q].connect(chain[q + 1]);
+    chain[chain.length - 1].connect(g); g.connect(SFX.out); SFX.loops[name] = g;
+  };
+  loop('fire', [src()], filt('bandpass', 520, 0.5));
+  loop('rain', [src()], filt('highpass', 2600));
+  loop('jet', [src()], filt('bandpass', 3400, 0.8));
+  loop('plane', [osc('sawtooth', 92), osc('sawtooth', 97), osc('triangle', 184)], filt('lowpass', 420));
+  const chop = c.createGain(); chop.gain.value = 0.5; const lfo = osc('sine', 11), lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(chop.gain);
+  loop('heli', [src()], filt('lowpass', 260), chop);
+  SFX.sirenOsc = osc('square', 435);
+  loop('siren', [SFX.sirenOsc], filt('lowpass', 1300));
+}
+function sfxTone(f, at, dur, vol, type, to) {
+  const c = SFX.ctx; if (!c || SFX.muted) return;
+  const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  o.connect(g); g.connect(SFX.out); o.start(t); o.stop(t + dur + 0.03);
+}
+function sfxNoise(at, dur, vol, type, f, to, attack) {
+  const c = SFX.ctx; if (!c || SFX.muted) return;
+  const t = c.currentTime + at, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+  n.buffer = SFX.noise; n.loop = true; b.type = type; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.01)); g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  n.connect(b); b.connect(g); g.connect(SFX.out); n.start(t, NATIVE_RANDOM()); n.stop(t + dur + 0.03);
+}
+// atténuation selon la distance au centre de la vue et le zoom
+function sfxNear(x, z, r) {
+  const d = Math.hypot(x - controls.target.x, z - controls.target.z) / (r || 14), zoom = Math.min(1, 34 / Math.max(10, camera.position.distanceTo(controls.target)));
+  return zoom / (1 + d * d);
+}
+const SND = {
+  alert() { sfxNoise(0, 0.12, 0.12, 'bandpass', 1800); sfxTone(880, 0.1, 0.16, 0.16, 'square'); sfxTone(1175, 0.28, 0.24, 0.16, 'square'); sfxNoise(0.55, 0.1, 0.09, 'bandpass', 1800); },
+  major() { for (let q = 0; q < 3; q++) { sfxTone(620, q * 0.5, 0.24, 0.22, 'sawtooth', 930); sfxTone(930, q * 0.5 + 0.25, 0.24, 0.22, 'sawtooth', 620); } },
+  drop(x, z) { sfxNoise(0, 1.3, 0.5 * Math.max(0.2, sfxNear(x, z, 25)), 'lowpass', 2600, 300, 0.12); },
+  boom(x, z) { const v = Math.max(0.35, sfxNear(x, z, 40)); sfxNoise(0, 2.4, 1.1 * v, 'lowpass', 900, 50); sfxTone(85, 0, 1.5, 0.9 * v, 'sine', 28); },
+  collapse() { sfxNoise(0, 1.1, 0.5, 'lowpass', 700, 90); for (let q = 0; q < 5; q++) sfxNoise(0.1 + q * 0.13, 0.12, 0.22, 'bandpass', 400 + 260 * NATIVE_RANDOM()); },
+  ok() { sfxTone(660, 0, 0.13, 0.13, 'triangle'); sfxTone(990, 0.11, 0.24, 0.13, 'triangle'); },
+  bad() { sfxTone(330, 0, 0.3, 0.17, 'triangle', 247); sfxTone(220, 0.26, 0.5, 0.17, 'triangle', 165); },
+  order() { sfxTone(520, 0, 0.06, 0.08, 'square'); sfxNoise(0.05, 0.07, 0.06, 'bandpass', 1900); },
+  win() { [523, 659, 784, 1047].forEach((f, q) => sfxTone(f, q * 0.14, q === 3 ? 0.7 : 0.2, 0.18, 'triangle')); },
+  lose() { [392, 349, 311, 262].forEach((f, q) => sfxTone(f, q * 0.22, q === 3 ? 0.9 : 0.28, 0.18, 'triangle')); },
+};
+function sfxMute(m) {
+  SFX.muted = m; store.set('muted', m);
+  if (SFX.ctx) SFX.out.gain.setTargetAtTime(m ? 0 : 0.6, SFX.ctx.currentTime, 0.03);
+  flash(m ? '🔇 Son coupé' : '🔊 Son activé', 1000); updateToolbar();
+}
+function sfxFrame(dt) {
+  if (!SFX.ctx) return;
+  SFX.acc += dt; if (SFX.acc < 0.1) return;
+  const step = SFX.acc; SFX.acc = 0;
+  const now = SFX.ctx.currentTime, on = !!(currentMap && world && !paused && !gameOver);
+  const set = (k, v) => SFX.loops[k].gain.setTargetAtTime(on ? v : 0, now, 0.18);
+  if (!on || SFX.muted) { for (const k of Object.keys(SFX.loops)) SFX.loops[k].gain.setTargetAtTime(0, now, 0.1); if (!currentMap) SFX.world = null; if (!on) return; }
+  // événements : on compare à l'image précédente
+  const top = incidents.reduce((a, i) => Math.max(a, i.id || 0), 0);
+  if (SFX.world !== world) { SFX.world = world; Object.assign(SFX, { inc: top, lost: stats.lost, vic: stats.victims, res: stats.resolved, siren: 0, st: vehicles.map(v => v.state) }); }
+  if (top > SFX.inc) { const n = incidents.find(i => i.id === top); SFX.inc = top; if (n && (n.big || n.kind === 'camp')) SND.major(); else SND.alert(); }
+  if (stats.lost > SFX.lost) SND.collapse(); if (stats.victims > SFX.vic) SND.bad(); if (stats.resolved > SFX.res) SND.ok();
+  Object.assign(SFX, { lost: stats.lost, vic: stats.victims, res: stats.resolved });
+  // sirène deux tons quelques secondes à chaque départ de camion
+  let plane = 0, heli = 0, jet = 0, sv = 0;
+  vehicles.forEach((v, q) => {
+    const was = SFX.st[q]; SFX.st[q] = v.state;
+    if (!v.def.air && v.type !== 'dozer' && v.state === 'move' && was !== 'move' && was !== 'work' && mine(v)) SFX.siren = 3.4;
+    if (v.def.air && v.state !== 'idle' && v.state !== 'dead') { const a = sfxNear(v.x, v.z, v.state === 'hold' ? 7 : 13); if (v.type === 'helico') heli = Math.max(heli, a); else plane = Math.max(plane, a * (v.state === 'hold' ? 0.35 : 1)); }
+    if (v.jet) jet += sfxNear(v.x, v.z, 9);
+    if (!v.def.air && v.state === 'move') sv = Math.max(sv, sfxNear(v.x, v.z, 24));
+  });
+  if (SFX.siren > 0) { SFX.siren -= step; SFX.sirenT += step; SFX.sirenOsc.frequency.setTargetAtTime(Math.floor(SFX.sirenT / 0.5) % 2 ? 580 : 435, now, 0.008); }
+  set('siren', SFX.siren > 0 ? 0.05 + 0.06 * sv : 0);
+  set('plane', 0.2 * plane); set('heli', 1.1 * heli); set('jet', 0.1 * Math.min(1, jet)); set('rain', 0.16 * meteo.rain);
+  // feu : souffle et crépitements
+  let f = 0, seen = 0;
+  const skip = Math.max(1, Math.floor(burning.size / 150));
+  for (const k of burning) { if (seen++ % skip) continue; const i = k % N; f += skip * world.fire[k] * sfxNear(cx(i), cz((k - i) / N), 11); }
+  for (const b of world.buildings) if (b.fire > 0 && !b.lost) f += 5 * b.fire * sfxNear(b.x, b.z, 11);
+  f = Math.min(1, f / 14);
+  set('fire', 0.3 * f);
+  for (let q = 0; q < 3; q++) if (NATIVE_RANDOM() < f * 0.8) sfxNoise(NATIVE_RANDOM() * 0.1, 0.02 + 0.04 * NATIVE_RANDOM(), 0.1 + 0.22 * f * NATIVE_RANDOM(), 'highpass', 1200 + 2800 * NATIVE_RANDOM(), 0, 0.002);
+}
+for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, sfxInit, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (SFX.ctx) (document.hidden ? SFX.ctx.suspend() : SFX.ctx.resume()).catch(() => {}); });
+
+// ─── Défi du jour ──────────────────────────────────────────────
+// Même carte, même niveau, même météo et mêmes heures d'alerte pour tout le monde, sans les améliorations
+// de la caserne. Change à minuit, heure de Paris (le relais compte pareil).
+let DAILY = null;
+const dayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+function dailyOf(day) {
+  const n = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5), maps = Object.keys(MAPS).filter(k => !MAPS[k].mp), r = mulberry32(n * 7919 + 11);
+  return { day, seed: 100000 + n, map: maps[n % maps.length], level: 2 + Math.floor(r() * 5), night: r() < 0.2, n: 0, wx: mulberry32(n * 31 + 5), mj: mulberry32(n * 37 + 9), wxAcc: 0 };
+}
+function withRng(rng, fn) { const o = Math.random; Math.random = rng; try { return fn(); } finally { Math.random = o; } }
+function startDaily(day) {
+  const d = dailyOf(day || dayStr());
+  nightMode = d.night;
+  startGame(d.map, d.level, { daily: d });
+}
+function restartGame() {
+  if (DAILY) startDaily(DAILY.day); else if (TUTO) startTuto(); else startGame(currentMap, currentLevel);
+}
+const dailyBest = day => { const b = store.get('daily_best', null); return b && b.day === day ? b.score : 0; };
+const dayFr = day => new Date(day + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+function dailyDetail(d) {
+  const m = MAPS[d.map], c = levelCfg(d.map, d.level), best = dailyBest(d.day);
+  return `<div class="md-art" style="background:${ART[d.map]}"><img src="assets/map-${d.map}.jpg" alt="" onerror="this.remove()"><span>📅</span></div>
+    <div class="md-body"><div class="md-top"><h2>Défi du jour</h2><span class="badge brnd">📅 ${dayFr(d.day)}</span></div>
+    <p class="md-desc"><b>${m.icon} ${m.name}, niveau ${d.level}${d.night ? ', 🌙 de nuit' : ''}.</b> La même mission pour tout le monde aujourd'hui : même carte, même météo, alertes aux mêmes moments, et sans les améliorations de la caserne. Autant d'essais que tu veux, ton meilleur score publié compte.</p>
+    <div class="md-info">⏱️ ${fmt(c.duration)} à tenir · 🚨 alerte toutes les ~${Math.round(c.interval)} s · nouveau défi à minuit</div>
+    <div class="md-best">${best ? '🏆 Ton record du jour : <b>' + best + '</b>' : 'Pas encore tenté aujourd\'hui'}</div>
+    <button class="md-play" data-a="daily">▶ Relever le défi</button>
+    <div class="md-lb"><b>Classement du jour</b><div id="day-lb">Chargement…</div></div></div>`;
+}
+async function dailyTop() {
+  const day = dayStr(); let html;
+  try { const r = await fetch(`${scoresUrl()}?day=${day}`), j = await r.json(); html = topHtml((j.top || []).slice(0, 5)); }
+  catch (_) { html = '<div class="lb-empty">Serveur de classement injoignable pour l\'instant.</div>'; }
+  const el = $('#day-lb'); if (el) el.innerHTML = html;
+}
+
+// ─── Tutoriel : première mission guidée ────────────────────────
+// Village, niveau 1, sans alertes au hasard ni défaite possible : chaque étape attend le bon geste.
+let TUTO = null;
+const isTouch = () => document.body.classList.contains('touch');
+const tap = () => isTouch() ? 'touche' : 'clique sur';
+const tutoSent = (type, x, z, r) => vehicles.some(v => v.type === type && v.target && Math.hypot(v.target.x - x, v.target.z - z) < (r || 5));
+const TUTO_STEPS = [
+  { title: 'Bienvenue à la caserne', next: 'C\'est parti',
+    text: () => `Tu diriges les secours d'un village. ${isTouch() ? 'Glisse un doigt pour te déplacer, écarte deux doigts pour zoomer, tourne-les pour pivoter.' : '<b>Clic droit</b> pour pivoter, <b>molette</b> pour zoomer, <b>clic du milieu</b> pour te déplacer.'} Essaie, puis continue.` },
+  { title: 'Une maison brûle', btn: 'fpt',
+    enter(T0) {
+      const st = world.station, d = b => Math.hypot(b.x - st.x, b.z - st.z);
+      const b = world.buildings.filter(q => q.kind === 'house' && !q.lost).sort((a, q) => Math.abs(d(a) - 9) - Math.abs(d(q) - 9))[0];
+      igniteBuilding(b, 0.3); b.trapped = Math.max(1, b.trapped); T0.b = b;
+      addIncident({ kind: 'house', x: b.x, z: b.z, y: b.y0 + b.h, b, t: elapsed }, '🚨 Feu de maison');
+      tutoLook(b.x, b.z, b.y0 + b.h);
+    },
+    text: () => `Choisis le <b>🚒 camion de pompiers</b> en bas, puis ${tap()} la <b>maison en feu</b> (sous la flèche). Le plus proche part tout seul.`,
+    done: T0 => tutoSent('fpt', T0.b.x, T0.b.z) || T0.b.fire <= 0 },
+  { title: 'Le camion s\'en occupe',
+    text: () => 'Il suit la route, fait sortir les personnes bloquées 👤, puis arrose. Sa citerne (barre bleue) se vide : à sec, il va la remplir et revient. Attends que le feu soit éteint.',
+    done: T0 => T0.b.fire <= 0 },
+  { title: 'Feu de forêt', btn: 'canadair',
+    enter(T0) {
+      let best = -1, bs = Infinity;
+      for (let k = 0; k < N * N; k++) {
+        if (world.type[k] !== T.FOREST || world.burned[k]) continue;
+        const i = k % N, j = (k - i) / N, x = cx(i), z = cz(j); if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 6) continue;
+        const bd = world.buildings.reduce((a, b) => Math.min(a, distToBuilding(b, x, z)), 99); if (bd < 6) continue;
+        const s = Math.hypot(x, z) - 0.3 * NB8.filter(([di, dj]) => inb(i + di, j + dj) && world.type[idx(i + di, j + dj)] === T.FOREST).length; if (s < bs) { bs = s; best = k; }
+      }
+      if (best < 0) best = world.type.findIndex(t => t === T.FOREST);
+      const i = best % N, j = (best - i) / N;
+      for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if (inb(i + di, j + dj) && Math.hypot(di, dj) < 2.9) ignite(idx(i + di, j + dj), 0.45);   // trop large pour un seul largage
+      T0.f = { x: cx(i), z: cz(j) };
+      addIncident({ kind: 'forest', x: T0.f.x, z: T0.f.z, y: cellH(i, j), t: elapsed }, '🚨 Feu de forêt');
+      tutoLook(T0.f.x, T0.f.z, cellH(i, j));
+    },
+    text: () => `Choisis le <b>✈️ Canadair</b>${isTouch() ? ', touche le feu : la bande bleue montre où l\'eau tombera. <b>Touche encore</b> pour confirmer.' : ' et passe sur la carte : la bande bleue montre où l\'eau tombera. Clique sur le feu.'} Si elle devient <b>rouge</b>, il y a des maisons dessous : 6 tonnes d'eau les abîment.`,
+    done: T0 => tutoSent('canadair', T0.f.x, T0.f.z, 7) },
+  { title: 'Finir au sol', btn: 'ccf', min: 8, skipAfter: 60,
+    text: () => `Le Canadair largue, va écoper et revient tant que ça brûle. Envoie aussi un <b>🚛 CCF</b>, le seul camion qui entre dans la forêt. Regarde la <b>boussole</b> en haut à droite : le feu avance dans le sens du vent.`,
+    done: T0 => !fireNear(T0.f.x, T0.f.z, 9) },
+  { title: 'Accident de la route', btn: 'fpt',
+    enter(T0) {
+      const inc = makeIncident('accident'); if (!inc) { T0.a = { done: true, x: 0, z: 0 }; return; }
+      T0.a = inc.acc; Object.assign(inc.acc, { extract: 0, timer: 600, maxT: 600 });
+      addIncident(inc, '🚨 Accident de la route'); tutoLook(inc.x, inc.z, inc.y);
+    },
+    text: () => 'Les victimes sont coincées. Il faut deux véhicules : le <b>🚒 fourgon</b> pour les sortir, puis le <b>🚑 VL</b> pour les soigner. Envoie les deux tout de suite.',
+    done: T0 => T0.a.done || (tutoSent('fpt', T0.a.x, T0.a.z) && tutoSent('vl', T0.a.x, T0.a.z)),
+    tick(T0) { tutoBtn(tutoSent('fpt', T0.a.x, T0.a.z) ? 'vl' : 'fpt'); } },
+  { title: 'Bien joué, ils arrivent', min: 5, skipAfter: 90,
+    text: () => 'En vraie mission, un compte à rebours s\'affiche en haut : passé ce délai, les victimes sont perdues.',
+    done: T0 => T0.a.done },
+  { title: 'Couper la route au feu', btn: 'dozer',
+    enter() { tutoMark(null); },
+    text: () => `Choisis le <b>🚜 bulldozer</b> et ${isTouch() ? 'touche deux fois' : 'clique sur'} un endroit en lisière de forêt : il creuse une tranchée en travers du vent, que le feu ne franchit pas.`,
+    done: () => vehicles.some(v => v.type === 'dozer' && v.target) },
+  { title: '🎓 Tu es prêt', next: '▶ Jouer le niveau 1', last: true,
+    text: () => `Une vraie mission dure 2 min 30 : tiens sans dépasser les pertes affichées en haut à gauche. Le bouton <b>🏃 Évacuer</b> met un quartier à l'abri avant le feu, et <b>${isTouch() ? '❓' : 'H'}</b> ouvre l'aide complète.` },
+];
+function startTuto() {
+  nightMode = false;
+  startGame('village', 1, { tuto: { step: -1, t: 0, seed: 4242 } });
+  Object.assign(L, { duration: Infinity, spread: L.spread * 0.7, embers: 0, gusts: 0 });
+  nextIncident = Infinity; wind.s = meteo.windBase = 0.2; setWind();
+  selectedType = 'vl'; updateUI(true);
+  tutoGo(0);
+}
+function tutoGo(n) {
+  if (!TUTO) return;
+  TUTO.step = n; TUTO.t = 0;
+  const S = TUTO_STEPS[n];
+  if (S.enter) S.enter(TUTO); else if (!S.done) tutoMark(null);
+  tutoBtn(S.btn || null); tutoPanel();
+}
+function tutoPanel0() { const el = $('#tuto'); if (el) el.style.display = 'none'; tutoBtn.last = null; document.body.classList.toggle('tuto', !!TUTO); }
+function tutoPanel() {
+  let el = $('#tuto');
+  if (!el) { el = document.createElement('div'); el.id = 'tuto'; el.className = 'glass'; document.body.appendChild(el); }
+  if (!TUTO || !currentMap) { el.style.display = 'none'; return; }
+  const S = TUTO_STEPS[TUTO.step];
+  el.style.display = 'block';
+  el.innerHTML = `<div class="tt-n">🎓 Tutoriel · ${TUTO.step + 1} / ${TUTO_STEPS.length}</div><h3>${S.title}</h3><p>${S.text()}</p>
+    <div class="tt-b">${S.next ? `<button class="primary" data-a="next">${S.next}</button>` : '<button data-a="next">Passer l\'étape</button>'}<button data-a="quit">${S.last ? 'Menu' : 'Quitter le tutoriel'}</button></div>`;
+  el.querySelector('[data-a=next]').onclick = () => { if (S.last) { store.set('tuto_done', true); nightMode = false; startGame('village', 1); } else tutoGo(TUTO.step + 1); };
+  el.querySelector('[data-a=quit]').onclick = () => { store.set('tuto_done', true); goToMenu(); };
+}
+function tutoBtn(t) { document.querySelectorAll('.fbtn').forEach(b => b.classList.toggle('hint', !!t && b.dataset.t === t)); const h = $('.fbtn.hint'), f = $('#fleet'); if (h && f.scrollWidth > f.clientWidth && tutoBtn.last !== t) f.scrollLeft = h.offsetLeft - f.clientWidth / 2 + 33; tutoBtn.last = t; }
+function tutoMark(x, z, y) {
+  if (TUTO.mark) { TUTO.mark.removeFromParent(); TUTO.mark.material.dispose(); TUTO.mark = null; }
+  if (x === null) return;
+  TUTO.mark = emojiSprite('👇', 2.4); TUTO.mark.position.set(x, y + 5, z); TUTO.markY = y + 5; mapGroup.add(TUTO.mark);
+}
+function tutoLook(x, z, y) {
+  tutoMark(x, z, y);
+  const s = Math.min(1, 34 / camera.position.distanceTo(controls.target)), off = camera.position.clone().sub(controls.target).multiplyScalar(s);
+  controls.target.set(x, 0, z); camera.position.copy(controls.target).add(off);
+}
+function tutoFrame(dt, t) {
+  if (!TUTO || !currentMap || TUTO.step < 0) return;
+  const S = TUTO_STEPS[TUTO.step];
+  TUTO.t += paused ? 0 : dt;
+  if (TUTO.mark) TUTO.mark.position.y = TUTO.markY + 0.5 * Math.sin(t * 5);
+  // rien ne peut mal tourner pendant l'apprentissage
+  if (TUTO.b && !TUTO.b.lost) TUTO.b.hp = Math.max(TUTO.b.hp, 60);
+  for (const v of vehicles) if (v.state !== 'dead') v.hp = Math.max(v.hp, 60);
+  if (S.tick) S.tick(TUTO);
+  if (S.done && TUTO.t > (S.min || 0.6) && (S.done(TUTO) || (S.skipAfter && TUTO.t > S.skipAfter))) { SND.ok(); tutoGo(TUTO.step + 1); }
+}
+
+// ─── Tactile et boutons de jeu ─────────────────────────────────
+// Un doigt : déplacer · deux doigts : zoom et rotation · toucher : envoyer.
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.screenSpacePanning = false;
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
+const TBAR = [
+  ['s', () => SFX.muted ? '🔇' : '🔊', 'Son (S)'], ['p', () => paused ? '▶' : '⏸', 'Pause (P)'], ['f', () => '⏩', 'Vitesse ×2 (F)', 1],
+  ['c', () => '🏠', 'Revenir à la caserne (C)', 1], ['v', () => '📋', 'Liste des véhicules', 1], ['h', () => '❓', 'Aide (H)'], ['m', () => '☰', 'Menu (M)'],
+];
+function updateToolbar() {
+  let el = $('#tbar');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'tbar'; document.body.appendChild(el);
+    el.innerHTML = TBAR.map(([k, , title, touch]) => `<button data-k="${k}" title="${title}" aria-label="${title}" class="glass${touch ? ' tonly' : ''}"></button>`).join('');
+    el.querySelectorAll('button').forEach(b => b.onclick = e => {
+      e.stopPropagation(); b.blur();
+      if (b.dataset.k === 'v') document.body.classList.toggle('vopen');
+      else if (b.dataset.k === 'p' && $('#help-overlay').classList.contains('show')) toggleHelp(false);
+      else dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k }));
+      updateToolbar();
+    });
+  }
+  el.style.display = currentMap ? 'flex' : 'none';
+  el.querySelectorAll('button').forEach((b, q) => { const v = TBAR[q][1](); if (b.textContent !== v) b.textContent = v; });
+}
+let tbAcc = 0;
+function wave4Frame(dt, t) {
+  sfxFrame(dt); tutoFrame(dt, t);
+  tbAcc += dt; if (tbAcc > 0.3) { tbAcc = 0; updateToolbar(); }
+}
+// Au doigt, pas de survol : premier toucher = aperçu du largage, second au même endroit = on y va
+let aimTap = null;
+function touchAim(x, z) {
+  const v = evacMode ? null : pickVehicle(x, z);
+  if (!evacMode && !(v && (v.def.air || v.type === 'dozer'))) { aimTap = null; return [x, z]; }
+  const key = evacMode ? 'evac' : v.type;
+  if (aimTap && aimTap.key === key && aimTap.w === world && Math.hypot(aimTap.x - x, aimTap.z - z) < 3.5) { const p = [aimTap.x, aimTap.z]; aimTap = null; updateAim(p[0], p[1]); return p; }
+  aimTap = { key, x, z, w: world }; updateAim(x, z);
+  flash('👆 Touche encore pour confirmer', 1600);
+  return null;
+}
+
+// ─── Coop : un autre joueur reprend la partie ──────────────────
+// Toutes les 2 s, l'hôte envoie ce que les instantanés ne disent pas (cibles, combustible, météo à venir, bilan…).
+// Si sa connexion tombe ou s'il part, le relais désigne un autre joueur, qui continue la simulation chez lui.
+function mpMakeBk() {
+  const fuel = []; for (const k of burning) fuel.push(k, Math.round(world.fuel[k] * 1000));
+  return { k: 'bk', e: r2(elapsed), pst: MP.pst, border: MP.border, major, meteo, windAcc: r2(windAcc), reg: incRegion, seq: incSeq,
+    hs: MP.helpSeq, helps: MP.helps, fuel: packCells(fuel), ni: r2(nextIncident),
+    v: vehicles.map(v => v.target ? [r2(v.target.x), r2(v.target.z)] : 0),
+    big: incidents.filter(i => i.big && !i.over).map(i => [i.id, i.big]),
+    fac: world.buildings.filter(b => b.factory).map(b => [b.id, r2(b.boomT || 0), b.exploded ? 1 : 0]) };
+}
+function mpHostChanged(m) {
+  MP.host = m.id;
+  if (!MP.active || !currentMap) { if (m.id === MP.id) { flash('★ L\'hôte est parti : c\'est toi qui lances la mission', 2600); mpSendCfg(); } mpRender(); return; }
+  if (m.id !== MP.id) { flash(`★ ${m.oldName} n'est plus là : ${m.name} reprend la partie`, 3200); mpFeed(m.id, '★ reprend la partie'); updateMpBar(); if (gameOver) endPanelHost(); return; }
+  mpBecomeHost();
+  mpFeed(MP.id, '★ reprend la partie');
+  flash(`★ ${m.oldName} n'est plus là : tu reprends la partie`, 3600);
+}
+// L'écran de fin change de boutons quand l'hôte change
+function endPanelHost() { if (MP.lastEnd) endGame(MP.lastEnd.win, MP.lastEnd.why); }
+function mpBecomeHost() {
+  MP.waiting = 0; MP.outFlash = []; MP.events = []; MP.lastBld = [];
+  if (gameOver) { endPanelHost(); updateMpBar(); return; }
+  const bk = MP.bk || {};
+  // cases : combustible et retardant ne sont connus qu'en partie
+  for (let k = 0; k < N * N; k++) { if (world.burned[k]) world.fuel[k] = 0; if (world.retard[k] >= 31) world.retard[k] = 75; }
+  const fu = bk.fuel ? unpackCells(bk.fuel) : [];
+  for (let q = 0; q < fu.length; q += 2) if (!world.burned[fu[q]]) world.fuel[fu[q]] = fu[q + 1] / 1000;
+  // bâtiments
+  for (const b of world.buildings) {
+    b.evac = b.evac || 0;
+    if (b.evacState === 2 && !b.evacuated) { b.evacuated = true; b.evacOcc = b.fire > 0 || b.lost ? 0 : b.occupants; b.occupants = 0; }
+    else if (b.evacState === 1) b.evacT = b.evacT || 6;
+    b.evacState = 0;
+  }
+  for (const [id, t, ex] of bk.fac || []) { const b = world.buildings[id]; if (b) Object.assign(b, { factory: true, boomT: t, exploded: !!ex, warned: t > 20 }); }
+  // campings, accidents et alertes : on raccroche chaque icône à ce qu'elle signale (même position)
+  for (const c of camps) { c.evac = c.evac || 0; c.self = c.self || 0; }
+  accidents = [...MP.accMap.values()];
+  const big = new Map(bk.big || []), at = (list, i) => list.find(o => Math.hypot(o.x - i.x, o.z - i.z) < 0.1);
+  incidents = [...MP.incMap.values()].filter(i => {
+    if (i.kind === 'accident') i.acc = at(accidents, i); else if (i.kind === 'camp') i.camp = at(camps, i); else if (i.kind !== 'forest') i.b = at(world.buildings, i);
+    if (big.has(i.id)) i.big = big.get(i.id);
+    const ok = i.kind === 'forest' || i.acc || i.camp || i.b;
+    if (!ok) { i.sprite.removeFromParent(); i.sprite.material.dispose(); }
+    return ok;
+  });
+  MP.incMap.clear(); MP.accMap.clear();
+  // suite de la mission
+  incSeq = Math.max(bk.seq || 0, ...incidents.map(i => i.id), ...accidents.map(a => a.id), ...camps.map(c => c.id), 0) + 10;
+  incRegion = bk.reg === undefined ? -1 : bk.reg; major = bk.major || null; MP.border = bk.border || null; windAcc = bk.windAcc || 0;
+  if (bk.meteo) for (const k of ['rainTarget', 'rainLeft', 'nextRain', 'windBase', 'drought']) meteo[k] = bk.meteo[k];
+  if (!isFinite(nextIncident)) nextIncident = elapsed + L.interval;
+  MP.pst = bk.pst || {}; MP.helpSeq = Math.max(bk.hs || 0, ...(MP.cHelps || []).map(h => h.id), 0);
+  MP.helps = (MP.cHelps || []).map(h => Object.assign({ t: elapsed }, h)); MP.cHelps = [];
+  for (const k of Object.keys(evacUsed)) delete evacUsed[k];
+  Object.assign(evacUsed, MP.ev8 || {});
+  if (!MP.owners.length) MP.owners = mpAssign(MP.stationPids, MP.shared);
+  // véhicules : chacun reprend sa tâche
+  vehicles.forEach((v, q) => {
+    if (v._t) { [v.x, v.y, v.z, v.heading] = v._t; v._t = null; }
+    v.path = null; v.pi = 0; v.idleT = 0; v.plan = 0; v.line = null; v.timer = 1.5; if (v.res !== undefined) v.resT = 40;
+    const tg = bk.v && bk.v[q]; v.target = tg ? { x: tg[0], z: tg[1] } : null;
+    const s = v.state;
+    if (s === 'dead' || s === 'idle' || s === 'repair') return;
+    if (s === 'hold') { v.phase = Math.atan2(v.z - v.home.z, v.x - v.home.x); return; }
+    if (s === 'refillGo' || (s === 'refill' && v.def.air)) goRefill(v);
+    else if (s === 'refill') return;
+    else if (s === 'retreat') { goHome(v); v.state = 'retreat'; }
+    else if (s === 'ret' || !v.target) goHome(v);
+    else if (v.def.air) v.state = 'fly';
+    else { v.state = 'move'; pathTo(v, toI(v.target.x), toJ(v.target.z)); }
+  });
+  // nouvelle base des différences, puis état complet pour tout le monde
+  const NN = N * N; MP.lastCell = new Int16Array(NN);
+  for (let k = 0; k < NN; k++) MP.lastCell[k] = mpCellCode(k);
+  if (!MP.initCell || MP.initCell.length !== NN) MP.initCell = MP.lastCell.slice();
+  paused = document.hidden; MP.hiddenPause = document.hidden;
+  const o = $('#pause-overlay'); o.textContent = '⏸ Pause'; o.classList.toggle('show', paused);
+  MP.send(mpMakeSnap(true));
+  buildFleetBar(); updateUI(true); updateMpBar();
+}
+// Revenu avant tout le monde (ou seul) : on continue avec l'état gardé dans cette page
+function mpRejoinedAsHost(wasHost) {
+  $('#pause-overlay').classList.remove('show'); $('#pause-overlay').textContent = '⏸ Pause'; paused = false;
+  if (!wasHost) mpBecomeHost();
+  else if (!gameOver) for (const p of MP.players.concat(MP.specs || [])) if (p.id !== MP.id && !p.away) mpResync(p.id);
+  updateMpBar(); flash('🔌 Connexion retrouvée : la partie continue', 2200);
 }
 
 
@@ -4952,7 +5431,8 @@ function buildHome() {
   const solo = Object.keys(MAPS).filter(id => !MAPS[id].mp), multi = Object.keys(MAPS).filter(id => MAPS[id].mp);
   if (menu.tab !== 'multi') menu.tab = 'solo';
   const ids = menu.tab === 'solo' ? solo : multi;
-  if (!menu.sel || (menu.sel !== 'random' && !ids.includes(menu.sel))) menu.sel = menu.tab === 'solo' ? (solo.includes(store.get('last_map', '')) ? store.get('last_map', '') : solo[0]) : multi[0];
+  if (!menu.sel && menu.tab === 'solo' && !store.get('tuto_done', false) && !solo.some(id => store.get('best_' + id, 0))) menu.sel = 'tuto';   // première visite
+  if (!menu.sel || (!(menu.tab === 'solo' && ['random', 'daily', 'tuto'].includes(menu.sel)) && !ids.includes(menu.sel))) menu.sel = menu.tab === 'solo' ? (solo.includes(store.get('last_map', '')) ? store.get('last_map', '') : solo[0]) : multi[0];
   // ── barre du haut ──
   const nUp = Object.keys(ownedUp()).length;
   $('#home-top').innerHTML = `
@@ -4965,12 +5445,14 @@ function buildHome() {
       <button data-t="garage" title="Améliorations de la caserne (solo) : ${nUp} sur ${UPGRADES.length}">🔧 Caserne <b>💰 ${credits()}</b></button>
       <button data-t="lb" title="Classement en ligne">🏆 Classement</button>
       <button data-t="q" title="Qualité graphique (touche Q en partie)">⚙️ ${Q().label}</button>
+      <button data-t="snd" title="Son (touche S en partie)">${SFX.muted ? '🔇' : '🔊'}</button>
       <button data-t="help" title="Aide">❓</button>
     </div>`;
   $('#home-top').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { menu.tab = b.dataset.tab; store.set('menu_tab', menu.tab); menu.sel = null; buildHome(); });
   $('#home-top').querySelector('[data-t=garage]').onclick = openGarage;
-  $('#home-top').querySelector('[data-t=lb]').onclick = () => { if (menu.sel && MAPS[menu.sel]) { lbSel.map = menu.sel; lbSel.level = menu.level[menu.sel] || 1; lbSel.mode = MAPS[menu.sel].mp ? 'coop' : 'solo'; } openLeaders(); };
+  $('#home-top').querySelector('[data-t=lb]').onclick = () => { if (menu.sel === 'daily') lbSel.mode = 'daily'; else if (menu.sel && MAPS[menu.sel]) { lbSel.map = menu.sel; lbSel.level = menu.level[menu.sel] || 1; lbSel.mode = MAPS[menu.sel].mp ? 'coop' : 'solo'; } openLeaders(); };
   $('#home-top').querySelector('[data-t=q]').onclick = () => { cycleQuality(); buildHome(); };
+  $('#home-top').querySelector('[data-t=snd]').onclick = () => { sfxInit(); sfxMute(!SFX.muted); buildHome(); };
   $('#home-top').querySelector('[data-t=help]').onclick = () => toggleHelp(true);
   // ── liste ──
   const row = id => {
@@ -4982,19 +5464,28 @@ function buildHome() {
   };
   let list;
   if (menu.tab === 'solo') {
-    list = `<div class="ml-h">Cartes</div>${solo.filter(id => !MAPS[id].size).map(row).join('')}
+    const d = dailyOf(dayStr()), db = dailyBest(d.day);
+    const spec = (id, ic, bg, name, sub) => `<button class="ml-row ${menu.sel === id ? 'on' : ''}" data-id="${id}"><span class="ml-ic" style="background:${bg}"><i>${ic}</i></span><span class="ml-tx"><b>${name}</b><small>${sub}</small></span><span class="ml-st"></span></button>`;
+    list = `${spec('tuto', '🎓', 'linear-gradient(135deg,#00695c,#9ccc65)', 'Tutoriel', store.get('tuto_done', false) ? 'première mission guidée · fait ✔' : 'première mission guidée, 5 min')}
+      ${spec('daily', '📅', 'linear-gradient(135deg,#ad1457,#ffb300)', 'Défi du jour', `${MAPS[d.map].icon} ${MAPS[d.map].name}, niveau ${d.level}${d.night ? ' 🌙' : ''}${db ? ' · 🏆 ' + db : ''}`)}
+      <div class="ml-h">Cartes</div>${solo.filter(id => !MAPS[id].size).map(row).join('')}
       <div class="ml-h">Grandes cartes · 96 × 96</div>${solo.filter(id => MAPS[id].size).map(row).join('')}
       <div class="ml-sep"></div>
       <button class="ml-row ${menu.sel === 'random' ? 'on' : ''}" data-id="random"><span class="ml-ic" style="background:linear-gradient(135deg,#7e57c2,#ff7a2e)"><i>🎲</i></span><span class="ml-tx"><b>Au hasard</b><small>une carte surprise, à ton meilleur niveau</small></span><span class="ml-st"></span></button>`;
   } else list = `<div class="ml-h">Cartes multijoueur</div>${multi.map(row).join('')}`;
   // ── détail ──
   $('#home-main').innerHTML = `<div id="map-list" class="glass">${list}</div><div id="map-detail" class="glass">${detailHtml()}</div>`;
-  $('#map-list').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { menu.sel = b.dataset.id; buildHome(); });
+  $('#map-list').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { menu.sel = b.dataset.id; buildHome(); if (innerWidth <= 860) $('#map-detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   bindDetail();
 }
 function detailHtml() {
   const id = menu.sel;
   const night = `<label class="md-night" title="De nuit, Canadair, hélicos et avion de retardant restent au sol ; le feu est un peu plus lent ; points ×1,3"><input type="checkbox" id="md-night" ${menu.night ? 'checked' : ''}> 🌙 Mission de nuit <small>sans avions, points ×1,3</small></label>`;
+  if (id === 'daily') return dailyDetail(dailyOf(dayStr()));
+  if (id === 'tuto') return `<div class="md-art" style="background:${ART.village}"><img src="assets/map-village.jpg" alt="" onerror="this.remove()"><span>🎓</span></div>
+      <div class="md-body"><div class="md-top"><h2>Tutoriel</h2><span class="badge b1">🎓 Guidé</span></div>
+      <p class="md-desc">Une première mission pas à pas au village : un feu de maison, un feu de forêt, un accident, un coupe-feu. Rien à perdre, et tu peux passer une étape ou quitter quand tu veux.</p>
+      <button class="md-play" data-a="tuto">▶ Commencer</button></div>`;
   if (id === 'random') {
     const ids = Object.keys(MAPS).filter(k => !MAPS[k].mp);
     return `<div class="md-art random-art"><div class="mosaic">${ids.map(k => `<img src="assets/map-${k}.jpg" alt="" onerror="this.style.visibility='hidden'">`).join('')}</div><span class="dice">🎲</span></div>
@@ -5027,8 +5518,11 @@ function bindDetail() {
   const n = d.querySelector('#md-night'); if (n) n.onchange = () => { menu.night = n.checked; };
   d.querySelectorAll('.dot').forEach(b => b.onclick = () => { if (b.classList.contains('off')) return; menu.level[id] = +b.dataset.l; d.innerHTML = detailHtml(); bindDetail(); });
   const p = d.querySelector('.md-play');
+  if (id === 'daily') dailyTop();
   p.onclick = () => {
     const a = p.dataset.a;
+    if (a === 'daily') { startDaily(); return; }
+    if (a === 'tuto') { startTuto(); return; }
     if (a === 'mp') { MP.cfg.map = id; mpOpen(); return; }
     nightMode = menu.night;
     if (a === 'play') { startGame(id, menu.level[id]); return; }
@@ -5065,6 +5559,7 @@ requestAnimationFrame(frame);
 window.__ffProject = (x, z) => { const v = new THREE.Vector3(x, groundAt(x, z), z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
 window.__ff = { get world() { return world; }, get vehicles() { return vehicles; }, get stats() { return stats; }, get incidents() { return incidents; }, get accidents() { return accidents; },
   startGame, dispatch, goHome, igniteBuilding, meteo, run(sec, ai) { paused = true; const n = Math.round(sec / 0.1); for (let q = 0; q < n && !gameOver; q++) { if (ai) ai(); simStep(0.1); } paused = false; }, spawnIncident, makeIncident, sendTo, get burning() { return burning; }, setElapsed: v => { elapsed = v; }, get elapsed() { return elapsed; }, setSpeed: s => { gameSpeed = s; },
+  startDaily, startTuto, tutoGo, dailyOf, SFX, TUTO_STEPS, wind, get tuto() { return TUTO; }, get daily() { return DAILY; }, get map() { return currentMap; }, get level() { return currentLevel; }, get nextIncident() { return nextIncident; },
   setNight: b => { nightMode = b; }, evacOrder, majorFactory, majorPileup, majorCamp, explodeFactory, get camps() { return camps; }, openGarage, credits, get major() { return major; }, get quality() { return quality; }, camera, controls, cycleQuality, scoresUrl, MP, mpPing, mpHostStart, mpHelp, mpReserve, mpChat, mpSimHook, setGenPlayers: n => { GEN_PLAYERS = n; }, gridPath, costFn, get N() { return N; }, get paused() { return paused; }, get gameOver() { return gameOver; } };
 
 </script>
