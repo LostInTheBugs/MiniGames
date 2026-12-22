@@ -4,6 +4,18 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.001] — 2026-12-22
+
+### Added
+- Frogger: update client and `version.json` — all four games now have one
+- Firefighter: co-op relay server in `firefighter/relay/` (since 2026.10.006), ten maps
+
+### Fixed
+- Firefighter: relay crash, vulnerable dependency and co-op reconnection (2026.11.001-c1)
+
+### Removed
+- `catadventure/docker-compose.watchtower.yml`: it could never update a locally built image; use the cron job with `update.sh`
+
 ## [2026.10.001] — 2026-10-27
 
 ### Added

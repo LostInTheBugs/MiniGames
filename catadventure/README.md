@@ -84,23 +84,9 @@ Check-only mode:
 bash update.sh --check   # exit 0 = update available, exit 1 = already up to date
 ```
 
-### Automatic update (Watchtower)
+### Automatic update (cron)
 
-To enable Watchtower (watches the image and updates automatically):
-
-```bash
-ln -sf docker-compose.watchtower.yml docker-compose.override.yml
-docker compose up -d
-```
-
-To disable:
-
-```bash
-rm docker-compose.override.yml
-docker compose down watchtower
-```
-
-### Cron alternative
+The image is built locally, not pulled from a registry, so image watchers such as Watchtower cannot update it. Use `update.sh` from cron:
 
 ```bash
 # Check every hour, update if needed
