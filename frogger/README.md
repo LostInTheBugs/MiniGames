@@ -2,7 +2,7 @@
 
 A self-contained remake of the classic Frogger arcade game — pure HTML5 Canvas, no framework, no dependencies, no build step. The whole game lives in a single `index.html` file.
 
-**Current version: 2026.09.001-c2** — [releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `frogger-`)
+**Current version: 2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `frogger-`)
 
 ## Gameplay
 
@@ -16,6 +16,10 @@ Guide the frog from the bottom bank to the homes at the top: dodge the traffic o
 - **WebAudio music and sound effects** with a mute toggle (🔊, preference persisted in `localStorage`)
 - **Touch D-pad** shown automatically on coarse pointers / small screens
 - Keyboard: arrow keys to move; in the menu `1` / `2` / `3` (or ←/→ + Enter) to pick a difficulty
+
+## Updates
+
+The version button (bottom right) opens the update panel: hourly check of the `frogger-` releases (can be turned off), notes of every newer version, manual update, and optional auto-update from the menu. `version.json` says what the server actually has: deploy it **with** `index.html`, with the same version as `GAME_VERSION`.
 
 ## Run it locally
 
@@ -34,6 +38,7 @@ No installation, no build step, no server-side code.
 frogger/
 ├── index.html    # the whole game (HTML + CSS + JS)
 ├── preview.png   # tile image used by the games hub
+├── version.json  # deployed version, read by the update client
 ├── CHANGELOG.md
 └── VERSION
 ```

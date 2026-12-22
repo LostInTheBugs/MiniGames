@@ -115,6 +115,16 @@
   @media (pointer: coarse), (max-width: 700px) {
     #dpad { display: grid; }
   }
+  /* ---------- Mises à jour ---------- */
+  #ver-btn { position: fixed; right: 8px; bottom: 6px; border: 1px solid #2c3a2c; border-radius: 8px; background: #16211a; color: #5a7a5a; font: 11px "Courier New", monospace; padding: 3px 8px; cursor: pointer; }
+  #ver-btn.new { color: #101418; background: #7be87b; font-weight: bold; }
+  #ver-box { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.65); user-select: text; }
+  #ver-box.show { display: flex; }
+  #ver-box > div { width: min(520px, calc(100vw - 32px)); max-height: 80vh; overflow-y: auto; box-sizing: border-box; background: #16211a; border: 2px solid #2c3a2c; border-radius: 12px; padding: 16px; font-size: 13px; }
+  #ver-box h2 { margin: 0 0 8px; font-size: 17px; }
+  #ver-notes { white-space: pre-wrap; overflow-wrap: anywhere; color: #b9d8b9; margin: 10px 0; }
+  #ver-box label { display: block; margin: 6px 0; }
+  #ver-box button { border: 1px solid #2c3a2c; border-radius: 8px; background: #203026; color: #8f8; font: inherit; padding: 6px 12px; margin: 8px 6px 0 0; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -137,6 +147,16 @@
   <button data-dir="1,0" class="right" aria-label="droite">▶</button>
 </div>
 <div class="hint">Flèches : déplacer la grenouille · 4 traversées pour gagner</div>
+
+<button id="ver-btn" title="Version et mises à jour"></button>
+<div id="ver-box"><div role="dialog" aria-label="Mises à jour">
+  <h2>Mises à jour</h2>
+  <div id="ver-state"></div>
+  <div id="ver-notes"></div>
+  <label><input type="checkbox" id="ver-check"> Vérifier toutes les heures</label>
+  <label><input type="checkbox" id="ver-auto"> Mettre à jour tout seul (au menu, jamais en pleine partie)</label>
+  <button id="ver-now">Vérifier</button><button id="ver-go">Mettre à jour</button><button id="ver-close">Fermer</button>
+</div></div>
 
 <script>
 "use strict";
@@ -904,6 +924,7 @@ function startFromMenu(idx) {
 }
 document.addEventListener("keydown", (e) => {
   const k = e.key;
+  if (document.getElementById("ver-box").classList.contains("show")) { if (k === "Escape") document.getElementById("ver-box").classList.remove("show"); return; }
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(k)) e.preventDefault();
   if (state === "menu") {
     if (k === "1" || k === "2" || k === "3") startFromMenu(Number(k) - 1);
@@ -950,6 +971,66 @@ if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 700) 
 buildTextures();
 showMenu();
 requestAnimationFrame(tick);
+
+// ---------- Mises à jour ----------
+// GitHub Releases (tags frogger-*) dit ce qui est publié ; version.json dit ce qui est installé ici.
+// On ne recharge que si le serveur a vraiment une version plus récente : jamais de boucle.
+const GAME_VERSION = "2026.12.001";
+(function () {
+  const API = "https://api.github.com/repos/LostInTheBugs/MiniGames/releases?per_page=50", TAG = "frogger-";
+  const HOUR = 3600 * 1000;
+  const $ = id => document.getElementById("ver-" + id);
+  const get = (k, d) => { try { const v = localStorage.getItem("frog_" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const set = (k, v) => { try { localStorage.setItem("frog_" + k, JSON.stringify(v)); } catch (e) {} };
+  const parse = v => { const m = /^(\d{4})\.(\d{2})\.(\d{3})(?:-c(\d+))?$/.exec(v || ""); return m ? [+m[1], +m[2], +m[3], +(m[4] || 0)] : null; };
+  const newer = (a, b) => { const x = parse(a), y = parse(b); if (!x || !y) return false; for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+  let served = null, list = [], failed = false;
+  async function releases(force) {
+    const c = get("releases", null);
+    if (!force && c && Date.now() - c.t < HOUR - 60000) return c.list;
+    const r = await fetch(API, { headers: c && c.etag ? { "If-None-Match": c.etag } : {} });
+    if (r.status === 304 && c) { set("releases", { ...c, t: Date.now() }); return c.list; }
+    if (!r.ok) throw new Error("GitHub " + r.status);
+    const l = (await r.json()).filter(x => x.tag_name.startsWith(TAG) && !x.draft && !x.prerelease)
+      .map(x => ({ v: x.tag_name.slice(TAG.length), body: String(x.body || "").slice(0, 4000) })).filter(x => parse(x.v));
+    set("releases", { t: Date.now(), etag: r.headers.get("etag"), list: l });
+    return l;
+  }
+  async function check(force) {
+    failed = false;
+    try { const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) served = (await r.json()).version; } catch (e) {}
+    try { list = await releases(force); } catch (e) { failed = true; }
+    render(); auto();
+  }
+  const ready = () => newer(served, GAME_VERSION);
+  function render() {
+    const news = list.filter(x => newer(x.v, GAME_VERSION)).sort((a, b) => newer(a.v, b.v) ? -1 : 1);
+    $("btn").textContent = "v" + GAME_VERSION + (ready() || news.length ? " ↑" : "");
+    $("btn").classList.toggle("new", ready() || news.length > 0);
+    $("state").textContent = "Version installée : " + GAME_VERSION + ". " + (ready() ? "La " + served + " est prête : recharge la page pour l'avoir."
+      : news.length ? "La " + news[0].v + " est publiée, mais pas encore installée sur ce serveur."
+      : failed ? "Impossible de joindre GitHub pour le moment." : "Le jeu est à jour.");
+    $("notes").textContent = news.map(x => x.body.trim() || x.v).join("\n\n");
+    $("go").style.display = ready() ? "" : "none";
+  }
+  // rechargement automatique : au menu seulement, et une seule fois par version
+  function auto() {
+    if (!get("auto", false) || !ready() || state !== "menu" || $("box").classList.contains("show")) return;
+    if (get("tried", "") === served) return;
+    set("tried", served); location.reload();
+  }
+  $("btn").onclick = () => { render(); $("box").classList.add("show"); };
+  $("close").onclick = () => $("box").classList.remove("show");
+  $("box").onclick = e => { if (e.target === $("box")) $("box").classList.remove("show"); };
+  $("now").onclick = () => check(true);
+  $("go").onclick = () => location.reload();
+  $("check").checked = get("check", true); $("check").onchange = e => set("check", e.target.checked);
+  $("auto").checked = get("auto", false); $("auto").onchange = e => set("auto", e.target.checked);
+  render();
+  setTimeout(() => { if (get("check", true)) check(); }, 2000 + Math.random() * 8000);   // jamais bloquant au démarrage
+  setInterval(() => { if (get("check", true)) check(); }, HOUR);
+  setInterval(auto, 5000);
+})();
 </script>
 </body>
 </html>

@@ -2,6 +2,13 @@
 
 All notable changes to Frogger are documented in this file.
 
+## [2026.12.001] — 2026-12-22
+
+### Added
+- Update client: the version is shown at the bottom right; the game checks this repository's `frogger-` releases every hour (can be turned off), shows the release notes of every newer version, and reloads on request once the new version is installed on the server
+- Optional auto-update, off by default: only from the menu, never during a run
+- `version.json`, to be deployed together with `index.html`
+
 ## [2026.09.001-c2] — 2026-10-25
 
 ### Fixed
