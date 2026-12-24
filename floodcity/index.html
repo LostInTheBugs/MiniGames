@@ -95,6 +95,8 @@
   #wave-banner .wb-pill.alert .wb-prog-fill { background: #ff8a65; }
 
   #sound-btn { position: fixed; right: 16px; bottom: 16px; z-index: 55; width: 40px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(10,15,30,0.75); color: #fff; font-size: 17px; cursor: pointer; }
+  .fc-pub { margin: 10px 0; } .fc-row { display: flex; gap: 8px; justify-content: center; } .fc-row input { width: 140px; padding: 8px 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: #fff; font: inherit; } .fc-row button { padding: 8px 14px; border-radius: 9px; border: none; background: #ffb300; color: #1a1300; font: inherit; font-weight: 700; cursor: pointer; } .fc-row button:disabled { opacity: 0.5; } .fc-out { margin-top: 8px; font-size: 0.9em; }
+  .fc-lb { list-style: none; margin: 6px 0; padding: 0; text-align: left; } .fc-lb li { display: grid; grid-template-columns: 30px 1fr auto; padding: 3px 9px; border-radius: 7px; background: rgba(255,255,255,0.06); margin-bottom: 3px; font-size: 0.88em; } .fc-lb li.me { background: rgba(255,179,0,0.3); } .fc-dim { color: rgba(255,255,255,0.5); font-size: 0.85em; } .daily-card { border-color: rgba(255,179,0,0.5) !important; }
   #sound-btn:hover { background: rgba(40,80,140,0.8); }
   /* ── Build toolbar ────────────────────────────────────── */
   #build-toolbar {
@@ -1012,6 +1014,30 @@
     <span class="bt-cost">6☼</span>
     <span class="bt-key">T</span>
   </button>
+  <button class="bt-btn" data-tool="gate" aria-label="Digue mobile">
+    <span class="bt-icon">🚧</span>
+    <span class="bt-label">Digue mobile</span>
+    <span class="bt-cost">36☼</span>
+    <span class="bt-key">4</span>
+  </button>
+  <button class="bt-btn" data-tool="basin" aria-label="Bassin">
+    <span class="bt-icon">🏞️</span>
+    <span class="bt-label">Bassin</span>
+    <span class="bt-cost">40☼</span>
+    <span class="bt-key">5</span>
+  </button>
+  <button class="bt-btn" data-tool="pump" aria-label="Pompe">
+    <span class="bt-icon">⛲</span>
+    <span class="bt-label">Pompe</span>
+    <span class="bt-cost">46☼</span>
+    <span class="bt-key">6</span>
+  </button>
+  <button class="bt-btn" data-tool="evac" aria-label="Évacuer">
+    <span class="bt-icon">🏃</span>
+    <span class="bt-label">Évacuer</span>
+    <span class="bt-cost">15☼</span>
+    <span class="bt-key">7</span>
+  </button>
 </div>
 
 <div id="gameover-overlay"></div>
@@ -1098,7 +1124,7 @@
 🖱️ <kbd>Clic</kbd> Placer &nbsp;|&nbsp;
 <kbd>Clic droit</kbd> + glisser Caméra &nbsp;|&nbsp;
 <kbd>Molette</kbd> Zoom &nbsp;|&nbsp;
-<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tier &nbsp;|&nbsp;
+<kbd>1</kbd>–<kbd>7</kbd> Défenses &nbsp;|&nbsp;
 <kbd>T</kbd> Tranchée &nbsp;|&nbsp;
 <kbd>E</kbd> Tourner &nbsp;|&nbsp;
 <kbd>N</kbd> Jour/Nuit &nbsp;|&nbsp;
@@ -1178,7 +1204,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.001";
+const GAME_VERSION = "2026.12.002";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Flood City v" + GAME_VERSION);
@@ -1695,8 +1721,13 @@ function placeBuildToolbar() {
 window.addEventListener('resize', () => placeBuildToolbar());
 
 // ─── Tool selection (shared by keyboard and toolbar) ─────────
+function selectToolQuiet() { const t = trenchMode ? 'trench' : String(currentTier); $buildToolbar.querySelectorAll('.bt-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === t)); }
 function selectTool(tool) {
-  if (tool === 'trench') {
+  if (tool === 'evac') { evacuateCity(); return; }
+  gadgetMode = GADGETS[tool] ? tool : null;
+  if (gadgetMode) {
+    trenchMode = false; const G = GADGETS[tool]; flashMessage(`${G.icon} ${G.name} (${G.cost}☼) : ${G.tip}`, 2600);
+  } else if (tool === 'trench') {
     trenchMode = true;
     flashMessage('🕳️ Mode tranchée (' + TRENCH_COST + '☼)', 800);
   } else {
@@ -3927,8 +3958,7 @@ function generateMap(map) {
 
     // ── Ocean planes around the island ──────────────────────
     const nearOceanMat = new THREE.MeshStandardMaterial({
-      color: 0x0d47a1, roughness: 0.15, metalness: 0.1,
-      transparent: true, opacity: 0.88
+      color: 0x1254ad, roughness: 0.15, metalness: 0.1, transparent: true
     });
     {
       const ext = maxBeachR + 6;
@@ -3942,6 +3972,7 @@ function generateMap(map) {
         const segW = side.name === 'north' || side.name === 'south' ? side.w : side.d;
         const segH = side.name === 'north' || side.name === 'south' ? side.d : side.w;
         const geo = new THREE.PlaneGeometry(segW, segH, Math.max(8, Math.floor(segW / 2)), Math.max(4, Math.floor(segH / 2)));
+        if (!nearOceanMat.customProgramCacheKey || nearOceanMat.customProgramCacheKey() !== 'water') { waterize(nearOceanMat); oceanMaterials.push(nearOceanMat); }
         const mesh = new THREE.Mesh(geo, nearOceanMat);
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(side.x, Y_BELOW_ALL, side.z);
@@ -3955,13 +3986,12 @@ function generateMap(map) {
     // Far ocean (under everything)
     const farOceanGeo = new THREE.PlaneGeometry(400, 200);
     const farOceanMat = new THREE.MeshStandardMaterial({
-      color: 0x0d47a1, roughness: 0.15, metalness: 0.1,
-      transparent: true, opacity: 0.88
+      color: 0x1254ad, roughness: 0.15, metalness: 0.1, transparent: true
     });
-    oceanMaterials.push(farOceanMat);
+    oceanMaterials.push(waterize(farOceanMat));
     const farOcean = new THREE.Mesh(farOceanGeo, farOceanMat);
     farOcean.rotation.x = -Math.PI / 2;
-    farOcean.position.set(0, Y_BELOW_ALL, 0);
+    farOcean.position.set(0, Y_BELOW_ALL - 0.35, 0);
     mapGroup.add(farOcean);
 
   } else {
@@ -4067,10 +4097,9 @@ function generateMap(map) {
       const nearOceanZ = beachSouthEdge - map.oceanDepth / 2;
       const oceanGeo = new THREE.PlaneGeometry(map.oceanWidth, map.oceanDepth, Math.floor(map.oceanWidth), Math.floor(map.oceanDepth));
       const oceanMat = new THREE.MeshStandardMaterial({
-        color: 0x0d47a1, roughness: 0.15, metalness: 0.1,
-        transparent: true, opacity: 0.88
+        color: 0x1254ad, roughness: 0.15, metalness: 0.1, transparent: true
       });
-      oceanMaterials.push(oceanMat);
+      oceanMaterials.push(waterize(oceanMat));
       const ocean = new THREE.Mesh(oceanGeo, oceanMat);
       ocean.rotation.x = -Math.PI / 2;
       ocean.position.set(0, 0.08, nearOceanZ);
@@ -4146,7 +4175,7 @@ function generateMap(map) {
           color: 0x0d47a1, roughness: 0.15, metalness: 0.1,
           transparent: true, opacity: 0.88, depthWrite: false
         });
-        tideWater = new THREE.Mesh(tideWaterGeo, tideWaterMat);
+        tideWater = new THREE.Mesh(tideWaterGeo, waterize(tideWaterMat));
         tideWater.rotation.x = -Math.PI / 2;
         tideWater.position.set(0, 0.08, beachSouthEdge);
         tideWater.name = 'tideWater';
@@ -4773,7 +4802,7 @@ function generateMap(map) {
     btn.classList.toggle('active', btn.dataset.tool === '1');
     const t = btn.dataset.tool;
     const tier = WALL_TIERS[t];
-    btn.querySelector('.bt-cost').textContent = (t === 'trench' ? TRENCH_COST : tier.cost) + '☼';
+    btn.querySelector('.bt-cost').textContent = (t === 'trench' ? TRENCH_COST : t === 'evac' ? EVAC_COST : (GADGETS[t] || tier).cost) + '☼';
     if (tier) btn.querySelector('.bt-label').textContent = tier.name;
   });
 }
@@ -5074,7 +5103,7 @@ function buildWaveMarker(plan) {
     depthWrite: false, side: THREE.DoubleSide });
   const band = new THREE.Mesh(new THREE.PlaneGeometry(plan.bandW, 3.2), bandMat);
   band.rotation.x = -Math.PI / 2;
-  band.position.set(plan.bandX, 0.2, z);
+  band.position.set(plan.bandX, 0.35, z); band.renderOrder = 6;   // au-dessus de l'eau
   waveMarker.add(band);
 
   const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffb74d, transparent: true, opacity: 0.85 });
@@ -5196,10 +5225,10 @@ function spawnWave() {
     // Wave body — custom extruded cross-section profile
     const { geometry: bodyGeo } = createWaveSegmentGeometry(segWidth, waveH, depth);
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x1e5a8e, roughness: 0.18, metalness: 0.1,
+      color: 0x2673ad, roughness: 0.12, metalness: 0.1,
       transparent: true, opacity: 0.72
     });
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    const bodyMesh = new THREE.Mesh(bodyGeo, waterize(bodyMat, 1));
     bodyMesh.position.set(sx, 0, spawnZ);
     bodyMesh.castShadow = true;
     bodyMesh.receiveShadow = true;
@@ -5248,10 +5277,10 @@ function spawnWave() {
       gustSegments.push({ x: sx, hp: gustSegHp, maxHp: gustSegHp, alive: true });
       const { geometry: bodyGeo } = createWaveSegmentGeometry(gustSegW, gustH, depth);
       const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x1e5a8e, roughness: 0.18, metalness: 0.1,
+        color: 0x2673ad, roughness: 0.12, metalness: 0.1,
         transparent: true, opacity: 0.72
       });
-      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      const bodyMesh = new THREE.Mesh(bodyGeo, waterize(bodyMat, 1));
       bodyMesh.position.set(sx, 0, gustZ);
       bodyMesh.castShadow = true;
       bodyMesh.receiveShadow = true;
@@ -5297,10 +5326,10 @@ function spawnWave() {
 
       const { geometry: bodyGeo } = createWaveSegmentGeometry(boreSegW, boreH, depth);
       const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x1e5a8e, roughness: 0.18, metalness: 0.1,
+        color: 0x2673ad, roughness: 0.12, metalness: 0.1,
         transparent: true, opacity: 0.72
       });
-      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+      const bodyMesh = new THREE.Mesh(bodyGeo, waterize(bodyMat, 1));
       bodyMesh.position.set(sx, 0, spawnZ);
       bodyMesh.castShadow = true;
       bodyMesh.receiveShadow = true;
@@ -5443,10 +5472,12 @@ function destroyBuilding(building) {
   });
   // Track destroyed building for this map
   spawnDestroyParticles(building.x, building.h, building.z);
+  spawnDebris(building.x, building.z, 0xb5533c);
 }
 
 // Sweep particles: big splash when entity is caught by wave
 function spawnSweepParticles(x, y, z) {
+  sweptCount++;
   for (let i = 0; i < 8; i++) {
     spawnParticle(
       x + (Math.random() - 0.5) * 1.0, y + Math.random() * 0.5, z + (Math.random() - 0.5) * 1.0,
@@ -5801,7 +5832,7 @@ function updateWaves(dt) {
 
       // Count held wave and check for victory (city not in defeat)
       if (buildings.filter(b => b.alive).length > map._defeatThreshold) {
-        wavesHeld++; // la victoire est testée dans gameLoop()
+        evacuationResult(); wavesHeld++; // la victoire est testée dans gameLoop()
       }
     }
   }
@@ -5973,14 +6004,14 @@ function animateOcean(time) {
   for (const oceanPlane of oceanPlanes) {
     const geo = oceanPlane.geometry;
     if (!geo || !geo.attributes || !geo.attributes.position) continue;
-    const positions = geo.attributes.position;
+    const positions = geo.attributes.position, amp = oceanPlane.userData.oceanSide ? 0.22 : 0.5;   // le relief fin est dessiné par waterize() ; plus haut, la mer traversait l'île
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i);
       const y = positions.getY(i);
       const z = 0.2 * Math.sin(x * 1.1 + time * 1.6) * Math.cos(y * 1.5 + time * 1.4)
               + 0.12 * Math.sin(x * 2.3 + time * 2.1) * Math.sin(y * 1.9 - time * 1.3)
               + 0.06 * Math.cos(x * 3.7 + time * 2.8) * Math.cos(y * 3.1 - time * 1.9);
-      positions.setZ(i, z);
+      positions.setZ(i, z * amp);
     }
     positions.needsUpdate = true;
   }
@@ -6013,7 +6044,7 @@ function updateHUD() {
   // Update toolbar button disabled state
   $buildToolbar.querySelectorAll('.bt-btn').forEach(btn => {
     const tool = btn.dataset.tool;
-    const cost = tool === 'trench' ? TRENCH_COST : WALL_TIERS[tool]?.cost;
+    const cost = tool === 'trench' ? TRENCH_COST : tool === 'evac' ? EVAC_COST : GADGETS[tool] ? GADGETS[tool].cost : WALL_TIERS[tool]?.cost;
     if (cost != null) {
       btn.setAttribute('aria-disabled', resources < cost ? 'true' : 'false');
     }
@@ -6052,12 +6083,14 @@ function isValidPlacement(x, z) {
   for (const t of trenches) {
     if (Math.abs(t.x - x) < 0.8 && Math.abs(t.z - z) < 0.8) return false;
   }
+  if (gadgets.some(g => Math.abs(g.x - x) < GADGETS[g.k].w / 2 + 0.5 && Math.abs(g.z - z) < GADGETS[g.k].d / 2 + 0.3)) return false;
   const cost = trenchMode ? TRENCH_COST : WALL_TIERS[currentTier].cost;
   return resources >= cost;
 }
 
 function updateGhost(snapped) {
   ghostGroup.clear();
+  if (gadgetMode) { const ok = resources >= GADGETS[gadgetMode].cost && validGadget(snapped.x, snapped.z, gadgetMode); ghostMat.color.set(ok ? 0x44ff44 : 0xff4444); ghostGroup.add(gadgetMesh(gadgetMode, ghostMat)); ghostGroup.rotation.y = 0; ghostGroup.position.set(snapped.x, 0, snapped.z); ghostGroup.visible = true; return; }
   const valid = isValidPlacement(snapped.x, snapped.z);
   // Polder: show green ghost if hovering over a repairable dike segment
   let onDikeRepair = false;
@@ -6120,7 +6153,7 @@ renderer.domElement.addEventListener('click', (e) => {
       Math.round(intersection.x * 2) / 2, 0,
       Math.round(intersection.z * 2) / 2
     );
-    if (trenchMode) placeTrench(snapped); else placeWall(snapped);
+    if (gadgetMode) placeGadget(snapped); else if (trenchMode) placeTrench(snapped); else placeWall(snapped);
     updateGhost(snapped);
   }
 });
@@ -6382,7 +6415,7 @@ function gameLoop() {
       // Barrage : activer les fuites
       if (currentMap.isDam) activateLeaks();
     }
-    if (moreWaves && waveCountdown <= 0) {
+    if (moreWaves && waveCountdown <= 0) dailyRandom(() => {
       spawnWave();
       alertTriggered = false;
       // Planifie la suivante seulement s'il reste des vagues à lancer dans ce niveau
@@ -6392,9 +6425,10 @@ function gameLoop() {
       // Decay slope softened from 0.5 to 0.15 so the floor is never hit before wave ~140.
       waveCountdown = Math.max(20, baseInterval - waveNumber * 0.15);
       waveCountdownMax = waveCountdown;
-    }
+    });
 
     updateWaves(dt);
+    updateGadgets(dt, now);
 
     // Victoire de niveau : toutes les vagues du niveau ont été lancées et aucune n'est encore en cours
     // (vérifié à chaque image : sur l'Île, les vagues se chevauchent, un test au seul retrait d'une vague ne suffisait pas)
@@ -6404,8 +6438,9 @@ function gameLoop() {
     if (!gameOver && winOk
         && buildings.filter(b => b.alive).length > currentMap._defeatThreshold) {
       gameOver = true;
-      unlockLevel(currentMapId, Math.min(10, currentLevel + 1));
-      showEndCard('victory');
+      if (!DAILY) unlockLevel(currentMapId, Math.min(10, currentLevel + 1));
+      const nb = document.getElementById('victory-next-btn'); if (nb) nb.style.display = DAILY || currentLevel >= 10 ? 'none' : '';
+      showEndCard('victory'); publishBox('victory');
     }
 
     // ── Cars ──────────────────────────────────────────────────
@@ -7500,7 +7535,7 @@ function gameLoop() {
       $goScore.textContent = score;
 
       const best = _getBest(currentMapId);
-      const saved = _trySaveScore(currentMapId, score, waveNumber);
+      if (!DAILY) _trySaveScore(currentMapId, score, waveNumber);
       const isNewRecord = score > 0 && (!best || score > best.score); // pas de « record » à 0 point
       $goRecordBadge.style.display = isNewRecord ? '' : 'none';
       if (best) {
@@ -7517,7 +7552,7 @@ function gameLoop() {
       $goTrenches.textContent = trenchesBuiltTotal;
 
       // Show overlay + panel
-      showEndCard('defeat');
+      showEndCard('defeat'); publishBox('defeat');
 
       // Check if auto-update was deferred during gameplay
       _checkDeferredAutoReload();
@@ -7698,6 +7733,7 @@ window.restartGame = function() {
   $goOverlay.classList.remove('visible');
 
   if (!currentMapId) return;
+  const again = currentMapId, daily = DAILY;
 
   // Reset state
   beachVendors = [];
@@ -7753,11 +7789,12 @@ window.restartGame = function() {
   $waveBanner.classList.remove('visible');
 
   // Restart at the same level
-  startGame(currentMapId, currentLevel);
+  if (daily) startDaily(daily.day); else startGame(again, currentLevel);
 };
 
 // ─── Go to menu ─────────────────────────────────────────────
 window.goToMenu = function() {
+  resetGadgets(); DAILY = null;
   // Full cleanup
   beachVendors.forEach(v => {
     if (v.alive) { v.group.removeFromParent(); v.group.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); }); }
@@ -7853,9 +7890,10 @@ window.goToMenu = function() {
 };
 
 // ─── Start game on a map ────────────────────────────────────
-function startGame(mapId, level) {
+function startGame(mapId, level, daily) {
   const map = MAPS[mapId];
   if (!map) return;
+  DAILY = daily || null; resetGadgets();
 
   currentMapId = mapId;
   _saveLastMap(mapId);
@@ -7881,7 +7919,7 @@ function startGame(mapId, level) {
 
   resources = levelCfgGlobal.startRes;
 
-  generateMap(map);
+  dailyRandom(() => generateMap(map));
 
   // ── Reset rising tide state (maree map only) ─────────
   if (map.rising) {
@@ -7893,7 +7931,7 @@ function startGame(mapId, level) {
   }
 
   // Plan the first wave immediately
-  planNextWave();
+  dailyRandom(planNextWave); selectToolQuiet();
 
   // First-launch help hint (once per browser)
   try {
@@ -7908,6 +7946,7 @@ function startGame(mapId, level) {
 function buildHomeScreen() {
   const lastMap = _loadLastMap();
   $mapCards.innerHTML = '';
+  $mapCards.appendChild(dailyCard());
   for (const [id, map] of Object.entries(MAPS)) {
     const card = document.createElement('div');
     card.className = 'map-card' + (id === lastMap ? ' last-played' : '');
@@ -8094,6 +8133,7 @@ window.addEventListener('keydown', (e) => {
   if (!currentMap || gameOver) return;
   if (e.key === '1' || e.key === '2' || e.key === '3') { selectTool(e.key); return; }
   if (e.key === 't' || e.key === 'T') { selectTool('trench'); return; }
+  const extra = { 4: 'gate', 5: 'basin', 6: 'pump', 7: 'evac' }[e.key]; if (extra) { selectTool(extra); return; }
   if (e.key === 'e' || e.key === 'E') {
     wallRotManual = !wallRotManual;
     flashMessage(wallRotManual ? '↻ Murs nord-sud (le long des quais : toujours)' : '↻ Murs est-ouest (le long des quais : nord-sud)', 1600);
@@ -8152,7 +8192,7 @@ function showEndCard(kind) {
 
 function victoryNextLevel() {
   const next = currentLevel + 1;
-  if (next > 10) return;
+  if (next > 10 || DAILY) return;
   document.getElementById('victory-panel').classList.remove('visible');
   document.getElementById('gameover-overlay').classList.remove('visible');
   startGame(currentMapId, next);
@@ -8163,7 +8203,7 @@ window.victoryNextLevel = victoryNextLevel; // appelées depuis les onclick du H
 function victoryRestart() {
   document.getElementById('victory-panel').classList.remove('visible');
   document.getElementById('gameover-overlay').classList.remove('visible');
-  startGame(currentMapId, currentLevel);
+  if (DAILY) startDaily(DAILY.day); else startGame(currentMapId, currentLevel);
 }
 window.victoryRestart = victoryRestart;
 
@@ -8201,12 +8241,15 @@ function buildHelpContent() {
     '<p>L\'Île coupée en trois par deux chenaux nord-sud. À chaque vague, un <strong>mascaret</strong> s\'engouffre dans chaque chenal et <strong>déborde sur les rives</strong>. Trois îles, quatre rives intérieures et deux fronts (nord et sud). Les chenaux sont inconstructibles — les murs de rive protègent les quais. Le mascaret s\'affaiblit en avançant sur l\'île.</p>' +
     '<h3 style="color:#64b5f6;margin:12px 0 8px">🌷 Polder</h3>' +
     '<p>La ville est sous le niveau de la mer, derrière une <strong>digue</strong>. Chaque vague qui la frappe l\'use (elle s\'abaisse et s\'assombrit) ; quand un tronçon cède, c\'est une <strong>brèche</strong> et les vagues suivantes passent par là. Cliquer sur la digue la répare : Sac de sable 50 %, Renforcé 75 %, Béton 100 % des PV du tronçon (fantôme vert sur un tronçon abîmé). On ne construit rien côté mer. Le bandeau indique l\'état de la digue et le nombre de brèches.</p>' +
+    '<h3 style="color:#64b5f6;margin:12px 0 8px">🚧 Défenses avancées</h3>' +
+    Object.values(GADGETS).map(G => '<p>' + G.icon + ' <strong>' + G.name + '</strong> <kbd>' + G.key + '</kbd> (' + G.cost + ' ☼) : ' + G.tip + '.</p>').join('') +
+    '<p>🏃 <strong>Évacuer</strong> <kbd>7</kbd> (' + EVAC_COST + ' ☼) : donne l\'alerte plus tôt. Si personne n\'est emporté par la vague, +40 points.</p>' +
     '<h3 style="color:#64b5f6;margin:12px 0 8px">⚡ Ressources</h3>' +
     '<p>Recharge passive de <strong>' + RESOURCE_REGEN + ' ☼/s</strong>, plafond <strong>' + RESOURCE_CAP + '</strong>. Bonus de ressources après chaque vague stoppée.</p>' +
     '<h3 style="color:#64b5f6;margin:12px 0 8px">🏆 Niveaux</h3>' +
     '<p>10 niveaux : tenez le nombre de vagues indiqué pour débloquer le niveau suivant (10 niveaux, le 10e est sans fin). Chaque niveau ajuste la densité de la ville, la hauteur des bâtiments, la présence de tours et la difficulté des vagues.</p>' +
     '<h3 style="color:#64b5f6;margin:12px 0 8px">⌨️ Touches</h3>' +
-    '<p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tier mur · <kbd>T</kbd> Tranchée · <kbd>E</kbd> Tourner les murs (nord-sud / est-ouest ; le long d\'un fleuve ou d\'un chenal ils se posent seuls le long du quai) · <kbd>N</kbd> Jour/Nuit · <kbd>S</kbd> Son · <kbd>H</kbd>/<kbd>?</kbd> Aide · <kbd>R</kbd> Recommencer · <kbd>M</kbd> Menu</p>';
+    '<p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Murs · <kbd>4</kbd> Digue mobile · <kbd>5</kbd> Bassin · <kbd>6</kbd> Pompe · <kbd>7</kbd> Évacuer · <kbd>T</kbd> Tranchée · <kbd>E</kbd> Tourner les murs (nord-sud / est-ouest ; le long d\'un fleuve ou d\'un chenal ils se posent seuls le long du quai) · <kbd>N</kbd> Jour/Nuit · <kbd>S</kbd> Son · <kbd>H</kbd>/<kbd>?</kbd> Aide · <kbd>R</kbd> Recommencer · <kbd>M</kbd> Menu</p>';
 }
 
 function toggleHelp(show) {
@@ -8230,6 +8273,144 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target === overlay) toggleHelp(false);
   });
 });
+
+// ═══════════════════════════════════════════════════════════════
+// Nouvelles défenses : digue mobile, bassin de rétention, pompe, évacuation
+// ═══════════════════════════════════════════════════════════════
+const GADGETS = {
+  gate: { name: 'Digue mobile', cost: 36, icon: '🚧', key: '4', hp: 240, w: 4, d: 0.8, tip: 'se lève seule quand l\'eau arrive, se répare entre deux vagues' },
+  basin: { name: 'Bassin de rétention', cost: 40, icon: '🏞️', key: '5', hp: 130, w: 3, d: 3, tip: 'avale l\'eau qui passe dessus, puis se vide' },
+  pump: { name: 'Pompe', cost: 46, icon: '⛲', key: '6', hp: 60, w: 1, d: 1, r: 4.5, tip: 'affaiblit les vagues autour d\'elle et assèche les rues' },
+};
+const EVAC_COST = 15;
+let gadgets = [], gadgetMode = null, evacuated = false, sweptCount = 0;
+function resetGadgets() {
+  for (const g of gadgets) { g.group.removeFromParent(); disposeGroup(g.group); }
+  gadgets = []; gadgetMode = null; evacuated = false; sweptCount = 0; resetWet();
+  for (const d of debris) { d.m.removeFromParent(); d.m.geometry.dispose(); d.m.material.dispose(); } debris = [];
+}
+function validGadget(x, z, k) {
+  const G = GADGETS[k], map = currentMap; if (!map || Math.abs(x) + G.w / 2 > map.terrainHalf + 0.5 || Math.abs(z) > map.terrainHalf) return false;
+  for (let a = -G.w / 2 + 0.5; a < G.w / 2; a++) for (let b = -G.d / 2 + 0.4; b < G.d / 2; b++) if (!isInBuildZoneForPlacement(x + a, z + b)) return false;
+  if (map.polder && Math.abs(z - map.polder.dikeZ) < 1 + G.d / 2) return false;
+  const hit = (o, w, d) => Math.abs(o.x - x) < (G.w + w) / 2 && Math.abs(o.z - z) < (G.d + d) / 2;
+  return !buildings.some(b => b.alive && hit(b, b.w + 0.2, b.d + 0.2)) && !walls.some(w => hit(w, 1, 0.5)) && !trenches.some(t => hit(t, 1, 0.9)) && !gadgets.some(g => hit(g, GADGETS[g.k].w, GADGETS[g.k].d));
+}
+function gadgetMesh(k, ghost) {
+  const g = new THREE.Group(), M = (c, o) => ghost || new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o }), add = (geo, m, x, y, z, n) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = !ghost; q.receiveShadow = true; if (n) q.name = n; g.add(q); return q; };
+  if (k === 'gate') {
+    add(new THREE.BoxGeometry(4.1, 0.08, 0.7), M(0x5b6470), 0, 0.04, 0); for (const x of [-2, 2]) add(new THREE.BoxGeometry(0.22, 0.75, 0.5), M(0xf2b233), x, 0.37, 0);
+    const p = add(new THREE.BoxGeometry(3.85, 1.15, 0.16), M(0xd9dfe6, { metalness: 0.4 }), 0, ghost ? 0.55 : -0.5, 0, 'panel'); if (!ghost) for (let i = -3; i < 4; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.1, 0.17), M(i % 2 ? 0xe2483a : 0xf7f7f7)); s.position.set(i * 0.52, 0, 0.005); p.add(s); }
+  } else if (k === 'basin') {
+    add(new THREE.BoxGeometry(3, 0.06, 3), M(0x4f5b52), 0, 0.03, 0); for (const [x, z, w, d] of [[0, -1.45, 3, 0.14], [0, 1.45, 3, 0.14], [-1.45, 0, 0.14, 3], [1.45, 0, 0.14, 3]]) add(new THREE.BoxGeometry(w, 0.24, d), M(0xb9b2a2), x, 0.12, z);
+    if (!ghost) { const w = add(new THREE.PlaneGeometry(2.75, 2.75).rotateX(-Math.PI / 2), waterize(new THREE.MeshStandardMaterial({ color: 0x2a86c4, roughness: 0.1, transparent: true, opacity: 0.88 })), 0, 0.07, 0, 'water'); w.castShadow = false; w.scale.setScalar(0.01); }
+  } else {
+    add(new THREE.CylinderGeometry(0.42, 0.5, 0.55, 16), M(0x2f7fb8), 0, 0.28, 0); add(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 10), M(0xe9eef2), 0, 0.75, 0); const f = add(new THREE.BoxGeometry(0.75, 0.07, 0.12), M(0xf2b233), 0, 1.02, 0, 'fan'); f.castShadow = false; const p = add(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), M(0x8fa3b3), 0.6, 0.2, 0); p.rotation.z = Math.PI / 2;
+    const r = new THREE.Mesh(new THREE.RingGeometry(4.35, 4.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: ghost ? 0.7 : 0.22, depthWrite: false })); r.position.y = 0.08; g.add(r);
+  }
+  return g;
+}
+function placeGadget(p) {
+  const G = GADGETS[gadgetMode]; if (gameOver || !currentMap) return false;
+  if (resources < G.cost) { flashMessage(`Pas assez de ressources (${G.cost}☼ pour ${G.name}) !`); return false; }
+  if (!validGadget(p.x, p.z, gadgetMode)) { flashMessage('Pas de place ici : il faut ' + G.w + ' × ' + Math.ceil(G.d) + ' cases libres', 1500); return false; }
+  const g = gadgetMesh(gadgetMode); g.position.set(p.x, 0, p.z); mapGroup.add(g); gadgets.push({ k: gadgetMode, group: g, x: p.x, z: p.z, hp: G.hp, maxHp: G.hp, fill: 0, up: 0 }); wallsBuiltTotal++; resources -= G.cost; updateHUD(); return true;
+}
+function evacuateCity() {
+  if (gameOver || !currentMap) return; if (evacuated || alertTriggered) { flashMessage('🏃 L\'alerte est déjà donnée', 1200); return; }
+  const more = currentMap.isDam ? !breachActivated : !isFinite(levelCfgGlobal.waves) || waveNumber < levelCfgGlobal.waves; if (!more) return; if (resources < EVAC_COST) { flashMessage(`Pas assez de ressources (${EVAC_COST}☼ pour évacuer) !`); return; }
+  resources -= EVAC_COST; evacuated = true; sweptCount = 0; alertTriggered = true; alertPanicTime = performance.now() / 1000; nextWaveDir = nextWavePlan ? nextWavePlan.dir : currentMap.waveDirections[0]; if (currentMap.isDam) activateLeaks(); flashMessage('🏃 Évacuation : tout le monde à l\'abri avant la vague', 2200); updateHUD();
+}
+function evacuationResult() {   // à la fin d'une vague : prime si presque personne n'a été emporté
+  if (!evacuated) return; evacuated = false; const n = Math.max(0, 40 - 8 * sweptCount); if (n) { score += n; flashMessage(sweptCount ? `🏃 Évacuation : ${sweptCount} emporté${sweptCount > 1 ? 's' : ''}, +${n}` : `🏃 Tout le monde était à l'abri : +${n}`, 2200); }
+}
+function updateGadgets(dt, now) {
+  const calm = !waves.length;
+  for (let i = gadgets.length - 1; i >= 0; i--) {
+    const g = gadgets[i], G = GADGETS[g.k]; const near = waves.filter(w => !w.inRiver && Math.abs(w.z - g.z) < 9 && !(w.isBore && w.river));
+    for (const w of near) for (const s of w.segments) {
+      if (!s.alive) continue; const dx = Math.abs(s.x - g.x), dz = Math.abs(w.z - g.z);
+      if (g.k === 'gate' && g.up > 0.6 && dx < 2.3 && dz < 1.4) { const d = Math.min(s.hp, 34 * dt); s.hp -= d; g.hp -= d * 0.4; }
+      else if (g.k === 'basin' && dx < 1.9 && dz < 1.9 && g.fill < G.hp) { const d = Math.min(s.hp, 26 * dt, G.hp - g.fill); s.hp -= d; g.fill += d; }
+      else if (g.k === 'pump' && Math.hypot(dx, w.z - g.z) < G.r) { s.hp -= 2.6 * dt; if (dx < 0.7 && dz < 1.2) g.hp -= 12 * dt; if (NATIVE_RANDOM() < dt * 1.5) spawnParticle(g.x, 1.1, g.z, (NATIVE_RANDOM() - 0.5) * 2, 4, (NATIVE_RANDOM() - 0.5) * 2, 0.7, 'spray'); }
+      if (s.hp <= 0) s.alive = false;
+    }
+    if (g.k === 'gate') { const want = near.length || (alertTriggered && waveCountdown < 4) ? 1 : 0; g.up += Math.max(-dt * 0.8, Math.min(dt * 1.6, want - g.up)); if (calm && g.hp < g.maxHp) g.hp = Math.min(g.maxHp, g.hp + 14 * dt); const p = g.group.getObjectByName('panel'); p.position.y = -0.5 + 1.08 * g.up; p.rotation.x = (1 - g.hp / g.maxHp) * 0.25; }
+    else if (g.k === 'basin') { if (calm) g.fill = Math.max(0, g.fill - (gadgets.some(q => q.k === 'pump' && Math.hypot(q.x - g.x, q.z - g.z) < 6) ? 22 : 8) * dt); const w = g.group.getObjectByName('water'), f = g.fill / G.hp; w.visible = f > 0.02; w.scale.setScalar(1); w.position.y = 0.07 + 0.14 * f; }
+    else { const f = g.group.getObjectByName('fan'); f.rotation.y += dt * (near.length ? 22 : 5); }
+    if (g.hp <= 0) { spawnDestroyParticles(g.x, 0.6, g.z); g.group.removeFromParent(); disposeGroup(g.group); gadgets.splice(i, 1); flashMessage(`💥 ${G.name} emporté${g.k === 'basin' ? '' : 'e'} !`, 1500); }
+  }
+  updateWet(dt); updateDebris(dt, now); waterTime.value = now;
+}
+
+// ─── Eau : vaguelettes, reflets du ciel et écume calculés par la carte graphique ───
+const waterTime = { value: 0 };
+function waterize(mat, foam = 0) {
+  mat.onBeforeCompile = s => {
+    s.uniforms.wt = waterTime; s.uniforms.wfoam = { value: foam };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wPos;').replace('#include <project_vertex>', '#include <project_vertex>\nwPos = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 wPos; uniform float wt, wfoam;
+      float wh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
+      float wz(vec2 p) { return wn(p * .9 + vec2(wt * .35, wt * .22)) * .6 + wn(p * 2.3 - vec2(wt * .5, -wt * .31)) * .28 + wn(p * 5.1 + wt * .7) * .12; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 p = wPos.xz + vec2(0., wPos.y * .8); float e = .12, h0 = wz(p); vec3 wN = normalize(vec3((h0 - wz(p + vec2(e, 0.))) * 2.6, 1., (h0 - wz(p + vec2(0., e))) * 2.6)); normal = normalize(normal + (viewMatrix * vec4(wN, 0.)).xyz * .9); }`)
+      .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normalize(normal), V), 0., 1.), 3.); float lum = clamp(dot(outgoingLight, vec3(.4)) * 2.2, .15, 1.); outgoingLight = mix(outgoingLight, vec3(.62, .82, .95) * lum, fr * .55);
+        float c = wz(wPos.xz * 1.6), k = smoothstep(.7 - wfoam * .22, .82 - wfoam * .06, c); outgoingLight = mix(outgoingLight, vec3(.93, .98, 1.) * lum, k * (.3 + wfoam * .4)); }
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'water'; return mat;
+}
+// Rues mouillées : une nappe garde la trace de l'eau, puis sèche (plus vite près d'une pompe)
+const WET = 72; let wetData = null, wetTex = null, wetMesh = null, wetAcc = 0, wetOn = false;
+function resetWet() { if (wetMesh) { wetMesh.removeFromParent(); wetMesh.geometry.dispose(); wetMesh.material.dispose(); wetTex.dispose(); } wetMesh = null; }
+function buildWet() {
+  const S = currentMap.terrainHalf * 2; wetData = new Uint8Array(WET * WET * 4); wetTex = new THREE.DataTexture(wetData, WET, WET); wetTex.magFilter = wetTex.minFilter = THREE.LinearFilter; wetTex.needsUpdate = true;
+  wetMesh = new THREE.Mesh(new THREE.PlaneGeometry(S, S).rotateX(-Math.PI / 2), waterize(new THREE.MeshStandardMaterial({ color: 0x2f7fae, map: wetTex, roughness: 0.08, metalness: 0.1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); wetMesh.position.y = 0.075; wetMesh.receiveShadow = true; wetMesh.renderOrder = 1; mapGroup.add(wetMesh);
+}
+function updateWet(dt) {
+  if (!wetMesh) { if (!waves.length) return; buildWet(); } wetAcc += dt; if (wetAcc < 0.08) return; const d = wetAcc; wetAcc = 0; const H = currentMap.terrainHalf, c = WET / (H * 2); let any = false;
+  for (const w of waves) { if (w.inRiver || w.isBore) continue; for (const s of w.segments) { if (!s.alive) continue; const j = Math.floor((w.z + H) * c), i = Math.floor((s.x + H) * c); for (let b = -1; b <= 1; b++) for (let a = -2; a <= 2; a++) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < WET && y < WET) wetData[((WET - 1 - y) * WET + x) * 4 + 3] = 190; } } }
+  const pumps = gadgets.filter(g => g.k === 'pump');
+  for (let k = 0; k < WET * WET; k++) { const o = k * 4; let a = wetData[o + 3]; if (a > 0) { any = true; let v = 6.5 * d; if (pumps.length) { const x = (k % WET) / c - H, z = (WET - 1 - Math.floor(k / WET)) / c - H; if (pumps.some(p => Math.hypot(p.x - x, p.z - z) < 5.5)) v *= 5; } a -= NATIVE_RANDOM() < v % 1 ? Math.ceil(v) : Math.floor(v); wetData[o + 3] = Math.max(0, a); } wetData[o] = wetData[o + 1] = wetData[o + 2] = 255; }
+  if (any || wetOn) wetTex.needsUpdate = true; wetOn = any; wetMesh.visible = any;
+}
+// Débris qui flottent : emportés par la vague, ils s'échouent dans les rues
+let debris = [];
+function spawnDebris(x, z, col) {
+  if (debris.length > 90) return; const w = waves[0], v = w ? w.dirSign * w.speed * 0.55 : 0;
+  for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.2 + NATIVE_RANDOM() * 0.5, 0.07, 0.14 + NATIVE_RANDOM() * 0.16), new THREE.MeshStandardMaterial({ color: i % 3 ? 0x8a6a48 : col, roughness: 0.8, transparent: true })); m.position.set(x + (NATIVE_RANDOM() - 0.5) * 2, 0.4, z + (NATIVE_RANDOM() - 0.5) * 2); m.rotation.y = NATIVE_RANDOM() * 6; m.castShadow = true; mapGroup.add(m); debris.push({ m, vx: (NATIVE_RANDOM() - 0.5) * 0.9, vz: v * (0.5 + NATIVE_RANDOM() * 0.6), r: (NATIVE_RANDOM() - 0.5) * 2, t: 0, ph: NATIVE_RANDOM() * 9 }); }
+}
+function updateDebris(dt, now) {
+  for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.t += dt; const k = Math.exp(-dt * 0.35); d.vx *= k; d.vz *= k; d.m.position.x += d.vx * dt; d.m.position.z += d.vz * dt; const f = Math.max(0, 1 - d.t / 14); d.m.position.y = 0.09 + 0.22 * f + Math.sin(now * 2.4 + d.ph) * 0.05 * f; d.m.rotation.y += d.r * f * dt; d.m.rotation.z = Math.sin(now * 1.8 + d.ph) * 0.2 * f; d.m.material.opacity = Math.min(1, (26 - d.t) / 4); if (d.t > 26) { d.m.removeFromParent(); d.m.geometry.dispose(); d.m.material.dispose(); debris.splice(i, 1); } }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Défi du jour et classement en ligne (relais de Firefighter)
+// ═══════════════════════════════════════════════════════════════
+let DAILY = null;   // { day, map, level, rng }
+const dayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+function dailyOf(day) { const n = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5), ids = Object.keys(MAPS), r = mulberry32(n * 7919 + 3); return { day, map: ids[(n * 3) % ids.length], level: 3 + Math.floor(r() * 5), rng: mulberry32(n * 131 + 17) }; }
+// Le hasard du défi (ville, vagues, délais) vient d'un tirage à part : pareil pour tout le monde
+function dailyRandom(fn) { if (!DAILY) return fn(); const o = Math.random; Math.random = DAILY.rng; try { return fn(); } finally { Math.random = o; } }
+function startDaily(day) { const d = dailyOf(day || dayStr()); startGame(d.map, d.level, d); setTimeout(() => flashMessage(`📅 Défi du jour : ${MAPS[d.map].name}, niveau ${d.level}`, 3000), 100); }
+const escFc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const scoresApi = () => { const q = new URLSearchParams(location.search).get('relay'); return (q ? q.replace(/^ws/, 'http').replace(/\/+$/, '') : location.origin + '/firefighter/ws') + '/scores'; };
+const topHtml = (top, me) => top.length ? '<ol class="fc-lb">' + top.map((e, i) => `<li class="${me && e.name === me.name && e.score === me.score ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1}</span><span>${escFc(e.name)}</span><b>${e.score}</b></li>`).join('') + '</ol>' : '<div class="fc-dim">Aucun score pour l\'instant : à vous de jouer !</div>';
+async function loadTop(el, board, day) { try { const j = await (await fetch(`${scoresApi()}?game=floodcity&board=${board}${day ? '&day=' + day : ''}`)).json(); el.innerHTML = topHtml((j.top || []).slice(0, 5)); } catch (_) { el.innerHTML = '<div class="fc-dim">Classement injoignable pour l\'instant.</div>'; } }
+function publishBox(kind) {
+  const panel = document.getElementById(kind === 'victory' ? 'victory-panel' : 'gameover-panel'); if (!panel) return; let b = panel.querySelector('.fc-pub'); if (!b) { b = document.createElement('div'); b.className = 'fc-pub'; panel.insertBefore(b, panel.querySelector('.go-actions')); }
+  const final = score + (kind === 'victory' ? buildings.filter(q => q.alive).length * 5 : 0), d = DAILY, board = d ? 'defi' : `${currentMapId}-${currentLevel}`; if (d) { let best = null; try { best = JSON.parse(_ssGet(_STORAGE_PREFIX + 'daily')); } catch (_) { /* illisible */ } if (!best || best.day !== d.day || best.score < final) _ssSet(_STORAGE_PREFIX + 'daily', { day: d.day, score: final }); }
+  if (final <= 0) { b.innerHTML = ''; return; } let name = ''; try { name = JSON.parse(_ssGet(_STORAGE_PREFIX + 'name')) || ''; } catch (_) { /* illisible */ }
+  b.innerHTML = `<div class="fc-row"><input maxlength="16" placeholder="Votre nom" value="${escFc(name)}"><button>🏆 Publier ${final} pts${d ? ' au défi du jour' : ''}</button></div><div class="fc-out"></div>`; const inp = b.querySelector('input'), btn = b.querySelector('button'), out = b.querySelector('.fc-out'); for (const ev of ['keydown', 'click']) inp.addEventListener(ev, e => e.stopPropagation());
+  btn.onclick = async () => { const n = inp.value.trim().slice(0, 16) || 'Ingénieur'; _ssSet(_STORAGE_PREFIX + 'name', n); btn.disabled = true; out.textContent = 'Envoi…'; try { const r = await fetch(scoresApi(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'floodcity', board, name: n, score: final, day: d ? d.day : undefined }) }), j = await r.json(); if (!r.ok) { out.textContent = '⚠️ ' + (j.error || 'envoi impossible'); btn.disabled = false; return; } out.innerHTML = `<b style="color:#ffd54f">${j.kept ? 'Votre meilleur score reste ' + j.kept : 'Vous êtes ' + j.rank + (j.rank === 1 ? 'er' : 'e') + ' !'}</b>` + topHtml(j.top.slice(0, 5), { name: n, score: final }); } catch (_) { out.textContent = '⚠️ Classement injoignable'; btn.disabled = false; } };
+}
+function dailyCard() {
+  const d = dailyOf(dayStr()), m = MAPS[d.map], c = document.createElement('div'); c.className = 'map-card daily-card'; let best = 0; try { const b = JSON.parse(_ssGet(_STORAGE_PREFIX + 'daily')); if (b && b.day === d.day) best = b.score; } catch (_) { /* illisible */ }
+  c.innerHTML = `<div class="map-card-img-wrap"><img class="map-card-img" src="assets/map-${d.map}.jpg" alt="" onerror="this.parentElement.style.display='none'"></div><div class="map-card-body"><div class="map-card-top"><h3>📅 Défi du jour</h3><span class="diff-badge diff-random">${new Date(d.day + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}</span></div><div class="desc"><b>${m.name}, niveau ${d.level}.</b> La même ville et les mêmes vagues pour tout le monde, jusqu'à minuit.</div><div class="best-score">${best ? '🏆 Votre meilleur : <span class="sb-record">' + best + '</span>' : '<span class="sb-none">Pas encore tenté</span>'}</div><div class="fc-top">Chargement…</div><button class="map-card-play">▶ Relever le défi</button></div>`;
+  c.addEventListener('click', () => startDaily()); setTimeout(() => loadTop(c.querySelector('.fc-top'), 'defi', d.day)); return c;
+}
 
 // ═══════════════════════════════════════════════════════════════
 // Sons (synthétisés par le navigateur, aucun fichier à télécharger)
@@ -8324,6 +8505,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener
 document.addEventListener('visibilitychange', () => { if (SFX.ctx) (document.hidden ? SFX.ctx.suspend() : SFX.ctx.resume()).catch(() => {}); });
 sfxButton();
 window.__fcSfx = SFX;   // pour les tests
+window.__fc = { startGame, startDaily, dailyOf, MAPS, GADGETS, selectTool, placeAt: (x, z) => { const p = new THREE.Vector3(x, 0, z); return gadgetMode ? placeGadget(p) : trenchMode ? placeTrench(p) : placeWall(p); }, valid: (x, z, k) => validGadget(x, z, k), evacuateCity, give: n => { resources = n; }, soon: s => { waveCountdown = s; }, get s() { return { id: currentMapId, level: currentLevel, buildings, walls, waves, gadgets, score, wave: waveNumber, cd: waveCountdown, plan: nextWavePlan, over: gameOver, resources, swept: sweptCount }; }, tick: dt => { updateWaves(dt); updateGadgets(dt, performance.now() / 1000); }, camera, controls };
 
 // ─── Start ──────────────────────────────────────────────────
 buildHomeScreen();

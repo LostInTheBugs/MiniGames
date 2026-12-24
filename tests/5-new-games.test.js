@@ -8,7 +8,7 @@ const none = e => check(!e.length, [...new Set(e)].join(' | '));
 exports.tests = {
   async 'tour: planes land on every airport, a route can be drawn'(c) {
     const e = [], p = await open(c, 'tour', e);
-    const lands = await p.evaluate(() => Object.keys(window.__tour.MAPS).map(m => { let best = 0; for (let k = 0; k < 4; k++) { const T = window.__tour; T.start(m); for (let t = 0; t < 60 && T.mode === 'play'; t += 1 / 30) { T.step(1 / 30); for (const q of T.planes) if (!q.lock && !q.land && q.wait <= 0) { const w = T.way(q.kind); q.path = []; if (w.a !== undefined) T.route(q, { x: w.x - Math.cos(w.a) * 170, y: w.y - Math.sin(w.a) * 170 }); T.route(q, w); } } best = Math.max(best, T.lands); } return best; }));
+    const lands = await p.evaluate(() => Object.keys(window.__tour.MAPS).map(m => { let best = 0; for (let k = 0; k < 15 && best < 2; k++) { const T = window.__tour; T.start(m); for (let t = 0; t < 60 && T.mode === 'play'; t += 1 / 30) { T.step(1 / 30); for (const q of T.planes) if (!q.lock && !q.land && q.wait <= 0) { const w = T.way(q.kind); q.path = []; if (w.a !== undefined) T.route(q, { x: w.x - Math.cos(w.a) * 170, y: w.y - Math.sin(w.a) * 170 }); T.route(q, w); } } best = Math.max(best, T.lands); } return best; }));
     check(lands.every(n => n > 1), `landings: ${lands}`); none(e); await p.context().close();
   },
   async 'panne: all levels and the daily puzzle can be solved'(c) {

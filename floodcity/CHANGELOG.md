@@ -2,6 +2,24 @@
 
 All notable changes to Flood City are documented in this file.
 
+## [2026.12.002] — 2026-12-24
+
+### Added
+- Three new defences and an order:
+  - 🚧 **Mobile dike** (key 4, 36☼): 4 cells wide, rises by itself when water comes, repairs itself between waves
+  - 🏞️ **Retention basin** (key 5, 40☼): 3 × 3 cells, swallows the water that passes over it, then drains
+  - ⛲ **Pump** (key 6, 46☼): weakens waves within 4.5 cells, dries the streets and drains nearby basins
+  - 🏃 **Evacuate** (key 7, 15☼): early warning; +40 points if nobody is swept away
+- **Daily challenge**: same city and same waves for everyone until midnight, Paris time
+- **Online leaderboard** per map and level, and for the daily challenge (Firefighter relay)
+
+### Changed
+- Water with ripples, sky reflections and foam; streets stay wet after a wave, wreckage floats and runs aground
+
+### Fixed
+- **Restart** (R) and « Rejouer » after a defeat led to an empty screen
+- On Île and Archipel, the sea showed through the ground in places
+
 ## [2026.12.001] — 2026-12-22
 
 ### Added

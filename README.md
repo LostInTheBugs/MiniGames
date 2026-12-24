@@ -10,7 +10,7 @@ A collection of self-contained web mini-games — pure HTML5/Canvas browser game
 | 🔌 **Panne réseau** | [`panne/`](panne/) | 2026.12.001 | Network repair puzzle: turn the cables to connect every workstation to the server before the phone rings. |
 | 🚜 **Chasse-neige** | [`neige/`](neige/) | 2026.12.001 | Snow plough game: clear the streets before the 8 a.m. rush. |
 | 🛸 **Course de drones** | [`drones/`](drones/) | 2026.12.001 | 3D drone racing through rings, alone, against the clock or online with up to 4 pilots. |
-| 🌊 **Flood City** | [`floodcity/`](floodcity/) | 2026.12.001 | 3D flood-defense game — build walls, dig trenches and protect your city from the waves. Three.js (bundled). |
+| 🌊 **Flood City** | [`floodcity/`](floodcity/) | 2026.12.002 | 3D flood-defense game — build walls, dig trenches and protect your city from the waves. Three.js (bundled). |
 | 🐸 **Frogger** | [`frogger/`](frogger/) | 2026.12.001 | Remake of the classic arcade crossing game — five road lanes, five river lanes and six homes. Pure HTML5 Canvas, no dependencies. |
 
 ## Versions and releases
@@ -23,7 +23,7 @@ Each game is versioned independently with the `YEAR.MONTH.NNN` scheme and releas
 - `panne-2026.12.001`
 - `neige-2026.12.001`
 - `drones-2026.12.001`
-- `floodcity-2026.12.001`
+- `floodcity-2026.12.002`
 - `frogger-2026.12.001`
 
 Release notes are extracted from the game's own `CHANGELOG.md`. The root `VERSION` file tracks repository-level changes only — see [CHANGELOG.md](CHANGELOG.md).

@@ -126,6 +126,10 @@ Defenses can be built on the whole strip between the city and the sea, beach and
 ### Game over
 - When the surviving buildings fall to 15 % of the initial count (the HUD warns from 25 %)
 
+### Advanced defences, daily challenge, leaderboard
+- 🚧 Mobile dike (**4**, 36☼), 🏞️ retention basin (**5**, 40☼), ⛲ pump (**6**, 46☼), 🏃 evacuate (**7**, 15☼, +40 points if nobody is swept away)
+- 📅 Daily challenge: same city and waves for everyone; scores are published from the end screen to the Firefighter relay (`/firefighter/ws/scores?game=floodcity&board=<map>-<level>`)
+
 ## 🛠️ Tech
 
 - [Three.js](https://threejs.org/) r160 (MIT), bundled in `vendor/three/`
@@ -207,6 +211,9 @@ https://games.cloudfr.net/floodcity/?seed=42
 The seed controls the layout of the city, buildings, street furniture and beach. Same seed and same level = same map, every time. Without the parameter, a random map is generated as before. Handy for comparing strategies, sharing a configuration or reproducing a bug.
 
 ## 📋 Release notes
+
+### 2026.12.002
+- Mobile dike, basin, pump, evacuation; daily challenge and online leaderboard; new water; restart fixed
 
 ### 2026.12.001
 - Sounds with a mute button (key S); Three.js served with the game

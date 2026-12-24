@@ -16,12 +16,23 @@ exports.tests = {
   async 'floodcity: every map starts, restarts and goes back to the menu'({ web, b }) {
     const e = [], p = await page(b, e, 'floodcity', { viewport: { width: 640, height: 400 } }); await p.goto(`${web.url}/floodcity/`);
     await p.waitForFunction(() => window.THREE_READY !== undefined || document.querySelectorAll('.map-card').length > 0);
-    const n = await p.evaluate(() => document.querySelectorAll('.map-card').length); check(n >= 8, `only ${n} maps`);
+    const n = await p.evaluate(() => document.querySelectorAll('.map-card').length); check(n >= 9, `only ${n} maps`);
     for (let i = 0; i < n; i++) {
       await p.evaluate(q => { const c = document.querySelectorAll('.map-card')[q]; (c.querySelector('button.play,.play-btn') || c).click(); }, i);
-      await p.waitForTimeout(700); await p.keyboard.press('r'); await p.waitForTimeout(400); await p.keyboard.press('m'); await p.waitForTimeout(200);
+      await p.waitForTimeout(700); await p.keyboard.press('r'); await p.waitForTimeout(400); check(await p.evaluate(() => window.__fc.s.buildings.length) > 5, `map ${i}: empty city after a restart`); await p.keyboard.press('m'); await p.waitForTimeout(200);
     }
     none(e); await p.context().close();
+  },
+  async 'floodcity: new defences work, the daily challenge is the same for everyone'({ web, b }) {
+    const e = [], p = await page(b, e, 'floodcity', { viewport: { width: 640, height: 400 } }); await p.goto(`${web.url}/floodcity/`); await p.waitForFunction(() => window.__fc);
+    const r = await p.evaluate(() => {
+      const F = window.__fc, run = armed => { F.startGame('littoral', 6); F.give(400); const w = F.s.plan; let n = 0; if (armed) for (const k of ['gate', 'basin', 'pump']) { F.selectTool(k); F.give(400); for (let z = -14; z < 0; z += 0.5) for (let x = -14; x < 14; x += 0.5) if (Math.abs(x - w.x) < w.width / 2 && F.valid(x, z, k) && n < 9) { F.give(400); if (F.placeAt(x, z)) n++; } } return n; };
+      const placed = run(true), a = F.dailyOf('2026-12-25'); const day = () => { F.startDaily('2026-12-25'); return JSON.stringify([F.s.id, F.s.level, F.s.buildings.map(q => [q.x, q.z, q.h]), F.s.plan]); }; return { placed, kinds: 0, same: day() === day(), level: a.level };
+    });
+    check(r.placed > 2, `placed ${r.placed}`); check(r.same, 'the daily city differs');
+    await p.evaluate(() => { const F = window.__fc; F.startGame('littoral', 3); F.give(400); const w = F.s.plan; F.selectTool('gate'); let z0 = null; for (let z = -16; z < 4 && z0 === null; z += 0.5) if (F.valid(w.x, z, 'gate') && F.placeAt(w.x, z)) z0 = z; F.soon(0.01); });
+    await p.waitForFunction(() => window.__fc.s.waves.length); const hurt = await p.evaluate(() => { const F = window.__fc, w = F.s.waves[0], hp = () => w.segments.reduce((q, s) => q + Math.max(0, s.hp), 0), h = hp(); for (let i = 0; i < 240; i++) F.tick(1 / 30); return [h, hp(), F.s.gadgets.length]; });
+    check(hurt[1] < hurt[0], `the mobile dike did nothing: ${hurt}`); none(e); await p.context().close();
   },
   async 'firefighter: every map plays 5 minutes'({ web, b }) {
     const e = [], p = await page(b, e, 'firefighter'); await p.goto(`${web.url}/firefighter/`); await p.waitForFunction(() => window.__ff);
