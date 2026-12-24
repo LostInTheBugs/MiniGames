@@ -5,6 +5,19 @@ Tous les changements notables de ce projet sont documentés ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le versionnement suit le schéma ANNEE.MM.NNN.
 
+## [2026.12.001] — 2026-12-24
+
+### Added
+- **Guardians**: each district ends with a fight (bulldog, dogcatcher van, rat king), won by jumping on the guardian's head
+- **Eight settings**: autumn, sunset, rain, harbour, factories, night, mythical city…
+- Power-ups (catnip, magnet, feather), springs, moving platforms, golden fish
+- Jumping on a dogcatcher stuns them; jumping on a rat chases it away
+- Online leaderboard, along with the local one
+
+### Changed
+- The district changes when its guardian is beaten, no longer with the cat's level
+- Messages show higher up, clear of the action; ground drawn under the street
+
 ## [2026.09.001-c3] — 2026-12-22
 
 ### Fixed

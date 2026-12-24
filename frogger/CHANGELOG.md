@@ -2,6 +2,16 @@
 
 All notable changes to Frogger are documented in this file.
 
+## [2026.12.002] — 2026-12-24
+
+### Added
+- **Endless levels**: four crossings lead to the next one, faster and busier; an extra life every three levels
+- **Five settings**: countryside, dusk, night (headlights and a halo around the frog), winter (sliding on black ice), and the heron's marsh
+- **Boss**: every five levels, a heron follows the frog, aims, then strikes
+- Trucks, speeding cars, turtles that dive, crocodiles, a snake on the median
+- Bonuses: extra time, shield, life, star; flies on the lily pads (+200); points for the time left
+- Record per difficulty and online leaderboard
+
 ## [2026.12.001] — 2026-12-22
 
 ### Added

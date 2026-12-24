@@ -13,6 +13,16 @@ exports.tests = {
       none(e); await p.context().close();
     }
   },
+  async 'frogger: levels go up, the heron strikes'({ web, b }) {
+    const e = [], p = await page(b, e, 'frogger', { viewport: { width: 900, height: 700 } }); await p.goto(`${web.url}/frogger/`); await p.waitForFunction(() => window.__frog);
+    const r = await p.evaluate(() => { const F = window.__frog; F.setLevel(1); for (const c of F.HOUSE_COLS.slice(0, 4)) { F.put(c * 20, 20); F.move(0, -1); } for (let i = 0; i < 120 && F.s.level === 1; i++) F.step(); const up = F.s.level; for (let l = 1; l < 11; l++) { F.setLevel(l); for (let i = 0; i < 300 && F.s.state === 'play'; i++) F.step(); } F.setLevel(5); let n = 0; while (F.s.state === 'play' && n++ < 900) F.step(); return [up, F.s.reason]; });
+    check(r[0] === 2, 'level 2 not reached'); check(r[1] === 'boss', `the heron did not strike (${r[1]})`); none(e); await p.context().close();
+  },
+  async 'catadventure: every guardian can be beaten'({ web, b }) {
+    const e = [], p = await page(b, e, 'catadventure', { viewport: { width: 960, height: 540 } }); await p.goto(`${web.url}/catadventure/`); await p.waitForFunction(() => window.__cat);
+    const r = await p.evaluate(() => [0, 1, 2].map(d => { for (let k = 0; k < 8; k++) { const C = window.__cat; C.resetGame(); C.setDistrict(d); C.skip(); let n = 0; while (n++ < 6000 && C.s.state === 'PLAYING' && C.s.district === d) { const P = C.s.player, B = C.s.boss, K = C.keys; K.ArrowLeft = K.ArrowRight = false; if (B && !B.dead) { const x = B.x + B.w / 2 - P.x - 15, a = Math.abs(x), go = s => { K[s > 0 ? 'ArrowRight' : 'ArrowLeft'] = true; }; if (!P.onGround) { if (a > 8) go(x); } else if (a < 150 && a > 40) C.pressed.Space = true; else if (a <= 40) go(-x); else if (a > 230) go(x); } C.step(); } C.keys.ArrowLeft = C.keys.ArrowRight = false; if (C.s.district > d) return true; } return false; }));
+    check(r.every(Boolean), `beaten: ${r}`); none(e); await p.context().close();
+  },
   async 'floodcity: every map starts, restarts and goes back to the menu'({ web, b }) {
     const e = [], p = await page(b, e, 'floodcity', { viewport: { width: 640, height: 400 } }); await p.goto(`${web.url}/floodcity/`);
     await p.waitForFunction(() => window.THREE_READY !== undefined || document.querySelectorAll('.map-card').length > 0);

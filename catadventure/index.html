@@ -83,12 +83,12 @@ canvas {
       <div class="hud-item" id="hud-score">🐟 0</div>
     </div>
   </div>
-  <div id="message-popup" style="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:#fff;padding:16px 28px;border-radius:14px;font-size:17px;text-align:center;border:2px solid #ffd700;z-index:100;pointer-events:none;font-family:'Segoe UI',sans-serif;"></div>
+  <div id="message-popup" style="display:none;position:absolute;top:27%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.85);color:#fff;padding:16px 28px;border-radius:14px;font-size:17px;text-align:center;border:2px solid #ffd700;z-index:100;pointer-events:none;font-family:'Segoe UI',sans-serif;"></div>
   <div id="pause-screen" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,0.7);z-index:200;flex-direction:column;justify-content:center;align-items:center;color:#fff;font-size:42px;font-weight:bold;font-family:'Segoe UI',sans-serif;text-shadow:0 0 20px rgba(255,215,0,0.5);">⏸️ PAUSE<div style="font-size:18px;font-weight:normal;margin-top:14px;color:#ddd;text-shadow:none;">P / Échap : reprendre · R : recommencer · M : menu</div></div>
   <div id="score-form" style="display:none;position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:300;text-align:center;font-family:'Segoe UI',sans-serif;">
     <input id="score-name" type="text" maxlength="12" placeholder="Ton nom" style="padding:8px 14px;font-size:16px;border-radius:8px;border:2px solid #ffd700;background:#1a1a2e;color:#fff;text-align:center;width:180px;">
     <button id="score-save-btn" style="margin-left:8px;padding:8px 18px;font-size:16px;border-radius:8px;border:none;background:#ffd700;color:#000;font-weight:bold;cursor:pointer;">💾 Sauver</button>
-    <div id="score-list" style="margin-top:8px;color:#ffd700;font-size:13px;text-shadow:1px 1px 2px #000;"></div>
+    <div id="score-online" style="margin-top:8px;color:#8affc1;font-size:14px;text-shadow:1px 1px 2px #000;"></div><div id="score-list" style="margin-top:8px;color:#ffd700;font-size:13px;text-shadow:1px 1px 2px #000;"></div>
   </div>
   <div class="touch-controls">
     <button class="touch-btn" id="btn-left"  style="left:10px;bottom:90px;">◀</button>
@@ -169,7 +169,7 @@ document.getElementById('score-save-btn').addEventListener('click', () => {
   if (scoreSaved) return;
   const name = document.getElementById('score-name').value.trim() || 'Anonyme';
   saveScore(name, score);
-  scoreSaved = true;
+  scoreSaved = true; publishScore(name, score);
   document.getElementById('score-name').disabled = true;
   document.getElementById('score-save-btn').textContent = '✅ Sauvé !';
   updateScoreList();
@@ -945,14 +945,13 @@ function drawBackground(cameraX, sewerLevel) {
     const alpha = 1 - sewerLevel * 2;
     ctx.globalAlpha = alpha;
     const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    grad.addColorStop(0, '#87CEEB');
-    grad.addColorStop(0.6, '#B0E0FF');
-    grad.addColorStop(1, '#E0F0FF');
+    const T = theme(); grad.addColorStop(0, T.sky[0]); grad.addColorStop(0.6, T.sky[1]); grad.addColorStop(1, T.sky[2]);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvas.width, GROUND_Y);
 
     // Clouds
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    drawBackdrop(cameraX, GROUND_Y - camera.y);
+    ctx.fillStyle = T.stars ? 'rgba(160,170,220,0.14)' : T.fx === 'pluie' ? 'rgba(70,82,96,0.7)' : 'rgba(255,255,255,0.8)';
     const cloudBase = (cameraX * 0.2) % canvas.width;
     for (let i = -1; i < 3; i++) {
       const cx = i * 300 + (100 - cloudBase);
@@ -994,15 +993,17 @@ function drawBackground(cameraX, sewerLevel) {
     ctx.globalAlpha = 1;
   }
 
+  // Sous la rue : terre et cailloux (plus de bande de ciel sous les pieds du chat)
+  if (sewerLevel < 0.99) { const gy = GROUND_Y - camera.y; ctx.globalAlpha = 1 - sewerLevel; ctx.fillStyle = '#4a3f38'; ctx.fillRect(0, gy + 16, canvas.width, canvas.height); ctx.fillStyle = '#5b4e45'; for (let i = 0; i < 46; i++) { const x = (((i * 137 - cameraX) % 1010) + 1010) % 1010 - 20; ctx.beginPath(); ctx.ellipse(x, gy + 36 + (i * 47) % 130, 5 + i % 7, 3 + i % 4, 0, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; }
   // Ground line
-  ctx.strokeStyle = '#6B8E5A';
+  ctx.strokeStyle = theme().grass;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(0, GROUND_Y - camera.y);
   ctx.lineTo(canvas.width, GROUND_Y - camera.y);
   ctx.stroke();
   // Grass strip
-  ctx.fillStyle = '#7BAF5A';
+  ctx.fillStyle = theme().grass;
   ctx.fillRect(0, GROUND_Y - camera.y - 2, canvas.width, 5);
 }
 
@@ -1258,6 +1259,7 @@ function generateWorldIfNeeded() {
     generateNPCs(lastGeneratedX);
     generateItems(lastGeneratedX);
     generateHazards(lastGeneratedX);
+    generateExtras(lastGeneratedX);
     lastGeneratedX += CHUNK_WIDTH;
   }
 }
@@ -1271,6 +1273,114 @@ function cleanupWorld() {
   manholes = manholes.filter(m => m.x > leftEdge - 50);
   sewerExits = sewerExits.filter(s => s.x > leftEdge - 50);
   decorations = decorations.filter(d => d.x + (d.w || 0) > leftEdge - 50);
+}
+
+// ============================================================
+//  QUARTIERS, GARDIENS ET POUVOIRS
+// ============================================================
+// Chaque quartier a son ambiance et se termine par un gardien : on le bat en lui sautant trois fois (ou plus) sur la tête.
+const THEMES = [
+  { sky: ['#87CEEB', '#B0E0FF', '#E0F0FF'], grass: '#7BAF5A', hill: '#a9d08a' },
+  { sky: ['#f2b880', '#f8d6a8', '#fdeed2'], grass: '#b08a45', hill: '#d9a45e', fx: 'feuilles' },
+  { sky: ['#5b4b8a', '#d9777a', '#ffc88a'], grass: '#8a7a5a', hill: '#7d5a86', tint: 'rgba(255,120,60,0.10)' },
+  { sky: ['#5d6d7e', '#7f8f9e', '#aab7c1'], grass: '#5f7f5a', hill: '#6f8190', fx: 'pluie', tint: 'rgba(40,60,90,0.16)' },
+  { sky: ['#4fb0dd', '#9fdcf0', '#e6f7f5'], grass: '#cdbb86', hill: '#2f86b0', sea: true },
+  { sky: ['#8a7a5a', '#b9a57c', '#d8cba6'], grass: '#77735a', hill: '#6a6250', smoke: true, tint: 'rgba(120,90,30,0.12)' },
+  { sky: ['#070b22', '#161d48', '#33306b'], grass: '#3d5a4a', hill: '#1b2150', stars: true, tint: 'rgba(8,12,50,0.42)' },
+  { sky: ['#180a35', '#4a1f7a', '#b34fa8'], grass: '#7a5ab0', hill: '#3c1c66', stars: true, fx: 'lucioles', tint: 'rgba(70,20,120,0.22)' },
+];
+const theme = () => THEMES[cityIndex % THEMES.length];
+const BOSSES = [{ type: 'chien', name: 'Rex le bouledogue', w: 78, h: 50 }, { type: 'fourgon', name: 'Le fourgon de la fourrière', w: 124, h: 62 }, { type: 'rat', name: 'Le roi des rats', w: 66, h: 64 }];
+let boss = null, arena = null, nets = [], district = 0, power = null, powerT = 0, goldFish = 0, bossesBeaten = 0;
+function startBoss() {
+  const B = BOSSES[district % 3], x0 = worldWidth - 760; arena = { x0, x1: x0 + 960 }; if (player.inSewer) { player.inSewer = false; player.y = GROUND_Y - player.height; } player.x = Math.max(player.x, x0 + 40);
+  npcs = npcs.filter(n => n.x < x0 - 60 || n.x > x0 + 1020); hazards = hazards.filter(h => h.x < x0 - 60 || h.x > x0 + 1020); nets = [];
+  const hp = Math.min(6, 3 + Math.floor(district / 3)); boss = { ...B, x: x0 + 960 - B.w - 60, y: GROUND_Y - B.h, vx: 0, vy: 0, hp, max: hp, st: 'guette', t: 0, dir: -1, hurt: 0, pow: 1 + district * 0.09 };
+  items.push({ x: x0 + 200, y: GROUND_Y - 40, type: 'heart', collected: false }); showMessage('⚠️ ' + B.name + ' ! Saute-lui sur la tête', 3000); initAudio(); playSound(110, 'sawtooth', 0.7, 0.14, -40);
+}
+function updateBoss() {
+  if (!boss) { if (player.x > worldWidth - 560) startBoss(); return; }
+  player.x = Math.max(arena.x0 + 8, Math.min(arena.x1 - player.width - 8, player.x)); const b = boss; b.t++; if (b.hurt > 0) b.hurt--;
+  const face = () => { b.dir = player.x + 15 < b.x + b.w / 2 ? -1 : 1; }, L = arena.x0 + 6, R = arena.x1 - b.w - 6, wall = b.x <= L || b.x >= R;
+  if (b.dead) { b.vy += 0.6; b.y += b.vy; b.x += b.vx; if (b.t > 90) bossDown(); return; }
+  if (b.type === 'chien') {
+    if (b.st === 'guette') { face(); b.vx = 0; if (b.t > 62 / b.pow) { b.st = 'charge'; b.t = 0; b.vx = b.dir * 6.4 * b.pow; playSound(160, 'sawtooth', 0.18, 0.12, -60); } }
+    else if (b.st === 'charge') { if (wall && b.t > 8) { b.st = 'sonne'; b.t = 0; b.vx = 0; screenShake = 8; playSound(80, 'square', 0.2, 0.14, -30); } }
+    else if (b.t > 85 / b.pow) { b.st = 'guette'; b.t = 0; }
+  } else if (b.type === 'fourgon') {
+    if (b.st === 'guette') { face(); b.vx = 0; if (b.t % 34 === 20) { const dx = player.x - b.x - b.w / 2; nets.push({ x: b.x + b.w / 2, y: b.y - 6, vx: Math.max(-7, Math.min(7, dx / 48)), vy: -8.5, r: 15 }); playSound(420, 'triangle', 0.12, 0.1, -200); } if (b.t > 105) { b.st = 'charge'; b.t = 0; b.vx = b.dir * 4.6 * b.pow; } }
+    else if (wall && b.t > 10) { b.st = 'guette'; b.t = 0; }
+  } else {
+    if (b.st === 'guette') { face(); b.vx = 0; if (b.t > 46 / b.pow) { b.st = 'saut'; b.t = 0; b.vy = -11.5; b.vx = Math.max(-6.5, Math.min(6.5, (player.x - b.x) / 42)); } }
+    else { b.vy += 0.5; b.y += b.vy; if (b.y >= GROUND_Y - b.h) { b.y = GROUND_Y - b.h; b.vy = 0; b.st = 'guette'; b.t = 0; screenShake = 6; if (hazards.filter(h => h.boss).length < 3) hazards.push({ x: b.x + b.w / 2, y: GROUND_Y - 12, width: 18, height: 12, type: 'rat', boss: true, vx: b.dir * 2.1, patrolLeft: L, patrolRight: R + b.w - 18 }); } }
+  }
+  b.x = Math.max(L, Math.min(R, b.x + b.vx));
+  for (const n of nets) { n.vy += 0.22; n.x += n.vx; n.y += n.vy; if (n.y > GROUND_Y - 6) n.gone = true; if (player.invulnTimer <= 0 && power !== 'turbo' && Math.hypot(n.x - player.x - 15, n.y - player.y - 13) < n.r + 11) { n.gone = true; hitPlayer(1, n.x); player.isPetting = true; player.petTimer = 35; } } nets = nets.filter(n => !n.gone);
+  const box = { x: b.x + 6, y: b.y + 4, width: b.w - 12, height: b.h - 4 };
+  if (b.hurt <= 0 && rectCollide(player, box)) {
+    if (player.vy > 1 && player.y + player.height < b.y + 26) {
+      b.hp--; b.hurt = 55; player.vy = -11.5; player.jumpsLeft = player.maxJumps; score += 250; screenShake = 10; spawnParticles(b.x + b.w / 2, b.y, 18, '#FFD700', 7, 26); playSound(520, 'square', 0.12, 0.12, 300); showMessage(b.hp > 0 ? '💥 Touché ! Encore ' + b.hp : '🏆 ' + b.name + ' est battu !', 1300);
+      if (b.hp <= 0) { b.dead = true; b.t = 0; b.vy = -9; b.vx = player.facing * 2; nets = []; hazards = hazards.filter(h => !h.boss); } else { b.st = 'guette'; b.t = 0; b.vx = 0; if (b.type === 'rat') b.y = GROUND_Y - b.h; }
+    } else if (player.invulnTimer <= 0 && power !== 'turbo') hitPlayer(1, b.x + b.w / 2);
+  }
+}
+function hitPlayer(n, fromX) { player.health -= n; sfxDamage(); player.invulnTimer = 80; screenShake = 9; spawnParticles(player.x + 15, player.y, 7, '#FF4444', 5, 16); player.vx = (player.x + 15 > fromX ? 1 : -1) * 6; player.vy = -6; }
+function bossDown() {
+  bossesBeaten++; district++; score += 1000 + 250 * district; player.health = player.maxHealth; player.xp += 60; cityIndex = Math.min(CITY_NAMES.length - 1, district % CITY_NAMES.length); cityName = CITY_NAMES[cityIndex] + (district >= CITY_NAMES.length ? ' ' + (1 + Math.floor(district / CITY_NAMES.length)) : ''); difficulty = Math.min(8, 1 + district);
+  for (let i = 0; i < 12; i++) items.push({ x: player.x + 60 + i * 34, y: GROUND_Y - 60 - Math.abs(Math.sin(i)) * 70, type: 'fish', collected: false });
+  worldWidth += 4600 + district * 400; boss = null; arena = null; showMessage('🏁 Bienvenue : ' + cityName + ' !', 3000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playSound(f, 'triangle', 0.25, 0.14), i * 120));
+}
+// Pouvoirs : 8 à 12 secondes chacun
+const POWERS = { turbo: ['🌿', 'Herbe à chat : invincible et rapide !', 480], aimant: ['🧲', 'Aimant : les poissons viennent à toi', 720], plume: ['🪶', 'Plume : maintiens saut pour planer', 720] };
+function updatePowers() {
+  if (powerT > 0 && --powerT === 0) power = null;
+  if (power === 'aimant') for (const i of items) { const dx = player.x + 15 - i.x, dy = player.y + 13 - i.y, d = Math.hypot(dx, dy); if (!i.collected && d < 230 && d > 4) { i.x += dx / d * 7; i.y += dy / d * 7; } }
+  if (power === 'plume' && player.vy > 1.6 && (keys.Space || keys.ArrowUp || keys.KeyW)) player.vy = 1.6;
+  for (const p of platforms) {
+    if (p.type === 'mobile') { const x = p.homeX + Math.sin(performance.now() / 1000 * p.sp + p.ph) * p.range, dx = x - p.x; p.x = x; if (player.onGround && Math.abs(player.y + player.height - p.y) < 2 && player.x + player.width > p.x && player.x < p.x + p.width) player.x += dx; }
+    else if (p.type === 'ressort') { if (p.squash > 0) p.squash--; if (!player.inSewer && player.vy >= 0 && player.x + player.width > p.x && player.x < p.x + p.width && Math.abs(player.y + player.height - p.y) < 3) { player.vy = -17; player.onGround = false; player.jumpsLeft = player.maxJumps; p.squash = 14; playSound(240, 'sine', 0.25, 0.14, 500); } }
+  }
+}
+function generateExtras(startX) {
+  const q = x => seededRandom(x * 8.3 + 11), k = Math.floor(startX / CHUNK_WIDTH); if (k === 0) return;
+  if (q(startX) < 0.75) { const x = startX + 120 + q(startX + 1) * 600; platforms.push({ x, y: GROUND_Y - 12, width: 46, height: 12, type: 'ressort', squash: 0 }); for (let i = 0; i < 4; i++) items.push({ x: x + 23, y: GROUND_Y - 120 - i * 42, type: i === 3 && k % 2 === 0 ? 'or' : 'fish', collected: false }); }
+  if (q(startX + 2) < 0.7) { const x = startX + 250 + q(startX + 3) * 450, y = GROUND_Y - 95 - q(startX + 4) * 60; platforms.push({ x, y, width: 84, height: 10, type: 'mobile', homeX: x, range: 90, sp: 0.8 + q(startX + 5) * 0.6, ph: q(startX + 6) * 6 }); for (let i = 0; i < 3; i++) items.push({ x: x + 14 + i * 28, y: y - 24, type: i === 1 ? 'yarn' : 'fish', collected: false }); }
+  if (k % 2 === 1) { const l = Object.keys(POWERS); items.push({ x: startX + 300 + q(startX + 7) * 400, y: GROUND_Y - 105, type: l[Math.floor(q(startX + 8) * 3)], collected: false }); }
+}
+function drawBoss() {
+  if (!boss) return; const b = boss, x = b.x - camera.x, y = b.y - camera.y, t = performance.now() / 1000; for (const n of nets) { ctx.save(); ctx.translate(n.x - camera.x, n.y - camera.y); ctx.rotate(t * 6); ctx.strokeStyle = '#f0e6c8'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, n.r, 0, 7); for (let i = -10; i <= 10; i += 5) { ctx.moveTo(i, -12); ctx.lineTo(i, 12); ctx.moveTo(-12, i); ctx.lineTo(12, i); } ctx.stroke(); ctx.restore(); }
+  ctx.save(); ctx.translate(x + b.w / 2, y + b.h); if (b.dead) ctx.rotate(b.t * 0.09); else if (b.hurt > 0) ctx.scale(1.08, 0.82 + 0.1 * Math.sin(b.hurt)); if (b.dir > 0) ctx.scale(-1, 1); if (b.hurt > 0 && b.hurt % 8 < 4) ctx.globalAlpha = 0.5;
+  const E = (a, c, w, h, f) => { ctx.fillStyle = f; ctx.beginPath(); ctx.ellipse(a, c, w, h, 0, 0, 7); ctx.fill(); }, RR = (a, c, w, h, q, f) => { ctx.fillStyle = f; ctx.beginPath(); ctx.roundRect(a, c, w, h, q); ctx.fill(); }, step = b.vx ? Math.sin(t * 22) * 6 : 0;
+  if (b.type === 'chien') {
+    for (const [a, k] of [[-20, 1], [-8, -1], [16, 1], [27, -1]]) RR(a + step * k, -16, 10, 16, 4, '#8a5a34'); E(6, -28, 33, 18, '#a8713f'); E(8, -20, 26, 10, '#e8cfa8'); E(-24, -34, 21, 18, '#a8713f'); E(-33, -27, 13, 10, '#e8cfa8'); E(-42, -31, 5, 4, '#2a1a12'); E(-13, -46, 7, 11, '#7a4a28'); ctx.fillStyle = '#fff'; ctx.fillRect(-39, -22, 4, 6); ctx.fillRect(-30, -22, 4, 6); E(-28, -39, 5, 5, '#fff'); E(-30, -39, 2.4, 2.8, '#c0221a'); RR(-15, -29, 6, 20, 3, '#c0392b'); ctx.fillStyle = '#7a4a28'; ctx.fillRect(-36, -47, 14, 3); RR(34, -42, 12, 7, 3, '#a8713f');
+  } else if (b.type === 'fourgon') {
+    RR(-60, -56, 86, 44, 5, '#e9edf0'); RR(26, -44, 34, 32, 6, '#e9edf0'); ctx.scale(-1, 1); RR(-56, -40, 18, 14, 3, '#9fd4ee'); ctx.scale(-1, 1); ctx.fillStyle = '#c0392b'; ctx.fillRect(-60, -30, 120, 6); ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#c0392b'; ctx.textAlign = 'center'; if (b.dir > 0) { ctx.save(); ctx.scale(-1, 1); ctx.fillText('FOURRIÈRE', 18, -39); ctx.restore(); } else ctx.fillText('FOURRIÈRE', -18, -39); for (const a of [-38, 38]) { E(a, -9, 12, 12, '#20242a'); E(a, -9, 5, 5, '#aab2ba'); } E(-30, -61, 7, 5, Math.sin(t * 14) > 0 ? '#ff9d1e' : '#7a4a10'); RR(-10, -66, 22, 10, 3, '#59636e'); ctx.textAlign = 'start';
+  } else {
+    ctx.strokeStyle = '#d99a9a'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(24, -10); ctx.quadraticCurveTo(52, -6, 46, -34 + Math.sin(t * 5) * 6); ctx.stroke(); E(4, -26, 28, 25, '#6e6a74'); E(-2, -20, 17, 17, '#a29da8'); E(-16, -47, 19, 15, '#6e6a74'); E(-32, -43, 8, 6, '#6e6a74'); E(-39, -44, 3.5, 3.5, '#e88'); E(-6, -60, 8, 9, '#8a8590'); E(-6, -60, 4.5, 5.5, '#e3a9b1'); E(-22, -50, 4.5, 4.5, '#fff'); E(-23, -50, 2.2, 2.6, '#c0221a'); ctx.fillStyle = '#fff'; ctx.fillRect(-33, -38, 4, 7); for (const a of [-14, 14]) E(a, -3, 11, 5, '#d99a9a'); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(-30, -60); ctx.lineTo(-28, -76); ctx.lineTo(-20, -67); ctx.lineTo(-14, -79); ctx.lineTo(-8, -67); ctx.lineTo(0, -75); ctx.lineTo(-3, -59); ctx.fill(); E(-14, -68, 2.5, 2.5, '#e0405a');
+  }
+  ctx.restore(); if (b.st === 'sonne' && !b.dead) { ctx.font = '18px sans-serif'; for (let i = 0; i < 3; i++) ctx.fillText('💫', x + b.w / 2 - 10 + Math.cos(t * 5 + i * 2.1) * 28, y - 6 + Math.sin(t * 5 + i * 2.1) * 6); }
+  if (!b.dead) { const w = 300, X = canvas.width / 2 - w / 2; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(X - 4, 62, w + 8, 34); ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(b.name, canvas.width / 2, 76); ctx.textAlign = 'start'; ctx.fillStyle = '#3a1414'; ctx.fillRect(X, 81, w, 10); ctx.fillStyle = '#ff5340'; ctx.fillRect(X, 81, w * b.hp / b.max, 10); }
+}
+// Fond du quartier : relief, mer, cheminées, étoiles ; puis météo par-dessus la scène
+function drawBackdrop(cameraX, base) {
+  const T = theme(), W = canvas.width, t = performance.now() / 1000;
+  if (T.stars) { ctx.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { ctx.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(t + i)); ctx.fillRect((i * 173 - cameraX * 0.03 % W + W * 9) % W, (i * 71) % 230, 2, 2); } ctx.globalAlpha = 1; ctx.fillStyle = '#fff6d0'; ctx.beginPath(); ctx.arc(760, 80, 30, 0, 7); ctx.fill(); ctx.fillStyle = T.sky[0]; ctx.beginPath(); ctx.arc(772, 72, 26, 0, 7); ctx.fill(); }
+  if (T.sea) { ctx.fillStyle = T.hill; ctx.fillRect(0, base - 105, W, 110); ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5; for (let i = 0; i < 24; i++) { const x = ((i * 97 - cameraX * 0.15 + t * 9) % (W + 60) + W + 60) % (W + 60) - 30, y = base - 96 + (i * 37) % 80; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 22, y); ctx.stroke(); } for (let i = 0; i < 2; i++) { const x = ((i * 610 + 180 - cameraX * 0.12) % 1300 + 1300) % 1300 - 120, y = base - 104 + Math.sin(t + i) * 2; ctx.fillStyle = '#7a3f2a'; ctx.beginPath(); ctx.moveTo(x - 34, y); ctx.lineTo(x + 34, y); ctx.lineTo(x + 24, y + 14); ctx.lineTo(x - 24, y + 14); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, y - 48); ctx.lineTo(x + 26, y - 5); ctx.lineTo(x, y - 5); ctx.fill(); } return; }
+  ctx.fillStyle = T.hill; ctx.beginPath(); ctx.moveTo(0, base); for (let x = 0; x <= W; x += 24) { const u = x + cameraX * 0.25; ctx.lineTo(x, base - 78 - Math.sin(u * 0.006) * 34 - Math.sin(u * 0.017) * 13); } ctx.lineTo(W, base); ctx.fill();
+  if (T.smoke) for (let i = 0; i < 5; i++) { const x = ((i * 250 - cameraX * 0.3) % 1250 + 1250) % 1250 - 100; ctx.fillStyle = '#5a5244'; ctx.fillRect(x, base - 190, 24, 190); ctx.fillStyle = '#a34a38'; ctx.fillRect(x, base - 182, 24, 10); for (let k = 0; k < 5; k++) { const u = (t * 0.2 + k / 5 + i * 0.3) % 1; ctx.fillStyle = `rgba(90,84,72,${0.35 * (1 - u)})`; ctx.beginPath(); ctx.arc(x + 12 + u * 60, base - 196 - u * 90, 9 + u * 26, 0, 7); ctx.fill(); } }
+}
+function drawWeather() {
+  if (player.inSewer) return; const T = theme(), W = canvas.width, H = canvas.height, t = performance.now() / 1000; if (T.tint) { ctx.fillStyle = T.tint; ctx.fillRect(0, 0, W, H); }
+  const wrap = (v, m) => ((v % m) + m) % m;
+  if (T.fx === 'pluie') { ctx.strokeStyle = 'rgba(200,220,245,0.45)'; ctx.lineWidth = 1.3; ctx.beginPath(); for (let i = 0; i < 110; i++) { const x = wrap(i * 89 - t * 170 - camera.x, W + 20), y = wrap(i * 53 + t * 820, H); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 15); } ctx.stroke(); }
+  if (T.fx === 'feuilles') for (let i = 0; i < 26; i++) { ctx.save(); ctx.translate(wrap(i * 131 - t * 42 - camera.x * 0.7, W), wrap(i * 77 + t * (38 + i % 5 * 7), H * 0.82)); ctx.rotate(t * 1.6 + i); ctx.fillStyle = ['#d98a2b', '#b5532a', '#e0b23a'][i % 3]; ctx.beginPath(); ctx.ellipse(0, 0, 6, 3, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  if (T.fx === 'lucioles') for (let i = 0; i < 34; i++) { const x = wrap(i * 119 + Math.sin(t + i) * 30 - camera.x * 0.8, W), y = 120 + (i * 61) % 300 + Math.cos(t * 1.3 + i) * 16; ctx.fillStyle = `rgba(190,255,190,${0.35 + 0.5 * Math.abs(Math.sin(t * 2 + i))})`; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); }
+}
+// ─── Classement en ligne ───
+const scoresApi = () => { const q = new URLSearchParams(location.search).get('relay'); return (q ? q.replace(/^ws/, 'http').replace(/\/+$/, '') : location.origin + '/firefighter/ws') + '/scores'; };
+async function publishScore(name, sc) {
+  const el = document.getElementById('score-online'); el.textContent = 'Envoi au classement en ligne…';
+  try { const x = await fetch(scoresApi(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'catadventure', board: 'aventure', name, score: sc }) }), j = await x.json(); if (!x.ok) { el.textContent = '⚠️ ' + (j.error || 'envoi impossible'); return; } el.textContent = '🌍 ' + (j.kept ? 'Ton meilleur score en ligne reste ' + j.kept : 'Tu es ' + j.rank + (j.rank === 1 ? 'er' : 'e') + ' en ligne') + ' · ' + j.top.slice(0, 3).map((e, i) => ['🥇', '🥈', '🥉'][i] + ' ' + e.name + ' ' + e.score).join('  '); } catch (e) { el.textContent = 'Classement en ligne injoignable'; }
 }
 
 // ============================================================
@@ -1303,10 +1413,10 @@ function updatePlayer() {
 
   // Input
   if (keys['ArrowLeft'] || keys['KeyA']) {
-    player.vx = -PLAYER_SPEED;
+    player.vx = -PLAYER_SPEED * (power === 'turbo' ? 1.45 : 1);
     player.facing = -1;
   } else if (keys['ArrowRight'] || keys['KeyD']) {
-    player.vx = PLAYER_SPEED;
+    player.vx = PLAYER_SPEED * (power === 'turbo' ? 1.45 : 1);
     player.facing = 1;
   } else {
     player.vx *= FRICTION;
@@ -1455,14 +1565,6 @@ function updatePlayer() {
     if (player.level >= 3) player.maxJumps = 2;
     if (player.level >= 6) player.maxJumps = 3;
 
-    // City progression
-    const newCityIdx = Math.floor((player.level - 1) / 2);
-    if (newCityIdx !== cityIndex && newCityIdx < CITY_NAMES.length) {
-      cityIndex = newCityIdx;
-      cityName = CITY_NAMES[cityIndex];
-      difficulty = cityIndex + 1;
-    }
-
     spawnParticles(player.x, player.y - 10, 30, '#FFD700', 6, 40);
   }
 
@@ -1533,12 +1635,14 @@ function updateHazards() {
       if (Math.abs(dx) < 150 && player.inSewer) {
         h.x += Math.sign(dx) * 1.2;
       }
+      if (h.boss) { h.x += h.vx; if (h.x <= h.patrolLeft || h.x >= h.patrolRight) h.vx *= -1; }
       h.x = Math.max(h.patrolLeft, Math.min(h.patrolRight, h.x));
     }
   }
 }
 
 function updateCollisions() {
+  hazards = hazards.filter(h => !h.gone);
   if (player.invulnTimer > 0) return;
 
   // NPC collisions
@@ -1564,6 +1668,7 @@ function updateCollisions() {
           break;
 
         case 'child':
+          if (npc.aggressive && power === 'turbo') break;
           if (npc.aggressive) {
             player.health--;
             sfxDamage();
@@ -1582,6 +1687,10 @@ function updateCollisions() {
           break;
 
         case 'dogcatcher':
+          if (power === 'turbo') break;
+          if (npc.captureCooldown <= 0 && player.vy > 1 && player.y + player.height < npc.y + 14) {   // sauter dessus l'assomme un moment
+            npc.captureCooldown = 170; player.vy = -10; score += 150; spawnParticles(npc.x + 17, npc.y, 10, '#FFD700', 5, 18); playSound(520, 'square', 0.1, 0.1, 200); showMessage('😼 Bien visé ! +150', 1000); break;
+          }
           // R2 — Telegraph + non-fatal early, fatal from level 3+
           if (npc.captureCooldown > 0) break;
           if (player.level <= 2) {
@@ -1626,6 +1735,8 @@ function updateCollisions() {
   // Hazard collisions — P2: cars can be jumped over
   for (const h of hazards) {
     if (rectCollide(player, h)) {
+      if (power === 'turbo') { if (h.type === 'rat') h.gone = true; continue; }
+      if (h.type === 'rat' && player.vy > 1 && player.y + player.height < h.y + 12) { h.gone = true; player.vy = -8; score += 50; spawnParticles(h.x, h.y, 6, '#aaaaaa', 4, 14); playSound(700, 'square', 0.08, 0.08, -300); continue; }
       if (h.type === 'car') {
         // Only hit by car if on the ground or at car level — jumping over avoids it
         const atCarLevel = player.y + player.height > h.y - 2;
@@ -1655,6 +1766,8 @@ function updateCollisions() {
           fishesCollected++;
           spawnParticles(item.x, item.y, 5, '#FF8C00', 3, 15);
           break;
+        case 'or': score += 500; goldFish++; spawnParticles(item.x, item.y, 14, '#FFD700', 6, 24); showMessage('🐠 Poisson d\'or ! +500', 1100); break;
+        case 'turbo': case 'aimant': case 'plume': power = item.type; powerT = POWERS[item.type][2]; spawnParticles(item.x, item.y, 14, '#8affc1', 5, 24); showMessage(POWERS[item.type][0] + ' ' + POWERS[item.type][1], 1800); break;
         case 'yarn':
           player.xp += 15 + difficulty * 3;
           spawnParticles(item.x, item.y, 5, '#E91E63', 3, 15);
@@ -1683,7 +1796,7 @@ function updateParticles() {
 
 function updateCamera() {
   // Follow player
-  const targetX = player.x - canvas.width * 0.35;
+  const targetX = arena ? arena.x0 : player.x - canvas.width * 0.35;
   const targetY = player.inSewer ? GROUND_Y + 60 - canvas.height * 0.6 : GROUND_Y - canvas.height * 0.7;
 
   camera.x += (targetX - camera.x) * 0.1;
@@ -1709,6 +1822,7 @@ function update() {
   const wasInSewer = player.inSewer;
   generateWorldIfNeeded();
   updatePlayer();
+  updatePowers();
   updateNPCs();
   updateHazards();
   updateCollisions();
@@ -1727,14 +1841,8 @@ function update() {
   if (screenShake > 0) screenShake *= 0.85;
   if (screenShake < 0.2) screenShake = 0;
 
-  // Level completion (reached right side of world)
-  // Arrivée de niveau : déclenchée une seule fois par point d'arrivée, qui est ensuite repoussé
-  // (auparavant +50 XP à chaque image une fois la ligne franchie → montée de niveau infinie)
-  if (player.x >= worldWidth - 60) {
-    showMessage('🏁 Niveau terminé ! +50 XP', 2500);
-    player.xp = Math.max(player.xp + 50, player.xpToNext); // garantit une montée de niveau
-    worldWidth += 5000 + player.level * 1000;
-  }
+  // Fin de quartier : le gardien
+  updateBoss();
 
   if (player.health <= 0) {
     state = 'GAMEOVER';
@@ -1822,6 +1930,8 @@ function drawPlatform(p) {
       ctx.fillStyle = '#4E342E';
       ctx.fillRect(sx, sy, p.width, 3);
       break;
+    case 'mobile': ctx.fillStyle = '#33566f'; ctx.beginPath(); ctx.roundRect(sx, sy, p.width, p.height, 4); ctx.fill(); ctx.fillStyle = '#7fc4ea'; ctx.fillRect(sx + 3, sy, p.width - 6, 3); ctx.strokeStyle = 'rgba(60,70,90,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx + 12, sy); ctx.lineTo(sx + p.width / 2, sy - 34); ctx.lineTo(sx + p.width - 12, sy); ctx.stroke(); break;
+    case 'ressort': { const k = p.squash > 0 ? 0.5 : 1; for (let i = 0; i < 5; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#e2483a'; ctx.beginPath(); ctx.ellipse(sx + 5 + i * 9, sy + 8 - 7 * k, 7, 6 * k, 0, Math.PI, 0); ctx.fill(); } ctx.fillStyle = '#59636e'; ctx.fillRect(sx, sy + 7, p.width, 5); break; }
     case 'sewer-pipe':
       ctx.fillStyle = '#5D4037';
       ctx.fillRect(sx, sy - 4, p.width, p.height + 4);
@@ -1924,6 +2034,8 @@ function render() {
     if (sx > -60 && sx < canvas.width + 60) {
       if (h.type === 'car') {
         drawCar(sx + 20, h.y - camera.y, h.direction, performance.now() / 16, h.colorIdx);
+      } else if (h.type === 'rat' && !h.boss && !player.inSewer) {
+        continue;   // les rats des égouts ne se voient pas depuis la rue
       } else if (h.type === 'rat') {
         ctx.fillStyle = '#666';
         ctx.fillRect(sx, h.y - camera.y, h.width, h.height);
@@ -1945,6 +2057,7 @@ function render() {
       if (item.type === 'fish') drawFish(sx, item.y - camera.y, now);
       else if (item.type === 'yarn') drawYarn(sx, item.y - camera.y, now);
       else if (item.type === 'heart') drawHeartPickup(sx, item.y - camera.y, now);
+      else { const y = item.y - camera.y + Math.sin(now * 0.08 + item.x) * 4, gl = ctx.createRadialGradient(sx, y, 2, sx, y, 24); gl.addColorStop(0, item.type === 'or' ? 'rgba(255,215,0,0.7)' : 'rgba(120,255,190,0.6)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gl; ctx.fillRect(sx - 24, y - 24, 48, 48); ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(item.type === 'or' ? '🐠' : POWERS[item.type][0], sx, y + 8); ctx.textAlign = 'start'; }
     }
   }
 
@@ -1987,6 +2100,8 @@ function render() {
     }
   }
 
+  drawBoss();
+  if (power && !(powerT < 90 && powerT % 16 < 8)) { const c = { turbo: '120,255,120', aimant: '255,110,110', plume: '150,210,255' }[power], X = player.x + 15 - camera.x, Y = player.y + 13 - camera.y, gl = ctx.createRadialGradient(X, Y, 6, X, Y, 40); gl.addColorStop(0, `rgba(${c},0.65)`); gl.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = gl; ctx.fillRect(X - 40, Y - 40, 80, 80); }
   // Player (blinking when invulnerable)
   if (!(player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0)) {
     const px = player.x + player.width / 2 - camera.x;
@@ -2005,6 +2120,9 @@ function render() {
     ctx.fillRect(p.x - camera.x, p.y - camera.y, p.size, p.size);
   }
   ctx.globalAlpha = 1;
+  drawWeather();
+  if (power) { ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(14, 96, 122, 24); ctx.fillStyle = '#8affc1'; ctx.fillRect(14, 117, 122 * powerT / POWERS[power][2], 3); ctx.fillStyle = '#fff'; ctx.fillText(POWERS[power][0] + ' ' + Math.ceil(powerT / 60) + ' s', 22, 113); }
+  if (!boss) { const d = Math.max(0, worldWidth - 560 - player.x); ctx.font = '12px sans-serif'; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(canvas.width / 2 - 92, canvas.height - 26, 184, 18); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText('👹 gardien dans ' + Math.round(d / 40) + ' m', canvas.width / 2, canvas.height - 13); ctx.textAlign = 'start'; }
 
   // Level up overlay
   if (levelUpTimer > 0) {
@@ -2057,7 +2175,7 @@ function render() {
     ctx.fillText(gameOverReason, canvas.width / 2, canvas.height / 2 - 15);
     ctx.fillStyle = '#FFF';
     ctx.font = '18px sans-serif';
-    ctx.fillText('Score : ' + score + ' | 🐟 ' + fishesCollected + ' | Caresses : ' + petsReceived + ' | Niv. ' + player.level, canvas.width / 2, canvas.height / 2 + 25);
+    ctx.fillText('Score : ' + score + ' | 🐟 ' + fishesCollected + ' | Caresses : ' + petsReceived + ' | 👹 ' + bossesBeaten + (goldFish ? ' | 🐠 ' + goldFish : '') + ' | Niv. ' + player.level, canvas.width / 2, canvas.height / 2 + 25);
     ctx.fillStyle = '#FFD700';
     ctx.font = '16px sans-serif';
     ctx.fillText('Appuie sur ENTRÉE pour rejouer', canvas.width / 2, canvas.height / 2 + 60);
@@ -2138,7 +2256,7 @@ function drawTitleScreen() {
     { text: '⬆️ Espace / Flèche haut : Sauter', y: 238 },
     { text: '⬇️ Flèche bas : Entrer dans les égouts', y: 262 },
     { text: '🧓 Les personnes âgées te caressent (+❤️)', y: 286 },
-    { text: '⚠️ Attention aux enfants agressifs et à la fourrière !', y: 310 },
+    { text: '👹 Au bout de chaque quartier, un gardien : saute-lui sur la tête !', y: 310 },
   ];
 
   // Panneau sombre derrière les consignes : lisibles même devant les fenêtres éclairées
@@ -2207,10 +2325,10 @@ function resetGame() {
   sewerTransition = 0;
   gameOverReason = '';
   petsReceived = 0;
-  fishesCollected = 0;
+  fishesCollected = 0; boss = null; arena = null; nets = []; district = 0; power = null; powerT = 0; goldFish = 0; bossesBeaten = 0;
   jumpBuffer = 0;
   for (const k in pressed) pressed[k] = false;
-  worldWidth = 5000 + player.level * 1000;
+  worldWidth = 4200;
   platforms = [];
   npcs = [];
   items = [];
@@ -2226,7 +2344,7 @@ function resetGame() {
   worldSeed = Math.random() * 10000;
   state = 'PLAYING';
   scoreSaved = false;
-  document.getElementById('score-form').style.display = 'none';
+  document.getElementById('score-form').style.display = 'none'; document.getElementById('score-online').textContent = '';
   updateHUD();
 }
 
@@ -2292,6 +2410,7 @@ function handleInput() {
   }
 }
 
+window.__cat = { resetGame, step: update, skip: () => { player.x = worldWidth - 540; }, keys, pressed, get s() { return { state, player, boss, district, cityName, power, score, platforms, items, worldWidth }; }, power: k => { power = k; powerT = 400; }, setDistrict: n => { district = n; cityIndex = n % 8; cityName = CITY_NAMES[cityIndex]; difficulty = Math.min(8, n + 1); } };   // pour les tests
 // Start
 updateHUD();
 requestAnimationFrame(gameLoop);
@@ -2387,7 +2506,7 @@ fitScreen();
   const CACHE_TTL = 60 * 60 * 1000; // 1 heure (~ aligné sur le check horaire)
   const AUTO_UPDATE_KEY = 'catadv_auto_update';
 
-  const APP_VERSION = '2026.09.001-c3'; // version de CETTE page ; identique à version.json au déploiement
+  const APP_VERSION = '2026.12.001'; // version de CETTE page ; identique à version.json au déploiement
   let servedVersion = null;              // version installée sur le serveur (version.json)
   let latestRelease = null;
   let newerReleases = [];

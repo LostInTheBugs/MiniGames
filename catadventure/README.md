@@ -4,7 +4,7 @@
 
 ## Version
 
-Current version: **2026.09.001-c3**
+Current version: **2026.12.001**
 
 This game lives in the [MiniGames](../README.md) repository, in the `catadventure/` folder.
 
@@ -31,7 +31,13 @@ Controls:
 - **R**: restart
 - On mobile, touch buttons are shown automatically
 
-Goal: collect fish, level up, explore the city and its sewers.
+Goal: collect fish, level up, explore the city and its sewers, and beat the guardian of each district.
+
+- **Eight districts**, each with its own setting and weather; the ninth starts over, harder
+- **Guardians**: a bulldog that charges, the dogcatcher van that throws nets, the rat king that jumps. Jump on their head 3 to 6 times
+- **Power-ups**: 🌿 catnip (invincible, faster), 🧲 magnet, 🪶 feather (hold jump to glide); springs, moving platforms, golden fish (+500)
+- Jumping on a dogcatcher or a rat stuns or scares it off
+- « Sauver » records the score in the browser and publishes it to the online leaderboard (Firefighter relay)
 
 ## Update
 

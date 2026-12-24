@@ -2,15 +2,18 @@
 
 A self-contained remake of the classic Frogger arcade game — pure HTML5 Canvas, no framework, no dependencies, no build step. The whole game lives in a single `index.html` file.
 
-**Current version: 2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `frogger-`)
+**Current version: 2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `frogger-`)
 
 ## Gameplay
 
-Guide the frog from the bottom bank to the homes at the top: dodge the traffic on five road lanes, ride the logs across the river, and fill **4 of the 6 homes** to win the run. You start with 4 lives — being hit, drowning, landing outside a free lily pad or letting the timer run out costs one. The timer restarts for every frog. Each forward crossing adds points; filling a home is worth a bonus.
+Guide the frog from the bottom bank to the homes at the top: dodge the traffic on five road lanes, ride the logs across the river, and fill **4 of the 6 homes** to reach the next level. You start with 4 lives — being hit, drowning, landing outside a free lily pad or letting the timer run out costs one. The timer restarts for every frog. Filling a home is worth 100 points plus one per second left.
+
+Levels are endless, faster and busier each time, over five settings: countryside, dusk, night, winter (you slide two cells sideways on the icy road) and the heron's marsh (levels 5, 10…): the heron follows the frog, aims for half a second, then strikes. From level 2 on: trucks, turtles that dive, a snake on the median, speeding cars, crocodiles (keep away from an open mouth). Bonuses show up on the road and the median: ⏱️ time, 🛡️ shield, ⭐ points, ❤️ life; a fly on a lily pad is worth 200.
 
 ## Features
 
 - **3 difficulty levels** — FACILE (calm traffic, 90 s), MEDIUM (classic), DIFFICILE (dense traffic, 45 s)
+- Record per difficulty and **online leaderboard** (Firefighter relay, `/firefighter/ws/scores?game=frogger`)
 - Score, remaining lives, crossings counter and floating `+100` popups
 - Procedurally drawn pixel-art world (cars, logs, water, houses) with death and win animations
 - **WebAudio music and sound effects** with a mute toggle (🔊, preference persisted in `localStorage`)
