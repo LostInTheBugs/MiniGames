@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>Tour de contrôle</title>
+<style>
+  :root { --a: #ffb03a; --b: #ff5f43; }
+  #hud { position: fixed; left: 10px; top: 10px; display: none; gap: 16px; align-items: center; padding: 8px 16px; z-index: 9; font-weight: 700; pointer-events: none; }
+  #hud b { font-size: 1.35em; color: #ffd166; }
+  #hud small { color: #9fb0c8; font-weight: 600; }
+  .leg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; color: #c9d5e6; font-size: .92em; }
+  .leg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .stars { letter-spacing: 2px; color: #ffd166; } .stars u { color: rgba(255,255,255,.2); text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="hud" class="k-glass"></div>
+<div class="k-tool" id="tool" style="display:none"><button data-a="fast" title="Accélérer (F)">⏩</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const GAME_VERSION = '2026.12.001';
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
+let mode = 'menu';   // menu | play | pause | over
+Kit.init({ id: 'tour', name: 'Tour de contrôle', version: GAME_VERSION, safe: () => mode === 'menu' || mode === 'over', menu: () => showMenu() });
+
+// ─── Aéroports (repère 1600 × 1000, pivoté sur un téléphone tenu droit) ───
+// piste : [x1, y1, x2, y2] = du seuil vers le bout ; on se pose dans ce sens
+const KIND = {
+  jet:  { col: '#ff5a4f', name: 'Avion de ligne', where: 'piste rouge', speed: 62, size: 1.12 },
+  prop: { col: '#ffcf3f', name: 'Avion à hélices', where: 'piste jaune', speed: 44, size: .9 },
+  heli: { col: '#4fc3ff', name: 'Hélicoptère', where: 'héliport bleu', speed: 35, size: .85 },
+};
+const MAPS = {
+  campagne: { name: 'Campagne', desc: 'Une piste, un héliport, du calme.', need: null, jet: [590, 610, 1010, 470], heli: [760, 360], mix: { jet: 3, heli: 1 }, pace: 1 },
+  ile: { name: 'Île', desc: 'Deux pistes qui se croisent presque.', need: ['campagne', 12], jet: [560, 420, 1000, 420], prop: [920, 690, 700, 540], heli: [1050, 560], mix: { jet: 3, prop: 3, heli: 1 }, pace: .95 },
+  montagne: { name: 'Montagne', desc: 'Des sommets à contourner et un vent qui tourne.', need: ['ile', 12], jet: [600, 560, 1000, 560], prop: [720, 440, 930, 370], mix: { jet: 3, prop: 2 }, pace: .95, peaks: [[330, 300, 95], [1270, 690, 110], [1210, 230, 80]], wind: 55 },
+  nuit: { name: 'Métropole, la nuit', desc: 'Trois terrains, des orages, aucun répit.', need: ['montagne', 12], jet: [560, 380, 1010, 380], prop: [1010, 620, 740, 620], heli: [560, 590], mix: { jet: 4, prop: 3, heli: 2 }, pace: .85, storms: 2, night: true },
+};
+const STARS = [15, 35, 70];
+const best = id => store.get('best_' + id, 0), open = id => !MAPS[id].need || best(MAPS[id].need[0]) >= MAPS[id].need[1];
+
+// ─── Vue ───
+let W = 1600, H = 1000, sc = 1, ox = 0, oy = 0, dpr = 1, port = false, bg = null;
+const { g } = Kit.canvas((w, h, d) => { dpr = d; view(w, h); });
+function view(w = innerWidth, h = innerHeight) { sc = Math.min(w / W, h / H); ox = (w - W * sc) / 2; oy = (h - H * sc) / 2; }
+const toW = e => ({ x: (e.clientX - ox) / sc, y: (e.clientY - oy) / sc });
+
+// ─── Décor : peint une fois dans une image ───
+const PAD = 700;
+function paint(id, flip) {
+  const m = MAPS[id], c = document.createElement('canvas'), k = 1; c.width = (flip ? 1000 : 1600) + PAD * 2; c.height = (flip ? 1600 : 1000) + PAD * 2;
+  const x = c.getContext('2d'), r = Kit.rng(id.length * 977 + 5), R = (a, b) => a + (b - a) * r();
+  x.translate(PAD, PAD); if (flip) x.transform(0, 1, 1, 0, 0, 0);
+  const X0 = -PAD, X1 = 1600 + PAD, rect = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(a, b, w, h); };
+  const disc = (a, b, q, f) => { x.fillStyle = f; x.beginPath(); x.arc(a, b, q, 0, TAU); x.fill(); };
+  const line = (pts, w, col, dash) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash(dash || []); x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) x.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); const l = pts[pts.length - 1]; x.lineTo(l[0], l[1]); x.stroke(); x.setLineDash([]); };
+  const far = (a, b, d) => { const L = [m.jet, m.prop].filter(Boolean); for (const q of L) for (let t = -.25; t <= 1.25; t += .1) if (Math.hypot(q[0] + (q[2] - q[0]) * t - a, q[1] + (q[3] - q[1]) * t - b) < d) return false; return !m.heli || Math.hypot(m.heli[0] - a, m.heli[1] - b) > d; };
+  const wood = (a, b, n, q, cols) => { const l = []; for (let i = 0; i < n; i++) { const t = r() * TAU, d = Math.sqrt(r()) * q; l.push([a + Math.cos(t) * d * 1.3, b + Math.sin(t) * d, R(7, 15)]); } l.sort((p, o) => p[1] - o[1]); for (const [u, v, s] of l) if (far(u, v, 80)) { disc(u + 5, v + 6, s, 'rgba(10,25,15,.22)'); disc(u, v, s, cols[Math.floor(r() * cols.length)]); disc(u - s * .3, v - s * .3, s * .5, 'rgba(255,255,255,.09)'); } };
+  const house = (a, b, s, col) => { x.save(); x.translate(a, b); x.rotate(Math.floor(r() * 4) * Math.PI / 2 + R(-.1, .1)); rect(4, 5, 20 * s, 14 * s, 'rgba(0,0,0,.25)'); rect(0, 0, 20 * s, 14 * s, col); rect(0, 0, 20 * s, 7 * s, 'rgba(255,255,255,.16)'); x.restore(); };
+  if (m.night) {
+    rect(X0, X0, X1 - X0, X1 - X0, '#0d1424');
+    for (let a = X0; a < X1; a += 118) for (let b = X0; b < X1; b += 92) {
+      if (!far(a + 55, b + 42, 120)) continue;
+      rect(a + 9, b + 9, 100, 74, r() < .16 ? '#12261f' : '#141d31');
+      for (let i = 0; i < 6; i++) { const u = a + 13 + (i % 3) * 32, v = b + 13 + Math.floor(i / 3) * 35, w = R(20, 28), h = R(20, 30), t = R(0, 1); rect(u + 3, v + 4, w, h, 'rgba(0,0,0,.4)'); rect(u, v, w, h, t < .5 ? '#1d2942' : '#243250'); for (let q = 0; q < 7; q++) if (r() < .55) rect(u + 3 + r() * (w - 7), v + 3 + r() * (h - 7), 2.6, 2.6, r() < .75 ? '#ffd58a' : '#9fd8ff'); }
+    }
+    for (let a = X0; a < X1; a += 118) for (let b = X0; b < X1; b += 23) if (r() < .8) disc(a + 1, b, 2, 'rgba(255,170,80,.6)');
+    for (let b = X0; b < X1; b += 92) for (let a = X0; a < X1; a += 24) if (r() < .8) disc(a, b + 1, 2, 'rgba(255,170,80,.6)');
+    line([[X0, 900], [200, 860], [700, 960], [1200, 850], [X1, 930]], 95, '#0a1c33'); line([[X0, 895], [200, 855], [700, 955], [1200, 845], [X1, 925]], 60, '#0d2542');
+  } else if (id === 'ile') {
+    rect(X0, X0, X1 - X0, X1 - X0, '#1c6f9e');
+    for (let i = 0; i < 900; i++) { x.strokeStyle = `rgba(255,255,255,${R(.03, .1)})`; x.lineWidth = 2; const a = R(X0, X1), b = R(X0, X1); x.beginPath(); x.arc(a, b, R(8, 26), 3.6, 5.8); x.stroke(); }
+    const pts = []; for (let i = 0; i < 26; i++) { const t = i / 26 * TAU; pts.push([800 + Math.cos(t) * (440 + R(-28, 34)), 535 + Math.sin(t) * (285 + R(-22, 28))]); }
+    const shape = (s, col) => { x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 26; i++) { const p = pts[i % 26], n = pts[(i + 1) % 26], P = q => [800 + (q[0] - 800) * s, 535 + (q[1] - 535) * s], a = P(p), b = P(n); if (!i) x.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); else x.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } x.fill(); };
+    shape(1.22, 'rgba(70,190,205,.35)'); shape(1.12, 'rgba(95,215,215,.5)'); shape(1.03, '#efe0ac'); shape(.96, '#6fa350'); shape(.8, '#79ad57');
+    for (const [a, b, n, q] of [[480, 640, 60, 60], [1130, 400, 45, 45], [800, 760, 55, 50], [620, 300, 30, 34], [1090, 690, 40, 40]]) wood(a, b, n, q, ['#2f7d43', '#3b8c4b', '#28703a']);
+    for (let i = 0; i < 9; i++) { const a = R(-200, 1800), b = r() < .5 ? R(-150, 120) : R(920, 1200); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(a, b, 13, 5, R(0, 3), 0, TAU); x.fill(); line([[a + 14, b + 3], [a + 60, b + 9]], 3, 'rgba(255,255,255,.25)'); }
+  } else {
+    const alt = id === 'montagne';
+    rect(X0, X0, X1 - X0, X1 - X0, alt ? '#6d8f58' : '#7fae5b');
+    const cols = alt ? ['#668a52', '#739760', '#5e8149', '#7c9c67'] : ['#8dbb62', '#a9c566', '#d3c069', '#79a655', '#c3a95c', '#6d9c50'];
+    x.save(); x.rotate(-.13);
+    for (let a = X0 - 300; a < X1 + 300; a += 190) for (let b = X0 - 100; b < X1 + 500; b += 140) { const w = 190 + R(-14, 0), h = 140 + R(-12, 0), col = cols[Math.floor(r() * cols.length)]; rect(a, b, w, h, col); if (!alt || r() < .3) { x.strokeStyle = 'rgba(0,0,0,.06)'; x.lineWidth = 3; x.beginPath(); for (let q = 8; q < w; q += 11) { x.moveTo(a + q, b); x.lineTo(a + q, b + h); } x.stroke(); } }
+    x.restore();
+    const river = [[X0, 120], [100, 190], [330, 90], [620, 170], [900, 90], [1250, 150], [1500, 40], [X1, 130]];
+    line(river, 62, '#cdbb7f'); line(river, 48, '#3c89b8'); line(river, 26, '#4d9cc9');
+    line([[X0, 830], [260, 780], [700, 850], [1150, 790], [X1, 870]], 17, '#5a5f66'); line([[X0, 830], [260, 780], [700, 850], [1150, 790], [X1, 870]], 1.8, '#e8e2c8', [16, 14]);
+    line([[1290, X0], [1330, 200], [1290, 600], [1340, X1]], 13, '#696e74');
+    for (const [a, b] of [[250, 860], [1240, 860], [1420, 330], [180, 420]]) for (let i = 0; i < 17; i++) house(a + R(-95, 95), b + R(-55, 55), R(.9, 1.4), ['#b5533c', '#a34a38', '#7d5a4a', '#c46a4a'][Math.floor(r() * 4)]);
+    const tr = alt ? ['#2c5a38', '#356642', '#244e30'] : ['#3a7a3c', '#468a45', '#316c36'];
+    for (let i = 0; i < (alt ? 26 : 15); i++) wood(R(-400, 2000), R(-400, 1400), alt ? 55 : 42, R(50, 95), tr);
+    for (const [a, b, q] of m.peaks || []) {
+      for (let l = 0; l < 6; l++) { const s = q * (1.32 - l * .2); x.fillStyle = ['#59754a', '#7b7a68', '#8d8a80', '#a5a29b', '#dfe6ec', '#ffffff'][l]; x.beginPath(); for (let i = 0; i <= 16; i++) { const t = i / 16 * TAU, d = s * (.88 + .22 * Math.abs(Math.sin(i * 2.4 + l + a))); x[i ? 'lineTo' : 'moveTo'](a + Math.cos(t) * d - l * 2, b + Math.sin(t) * d - l * 3); } x.fill(); }
+      x.fillStyle = 'rgba(20,30,50,.23)'; x.beginPath(); x.moveTo(a - 8, b - q * .8); x.lineTo(a + q * 1.05, b + q * .35); x.lineTo(a + 6, b + q * .95); x.fill();
+    }
+  }
+  // aérodrome : tarmac, aérogare, pistes
+  const j = m.jet, ang = Math.atan2(j[3] - j[1], j[2] - j[0]), len = Math.hypot(j[2] - j[0], j[3] - j[1]);
+  const strip = (q, w, tint) => {
+    const a = Math.atan2(q[3] - q[1], q[2] - q[0]), l = Math.hypot(q[2] - q[0], q[3] - q[1]);
+    x.save(); x.translate(q[0], q[1]); x.rotate(a); rect(-38, -w / 2 - 9, l + 76, w + 18, m.night ? '#1b2436' : 'rgba(85,120,65,.7)'); rect(-24, -w / 2, l + 48, w, m.night ? '#2b3244' : '#4b5058');
+    rect(-24, -w / 2, l + 48, 2, '#fff'); rect(-24, w / 2 - 2, l + 48, 2, '#fff'); x.globalAlpha = .9; for (let i = 0; i < 6; i++) { rect(-14, -w / 2 + 5 + i * (w - 10) / 6, 26, (w - 10) / 6 - 3, '#fff'); rect(l - 12, -w / 2 + 5 + i * (w - 10) / 6, 26, (w - 10) / 6 - 3, '#fff'); }
+    for (let d = 40; d < l - 30; d += 40) rect(d, -1.5, 22, 3, '#fff'); x.globalAlpha = .32; rect(-24, -w / 2, l + 48, w, tint); x.globalAlpha = 1;
+    if (m.night) for (let d = -24; d <= l + 24; d += 22) { disc(d, -w / 2 - 5, 2.4, '#ffe6a0'); disc(d, w / 2 + 5, 2.4, '#ffe6a0'); }
+    x.restore();
+  };
+  x.save(); x.translate(j[0], j[1]); x.rotate(ang);
+  const side = id === 'campagne' ? 1 : -1;   // l'aérogare du côté libre
+  rect(len * .2, side * 58 - 5, len * .62, 10, m.night ? '#273047' : '#666b72'); for (const t of [.22, .8]) rect(len * t - 6, side > 0 ? 0 : -58, 12, 58, m.night ? '#273047' : '#666b72');
+  rect(len * .3, side > 0 ? 63 : -128, len * .42, 65, m.night ? '#2d364d' : '#7b8087');
+  rect(len * .34 + 6, side > 0 ? 119 : -143, len * .34, 32, 'rgba(0,0,0,.3)'); rect(len * .34, side > 0 ? 112 : -150, len * .34, 32, m.night ? '#55617f' : '#e4e8ec'); rect(len * .34, side > 0 ? 112 : -126, len * .34, 8, '#6fb7e0');
+  disc(len * .75 + 4, side * 128 + 5, 13, 'rgba(0,0,0,.3)'); disc(len * .75, side * 128, 13, '#f0f3f6'); disc(len * .75, side * 128, 8, '#2f7fb0');
+  for (let i = 0; i < 4; i++) { x.save(); x.translate(len * .37 + i * len * .09, side * 88); x.rotate(side > 0 ? Math.PI / 2 : -Math.PI / 2); plane(x, 'jet', .55, '#c9d2dc'); x.restore(); }
+  x.restore();
+  strip(j, 40, KIND.jet.col); if (m.prop) strip(m.prop, 31, KIND.prop.col);
+  if (m.heli) { const [a, b] = m.heli; disc(a + 3, b + 4, 33, 'rgba(0,0,0,.25)'); disc(a, b, 32, m.night ? '#2a3550' : '#5a6068'); x.strokeStyle = KIND.heli.col; x.lineWidth = 4; x.beginPath(); x.arc(a, b, 26, 0, TAU); x.stroke(); rect(a - 11, b - 13, 5, 26, '#fff'); rect(a + 6, b - 13, 5, 26, '#fff'); rect(a - 8, b - 2.5, 16, 5, '#fff'); }
+  return c;
+}
+// Aéronef vu de dessus, nez vers +x
+function plane(x, kind, s, body, spin = 0) {
+  x.save(); x.scale(s, s); const P = (pts, f) => { x.fillStyle = f; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); x.fill(); }, col = KIND[kind].col;
+  if (kind === 'heli') {
+    x.fillStyle = col; x.fillRect(-34, -2.5, 26, 5); x.fillRect(-36, -8, 5, 16); x.fillStyle = body; x.beginPath(); x.ellipse(2, 0, 17, 10, 0, 0, TAU); x.fill(); x.fillStyle = '#24405c'; x.beginPath(); x.ellipse(10, 0, 7, 7, 0, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.arc(0, 0, 30, 0, TAU); x.fill(); x.strokeStyle = 'rgba(30,40,55,.85)'; x.lineWidth = 3; for (const o of [0, Math.PI / 2]) { x.beginPath(); x.moveTo(Math.cos(spin + o) * 30, Math.sin(spin + o) * 30); x.lineTo(-Math.cos(spin + o) * 30, -Math.sin(spin + o) * 30); x.stroke(); }
+  } else {
+    const p = kind === 'prop';
+    if (p) P([[8, -34], [12, -34], [14, 34], [4, 34], [2, 0], [4, -34]], col); else P([[9, 0], [-9, -36], [-17, -36], [-7, 0], [-17, 36], [-9, 36]], col);
+    P([[-24, 0], [-33, -13], [-38, -13], [-33, 0], [-38, 13], [-33, 13]], col); x.fillStyle = body; x.beginPath(); x.ellipse(-3, 0, p ? 28 : 33, p ? 5.5 : 6.2, 0, 0, TAU); x.fill();
+    x.fillStyle = '#24405c'; x.fillRect(p ? 14 : 20, -3, 5, 6); if (p) { x.strokeStyle = 'rgba(30,40,55,.8)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(26, Math.sin(spin * 2) * 13); x.lineTo(26, -Math.sin(spin * 2) * 13); x.stroke(); } else { x.fillStyle = '#8b97a6'; x.fillRect(-4, -20, 11, 5); x.fillRect(-4, 15, 11, 5); }
+  }
+  x.restore();
+}
+
+// ─── Partie ───
+let map = null, M = null, day = null, planes = [], score = 0, time = 0, nextIn = 0, rnd = Math.random, drag = null, speed = 1, boom = null, storms = [], fx = [], windT = 0, flipped = false, demo = true, seq = 0, warnT = 0, lands = 0;
+const tr = p => port ? [p[1], p[0]] : [p[0], p[1]], trR = q => q && [...tr(q), ...tr([q[2], q[3]])];
+function load(id) {
+  port = innerHeight > innerWidth; W = port ? 1000 : 1600; H = port ? 1600 : 1000; view(); map = id; const m = MAPS[id];
+  M = { m, jet: trR(m.jet), prop: trR(m.prop), heli: m.heli && tr(m.heli), peaks: (m.peaks || []).map(p => [...tr(p), p[2]]) }; flipped = false;
+  if (!bg || bg.id !== id || bg.port !== port) bg = { id, port, c: paint(id, port) };
+}
+function start(id, d) {
+  load(id); day = d || null; rnd = day ? Kit.rng(Kit.dayNo(day) * 61 + 7) : Math.random; demo = false; planes = []; fx = []; score = lands = 0; time = 0; nextIn = 1; drag = null; speed = 1; boom = null; windT = M.m.wind || 0; mode = 'play';
+  storms = []; for (let i = 0; i < (M.m.storms || 0); i++) storms.push({ x: rnd() * W, y: rnd() * H, r: 85 + rnd() * 25, vx: (rnd() - .5) * 26, vy: (rnd() - .5) * 26 });
+  Kit.close(); $('#hud').style.display = 'flex'; $('#tool').style.display = 'flex'; hud();
+  if (!store.get('seen', false)) { store.set('seen', true); Kit.toast('Attrape un avion et trace sa route jusqu\'au début de sa piste', 5000); } else Kit.toast(day ? '📅 Défi du jour' : M.m.name, 1500);
+}
+function hud() { $('#hud').innerHTML = `<div><small>Posés</small> <b>${lands}</b></div><div><small>Points</small> <b>${score}</b></div>${M.m.wind ? `<div><small>Vent tourne dans</small> ${Math.ceil(windT)} s</div>` : ''}${speed > 1 ? '<div>⏩ ×2</div>' : ''}`; }
+function spawn() {
+  const mix = M.m.mix; let q = rnd() * Object.values(mix).reduce((a, b) => a + b), kind = 'jet'; for (const k in mix) { q -= mix[k]; if (q <= 0) { kind = k; break; } }
+  let x, y; const s1 = rnd(), s2 = rnd(), aim = rnd(), sos = rnd();
+  for (let t = 0; t < 12; t++) { const u = (s2 + t * .37) % 1, e = Math.floor(((s1 + t * .13) % 1) * 4); x = e === 0 ? -45 : e === 1 ? W + 45 : u * W; y = e === 2 ? -45 : e === 3 ? H + 45 : e < 2 ? u * H : y; if (!planes.some(p => Math.hypot(p.x - x, p.y - y) < 260) && !M.peaks.some(k => Math.hypot(k[0] - x, k[1] - y) < k[2] + 160)) break; }
+  const h = Math.atan2(H / 2 - y, W / 2 - x) + (aim - .5) * .7;
+  planes.push({ id: ++seq, kind, x, y, h, path: [], lock: false, land: 0, v: KIND[kind].speed * (1 + Math.min(.25, time / 900)), alt: 1, wait: 1.6, inn: false, fuel: lands >= 12 && sos < .13 ? 50 : 0, spin: 0 });
+  if (!demo && planes[planes.length - 1].fuel) { Kit.toast('⛽ Avion à court de carburant : priorité !', 2500); S.tone(880, 0, .15, .2, 'square'); S.tone(880, .25, .15, .2, 'square'); }
+}
+const way = q => { const r = M[q]; if (!r) return null; if (q === 'heli') return { x: r[0], y: r[1] }; const f = flipped ? [r[2], r[3], r[0], r[1]] : r; return { x: f[0], y: f[1], ex: f[2], ey: f[3], a: Math.atan2(f[3] - f[1], f[2] - f[0]) }; };
+const turn = (a, b, t) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + Math.max(-t, Math.min(t, d)); };
+const gap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+function step(dt) {
+  if (mode !== 'play' && !demo) return;
+  time += dt; nextIn -= dt;
+  if (nextIn <= 0) { if (!demo || planes.length < 6) spawn(); nextIn = (demo ? 4 : Math.max(1.9, 6.2 - time / 42) * M.m.pace * (.75 + rnd() * .5)); }
+  if (M.m.wind && !demo) { const was = windT; windT -= dt; if (was > 8 && windT <= 8) { Kit.toast('💨 Le vent va tourner : les pistes changent de sens', 3000); S.hiss(0, 1.6, .25, 'bandpass', 500, 1300, .5); } if (windT <= 0) { windT = M.m.wind; flipped = !flipped; for (const p of planes) if (p.lock && !p.land && p.kind !== 'heli') { p.lock = false; p.path.length = Math.max(0, p.path.length - 1); } } }
+  for (const s of storms) { s.x += s.vx * dt; s.y += s.vy * dt; if (s.x < 60 || s.x > W - 60) s.vx = Math.abs(s.vx) * (s.x < 60 ? 1 : -1); if (s.y < 60 || s.y > H - 60) s.vy = Math.abs(s.vy) * (s.y < 60 ? 1 : -1); if (Math.random() < dt * .5) s.flash = .15; s.flash = Math.max(0, (s.flash || 0) - dt); }
+  for (const p of planes) {
+    p.spin += dt * 24; if (p.wait > 0) { p.wait -= dt; continue; }
+    if (p.land) {   // roulage : freine le long de la piste
+      const w = p.land; p.t += dt / (p.kind === 'heli' ? 1.6 : 3.2); const u = 1 - (1 - p.t) ** 2; p.alt = Math.max(0, 1 - p.t * 1.8);
+      if (w.ex !== undefined) { p.x = w.x + (w.ex - w.x) * u; p.y = w.y + (w.ey - w.y) * u; p.h = turn(p.h, w.a, dt * 4); } else { p.x += (w.x - p.x) * dt * 3; p.y += (w.y - p.y) * dt * 3; }
+      if (p.t >= 1) p.gone = true; continue;
+    }
+    const n = p.path[0];
+    if (n) { p.h = turn(p.h, Math.atan2(n.y - p.y, n.x - p.x), dt * (p.kind === 'heli' ? 7 : 5)); if (Math.hypot(n.x - p.x, n.y - p.y) < 13) p.path.shift(); }
+    p.x += Math.cos(p.h) * p.v * dt; p.y += Math.sin(p.h) * p.v * dt;
+    if (p.x > 25 && p.x < W - 25 && p.y > 25 && p.y < H - 25) p.inn = true;
+    else if (p.inn && !n) { const c = Math.atan2(H / 2 - p.y, W / 2 - p.x); if (gap(p.h, c) > 1.2) p.h = turn(p.h, c, dt * 3); }
+    if (p.lock) { const w = way(p.kind); if (Math.hypot(w.x - p.x, w.y - p.y) < 20 && !p.path.length) touch(p, w); }
+    if (p.fuel && !demo) { p.fuel -= dt; if (p.fuel <= 0) return crash(p, p, '⛽ Panne sèche : l\'avion prioritaire n\'a pas pu se poser à temps.'); }
+    for (const s of storms) if (Math.hypot(s.x - p.x, s.y - p.y) < s.r * .62) { if (!p.lost && p.path.length) { p.path = []; p.lock = false; if (drag && drag.p === p) drag = null; Kit.toast('⛈️ Route perdue dans l\'orage', 1500); } p.lost = 1; p.h += (Math.random() - .5) * dt * 5; } else p.lost = 0;
+    for (const k of M.peaks) if (Math.hypot(k[0] - p.x, k[1] - p.y) < k[2] * .8) { if (demo) p.gone = true; else return crash(p, p, '🏔️ Un avion a percuté un sommet.'); }
+  }
+  // rapprochements
+  let near = false; for (const p of planes) p.warn = p.fuel > 0 && p.fuel < 15;
+  for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) {
+    const a = planes[i], b = planes[j]; if (a.wait > 0 || b.wait > 0 || a.land || b.land) continue;
+    const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 34) { if (demo) { a.gone = true; continue; } return crash(a, b, '💥 Deux appareils se sont percutés.'); } if (d < 105) { a.warn = b.warn = near = true; }
+  }
+  for (const p of planes) for (const k of M.peaks) if (Math.hypot(k[0] - p.x, k[1] - p.y) < k[2] + 60 && !p.land) { p.warn = true; if (Math.hypot(k[0] - p.x - Math.cos(p.h) * 60, k[1] - p.y - Math.sin(p.h) * 60) < k[2]) near = true; }
+  warnT -= dt; if (near && warnT <= 0 && !demo) { warnT = .42; S.tone(1040, 0, .1, .13, 'square'); }
+  if (planes.some(p => p.gone)) planes = planes.filter(p => !p.gone);
+}
+function touch(p, w) {
+  p.land = w; p.t = 0; p.path = []; if (demo) return; if (drag && drag.p === p) drag = null;
+  const pts = p.fuel ? 30 : p.kind === 'jet' ? 10 : p.kind === 'prop' ? 12 : 14; score += pts; lands++;
+  fx.push({ x: w.x, y: w.y, t: 0, txt: '+' + pts }); S.hiss(0, .35, .22, 'bandpass', 2300, 900); S.tone(660, .1, .12, .12, 'triangle'); S.tone(990, .2, .2, .12, 'triangle'); p.fuel = 0;
+  if (STARS.includes(lands)) { Kit.toast('⭐'.repeat(STARS.indexOf(lands) + 1) + ` ${lands} appareils posés !`, 2200); S.win(); } hud();
+}
+function crash(a, b, why) {
+  mode = 'over'; boom = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0, bits: Array.from({ length: 34 }, () => [Math.random() * TAU, 30 + Math.random() * 130, 3 + Math.random() * 8]) }; drag = null;
+  S.hiss(0, 1.8, 1, 'lowpass', 1100, 60); S.tone(90, 0, 1.2, .7, 'sine', 30);
+  const key = day ? 'daily_' + day : null, old = day ? store.get(key, 0) : store.get('score_' + map, 0), rec = score > old;
+  if (rec) store.set(day ? key : 'score_' + map, score); if (!day && lands > best(map)) store.set('best_' + map, lands);
+  const ids = Object.keys(MAPS), nx = ids.find(k => MAPS[k].need && MAPS[k].need[0] === map), fresh = !day && nx && lands >= MAPS[nx].need[1] && !store.get('open_' + nx, false); if (fresh) store.set('open_' + nx, true);
+  const d = day, id = map; setTimeout(() => { if (mode !== 'over') return;
+    const p = Kit.panel(`<h2>${why}</h2><p>${d ? '📅 Défi du jour · ' : ''}${MAPS[id].name}</p><p style="font-size:1.15em;color:#fff"><b>${lands}</b> appareils posés · <b>${score}</b> points ${rec && score ? '· 🏆 record !' : ''}</p>${d ? '' : `<div class="stars">${starHtml(lands)}</div>`}${fresh ? `<p style="color:#ffd166">🔓 Nouvel aéroport : ${MAPS[nx].name}</p>` : ''}
+      ${score ? Kit.publishHtml() : ''}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+    p.querySelector('[data-a=again]').onclick = () => start(id, d ? Kit.day() : null); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, d ? 'defi' : id, score, d);
+  }, 1500);
+}
+const starHtml = n => STARS.map(s => n >= s ? '★' : '<u>★</u>').join('');
+
+// ─── Tracé des routes ───
+const cv = document.querySelector('canvas');
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'play' || drag) return; const q = toW(e); let bestP = null, bd = Math.max(48, 34 / sc);
+  for (const p of planes) { if (p.land || (p.wait > 0)) continue; const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < bd) { bd = d; bestP = p; } }
+  if (!bestP) return; drag = { p: bestP, id: e.pointerId }; bestP.path = []; bestP.lock = false; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà levé */ } S.tone(520, 0, .06, .08, 'triangle');
+});
+cv.addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId || mode !== 'play') return; for (const c of e.getCoalescedEvents ? e.getCoalescedEvents().concat(e) : [e]) if (drag) route(drag.p, toW(c)); });
+for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => { if (drag && drag.id === e.pointerId) drag = null; });
+function route(p, q) {
+  const l = p.path[p.path.length - 1] || p, d = Math.hypot(q.x - l.x, q.y - l.y); if (d < 9) return;
+  const n = Math.ceil(d / 14), a = Math.atan2(q.y - l.y, q.x - l.x), w = way(p.kind);
+  for (let i = 1; i <= n; i++) {
+    const x = l.x + (q.x - l.x) * i / n, y = l.y + (q.y - l.y) * i / n; if (M.peaks.some(k => Math.hypot(k[0] - x, k[1] - y) < k[2] * .85)) { drag = null; return; }
+    p.path.push({ x: Math.max(8, Math.min(W - 8, x)), y: Math.max(8, Math.min(H - 8, y)) });
+    // arrivée au seuil dans le bon sens (n'importe quel sens pour l'héliport) : la route est accrochée
+    const b = p.path[Math.max(0, p.path.length - 5)], dir = p.path.length > 1 ? Math.atan2(y - b.y, x - b.x) : a;
+    if (Math.hypot(w.x - x, w.y - y) < 32 && (w.a === undefined || gap(dir, w.a) < 1.25)) { p.path.push({ x: w.x, y: w.y }); p.lock = true; drag = null; S.tone(740, 0, .07, .12, 'triangle'); S.tone(1110, .07, .12, .12, 'triangle'); return; }
+  }
+}
+
+// ─── Dessin ───
+function draw(dt) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0c1220'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); if (!M || !bg) return;
+  const shake = boom && boom.t < .5 ? (0.5 - boom.t) * 22 : 0; g.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (ox + (Math.random() - .5) * shake), dpr * (oy + (Math.random() - .5) * shake));
+  g.drawImage(bg.c, -PAD, -PAD); const t = performance.now() / 1000, night = M.m.night;
+  // sens d'atterrissage : chevrons au seuil
+  for (const k of ['jet', 'prop']) { const w = way(k); if (!w) continue; const hot = drag && drag.p.kind === k; g.save(); g.translate(w.x, w.y); g.rotate(w.a); g.strokeStyle = KIND[k].col; g.lineWidth = hot ? 7 : 5; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.globalAlpha = .35 + .65 * Math.max(0, Math.sin(t * 5 - i * .9 + 2)); const o = -82 + i * 20; g.beginPath(); g.moveTo(o, -12); g.lineTo(o + 11, 0); g.lineTo(o, 12); g.stroke(); } g.globalAlpha = hot ? .5 + .4 * Math.sin(t * 9) : 0; g.beginPath(); g.arc(0, 0, 34, 0, TAU); g.stroke(); g.restore(); }
+  if (M.heli && drag && drag.p.kind === 'heli') { g.strokeStyle = KIND.heli.col; g.lineWidth = 6; g.globalAlpha = .5 + .4 * Math.sin(t * 9); g.beginPath(); g.arc(M.heli[0], M.heli[1], 42, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+  // cadre de l'espace aérien
+  g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2; g.setLineDash([14, 14]); g.strokeRect(6, 6, W - 12, H - 12); g.setLineDash([]);
+  for (const p of planes) if (p.path.length) { g.strokeStyle = KIND[p.kind].col; g.globalAlpha = p.lock ? .95 : .7; g.lineWidth = p.lock ? 5 : 4; g.lineJoin = g.lineCap = 'round'; g.setLineDash(p.lock ? [] : [3, 11]); g.beginPath(); g.moveTo(p.x, p.y); for (const q of p.path) g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  for (const p of planes) { if (p.wait > 0) continue; const s = KIND[p.kind].size, o = 7 + 17 * p.alt; g.save(); g.translate(p.x + o, p.y + o * 1.15); g.rotate(p.h); g.globalAlpha = .26; g.filter = 'none'; g.fillStyle = '#000'; g.beginPath(); g.ellipse(0, 0, 32 * s, 6 * s, 0, 0, TAU); g.fill(); if (p.kind !== 'heli') { g.beginPath(); g.ellipse(0, 0, 6 * s, 32 * s, .18 * (p.kind === 'jet' ? 1 : 0), 0, TAU); g.fill(); } g.restore(); }
+  for (const p of planes) {
+    if (p.wait > 0) {   // annonce au bord de l'écran
+      const x = Math.max(30, Math.min(W - 30, p.x)), y = Math.max(30, Math.min(H - 30, p.y)); g.save(); g.translate(x, y); g.rotate(p.h); g.globalAlpha = .55 + .45 * Math.sin(t * 12); g.fillStyle = KIND[p.kind].col; g.beginPath(); g.moveTo(17, 0); g.lineTo(-11, -14); g.lineTo(-11, 14); g.fill(); g.restore(); continue;
+    }
+    const s = KIND[p.kind].size * (.82 + .18 * p.alt), fade = p.land && p.t > .8 ? (1 - p.t) / .2 : 1;
+    if (p.warn && !p.land) { g.strokeStyle = '#ff2d2d'; g.lineWidth = 4; g.globalAlpha = .5 + .5 * Math.sin(t * 14); g.beginPath(); g.arc(p.x, p.y, 45, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+    if (p.fuel) { g.strokeStyle = '#ff9a3d'; g.lineWidth = 6; g.beginPath(); g.arc(p.x, p.y, 54, -Math.PI / 2, -Math.PI / 2 + TAU * p.fuel / 50); g.stroke(); g.font = '26px sans-serif'; g.textAlign = 'center'; g.fillText('⛽', p.x, p.y - 62); }
+    g.save(); g.globalAlpha = fade; g.translate(p.x, p.y); if (night && p.alt > .1) { g.rotate(p.h); const gr = g.createLinearGradient(20, 0, 120, 0); gr.addColorStop(0, 'rgba(255,245,200,.35)'); gr.addColorStop(1, 'rgba(255,245,200,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(24, 0); g.lineTo(120, -26); g.lineTo(120, 26); g.fill(); g.rotate(-p.h); }
+    g.rotate(p.h); plane(g, p.kind, s, '#fff', p.spin); if (Math.sin(t * 7 + p.id) > .6) { g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(-6 * s, -34 * s, 4, 0, TAU); g.fill(); g.fillStyle = '#43ff7a'; g.beginPath(); g.arc(-6 * s, 34 * s, 4, 0, TAU); g.fill(); } g.restore();
+  }
+  for (const s of storms) { const a = s.x, b = s.y; for (let i = 0; i < 9; i++) { const q = i * 2.4, d = s.r * .55 * ((i % 3) / 2); g.fillStyle = s.flash ? 'rgba(200,210,255,.45)' : 'rgba(52,60,84,.42)'; g.beginPath(); g.arc(a + Math.cos(q + t * .2) * d, b + Math.sin(q + t * .2) * d, s.r * .48, 0, TAU); g.fill(); } g.font = '34px sans-serif'; g.textAlign = 'center'; g.fillText('⚡', a, b + 12); }
+  // nuages qui passent
+  if (!night) for (let i = 0; i < 5; i++) { const x = ((t * (9 + i * 3) + i * 531) % (W + 700)) - 350, y = (i * 397) % H; g.fillStyle = 'rgba(255,255,255,.13)'; for (let q = 0; q < 5; q++) { g.beginPath(); g.ellipse(x + q * 46, y + Math.sin(q * 2 + i) * 16, 62, 34, 0, 0, TAU); g.fill(); } }
+  for (const f of fx) { f.t += dt; g.globalAlpha = Math.max(0, 1 - f.t / 1.3); g.fillStyle = '#ffe08a'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 5; g.font = '800 34px Inter, sans-serif'; g.textAlign = 'center'; g.strokeText(f.txt, f.x, f.y - 30 - f.t * 45); g.fillText(f.txt, f.x, f.y - 30 - f.t * 45); g.globalAlpha = 1; } fx = fx.filter(f => f.t < 1.3);
+  if (boom) { boom.t += dt; const k = Math.min(1, boom.t / .9); for (const [a, d, r] of boom.bits) { g.fillStyle = `rgba(${255},${Math.round(200 - 150 * k)},60,${1 - k})`; g.beginPath(); g.arc(boom.x + Math.cos(a) * d * Math.sqrt(k), boom.y + Math.sin(a) * d * Math.sqrt(k), r * (2.4 - k), 0, TAU); g.fill(); } g.strokeStyle = '#ff3b3b'; g.lineWidth = 6; g.globalAlpha = .5 + .5 * Math.sin(t * 10); g.beginPath(); g.arc(boom.x, boom.y, 74, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+}
+let last = performance.now();
+requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); let dt = Math.min(.1, (now - last) / 1000); last = now; for (let n = dt * (mode === 'play' ? speed : 1); n > 0; n -= 1 / 60) step(Math.min(n, 1 / 60)); draw(dt); if (M && M.m.wind && mode === 'play' && (hudT += dt) > .5) { hudT = 0; hud(); } });
+let hudT = 0;
+
+// ─── Menus ───
+const thumbs = {};
+function thumb(id) { if (!thumbs[id]) { const b = paint(id, false), c = document.createElement('canvas'); c.width = 380; c.height = 192; const f = c.getContext('2d'); f.imageSmoothingQuality = 'high'; f.drawImage(b, PAD + 300, PAD + 245, 1010, 510, 0, 0, 380, 192); thumbs[id] = c; } return thumbs[id]; }
+const dailyMap = d => Object.keys(MAPS)[Kit.dayNo(d) % 4];
+function showMenu() {
+  mode = 'menu'; demo = true; boom = null; planes = []; storms = []; $('#hud').style.display = $('#tool').style.display = 'none'; time = 0; nextIn = .5; const today = Kit.day(), dm = dailyMap(today), db = store.get('daily_' + today, 0);
+  const p = Kit.panel(`<h1>🗼 Tour de contrôle</h1><p>Attrape chaque appareil et trace sa route jusqu'au début de sa piste, dans le sens des flèches. Aucun ne doit se toucher.</p>
+    <div class="leg">${Object.values(KIND).map(k => `<span><i style="background:${k.col}"></i>${k.name} → ${k.where}</span>`).join('')}</div>
+    <div class="k-cards">${Object.entries(MAPS).map(([id, m]) => `<button class="k-card" data-map="${id}" ${open(id) ? '' : 'disabled'}><span><b>${open(id) ? '' : '🔒 '}${m.name}</b><small>${open(id) ? m.desc : `Pose ${m.need[1]} appareils sur « ${MAPS[m.need[0]].name} »`}</small><div class="stars">${starHtml(best(id))}</div><small>${best(id) ? `Record : ${best(id)} posés, ${store.get('score_' + id, 0)} pts` : ' '}</small></span></button>`).join('')}</div>
+    <div class="k-btns"><button class="main" data-a="daily">📅 Défi du jour : ${MAPS[dm].name}${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button></div>${Kit.foot()}`, 'wide');
+  p.querySelectorAll('[data-map]').forEach(b => { b.prepend(thumb(b.dataset.map)); b.onclick = () => start(b.dataset.map); });
+  p.querySelector('[data-a=daily]').onclick = () => start(dailyMap(Kit.day()), Kit.day()); p.querySelector('[data-a=top]').onclick = () => showTops('defi'); Kit.bindFoot(p);
+  load(Object.keys(MAPS).filter(open).pop());
+}
+function showTops(b) {
+  const p = Kit.panel(`<h2>🏆 Classement</h2><select><option value="defi">📅 Défi du jour</option>${Object.entries(MAPS).map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('')}</select><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`);
+  const s = p.querySelector('select'); s.style.cssText = 'padding:8px;border-radius:9px;background:#1b2740;border:1px solid #3a4a68'; s.value = b; s.onchange = () => showTops(s.value); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20);
+}
+function pause() {
+  if (mode !== 'play') return; mode = 'pause'; drag = null;
+  const p = Kit.panel('<h2>⏸ Pause</h2><p>Les avions attendent.</p><div class="k-btns"><button class="main" data-a="go">▶ Reprendre</button><button data-a="again">↻ Recommencer</button><button data-a="menu">☰ Menu</button></div>');
+  p.querySelector('[data-a=go]').onclick = resume; p.querySelector('[data-a=again]').onclick = () => start(map, day); p.querySelector('[data-a=menu]').onclick = showMenu;
+}
+function resume() { if (mode === 'pause') { mode = 'play'; Kit.close(); } }
+const fast = () => { speed = speed === 1 ? 2 : 1; hud(); };
+$('#tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.classList.contains('k-mute')) S.mute(!S.muted); else if (b.dataset.a === 'fast') fast(); else pause(); };
+addEventListener('keydown', e => { if (/INPUT|SELECT/.test((document.activeElement || {}).tagName)) return; const k = e.key.toLowerCase(); if (k === 's') S.mute(!S.muted); else if (k === 'p' || k === 'escape' || k === 'm') mode === 'pause' ? (k === 'm' ? showMenu() : resume()) : pause(); else if (k === 'f' && mode === 'play') fast(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+showMenu();
+window.__tour = { start, step, route, way, MAPS, store, paint, get planes() { return planes; }, get mode() { return mode; }, get lands() { return lands; }, get score() { return score; }, get W() { return W; }, get H() { return H; }, get view() { return { sc, ox, oy }; }, get peaks() { return M.peaks; } };
+</script>
+</body>
+</html>

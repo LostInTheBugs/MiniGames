@@ -2,6 +2,11 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.12.002] — 2026-12-24
+
+### Added
+- Relay: leaderboards for the other games of the repository (`game` and `board`), and rooms separated by game (used by Course de drones)
+
 ## [2026.12.001] — 2026-12-22
 
 ### Added

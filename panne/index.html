@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b1626">
+<title>Panne réseau</title>
+<style>
+  :root { --a: #17c3b2; --b: #2f8df5; }
+  #hud { position: fixed; left: 10px; top: 10px; display: none; gap: 6px 16px; align-items: center; flex-wrap: wrap; padding: 8px 16px; z-index: 9; font-weight: 700; pointer-events: none; max-width: calc(100vw - 210px); }
+  #hud b { font-size: 1.25em; color: #6ff0df; } #hud small { color: #9fb0c8; font-weight: 600; }
+  .stars { color: #ffd166; letter-spacing: 1px; } .stars u { color: rgba(255,255,255,.2); text-decoration: none; }
+  .lv { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 7px; margin: 10px 0; } .lv button { padding: 8px 0 !important; line-height: 1.2; } .lv .stars { font-size: .68em; display: block; } .lv .next { outline: 2px solid var(--a); }
+  h3 { margin-top: 12px; font-size: 1.02em; color: #8fe9dc; }
+</style>
+</head>
+<body>
+<div id="hud" class="k-glass"></div>
+<div class="k-tool" id="tool" style="display:none"><button data-a="again" title="Recommencer (R)">↻</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const GAME_VERSION = '2026.12.001';
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
+let mode = 'menu';   // menu | play | pause | won | over
+Kit.init({ id: 'panne', name: 'Panne réseau', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
+
+// ─── Réseau : un arbre qui part du serveur ; les bouts sont les postes, les nœuds les switchs ───
+// Côtés d'une case : 1 haut, 2 droite, 4 bas, 8 gauche
+const DIR = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]];
+const rot = m => ((m << 1) | (m >> 3)) & 15, bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1) + (m >> 3 & 1), flip = m => (m & 1 ? 8 : 0) | (m & 8 ? 1 : 0) | (m & 2 ? 4 : 0) | (m & 4 ? 2 : 0);
+const LEVELS = 40;
+const levelCfg = n => ({ w: Math.min(11, 4 + Math.floor(n / 5)), h: Math.min(8, 3 + Math.floor(n / 6)), fixed: n >= 8 ? .06 + n * .002 : 0, burnt: n >= 14 ? 1 + Math.floor((n - 14) / 7) : 0, loose: n >= 24 ? 14 - Math.min(6, (n - 24) * .4) : 0 });
+let w = 5, h = 4, cell = [], root = 0, port = false, game = null;
+function generate(cfg, seed) {
+  const r = Kit.rng(seed), A = cfg.w, B = cfg.h, m = new Array(A * B).fill(0); root = Math.floor(B / 2) * A + Math.floor(A / 2);
+  const seen = new Set([root]), edge = [root];
+  while (seen.size < A * B) {
+    // on pousse surtout depuis les cases récentes : de longs câbles, des carrefours de temps en temps
+    const q = r() < .62 ? edge.length - 1 - Math.floor(r() * Math.min(3, edge.length)) : Math.floor(r() * edge.length), k = edge[q], x = k % A, y = (k - x) / A;
+    const opt = DIR.filter(([dx, dy]) => { const a = x + dx, b = y + dy; return a >= 0 && b >= 0 && a < A && b < B && !seen.has(b * A + a); });
+    if (!opt.length || bits(m[k]) >= 3) { edge.splice(q, 1); if (!edge.length) for (const z of seen) if (bits(m[z]) < 4) edge.push(z); if (bits(m[k]) >= 3 && opt.length && r() < .05) edge.push(k); continue; }
+    const [dx, dy, a, b] = opt[Math.floor(r() * opt.length)], n = (y + dy) * A + x + dx; m[k] |= a; m[n] |= b; seen.add(n); edge.push(n);
+  }
+  w = A; h = B; cell = m.map((v, i) => ({ sol: v, m: v, i, kind: i === root ? 'srv' : bits(v) === 1 ? 'pc' : bits(v) > 2 ? 'sw' : 'cab', turn: 0, fix: false, burnt: false, repair: 0, on: false, anger: 0, virus: 0, look: Math.floor(r() * 97) }));
+  if (port) { const t = []; for (let y = 0; y < A; y++) for (let x = 0; x < B; x++) { const c = cell[x * A + y]; c.sol = c.m = flip(c.m); t.push(c); } cell = t; w = B; h = A; root = cell.findIndex(c => c.kind === 'srv'); }
+  return r;
+}
+function light() {   // qui est relié au serveur ?
+  const was = cell.map(c => c.on); for (const c of cell) c.on = false; const st = [root]; cell[root].on = true; cell[root].d = 0;
+  while (st.length) { const k = st.pop(), x = k % w, y = (k - x) / w, c = cell[k]; if (c.burnt) continue; for (const [dx, dy, a, b] of DIR) { const p = x + dx, q = y + dy; if (!(c.m & a) || p < 0 || q < 0 || p >= w || q >= h) continue; const n = cell[q * w + p]; if (n.on || !(n.m & b)) continue; n.on = true; n.d = c.d + 1; st.push(q * w + p); } }
+  let up = 0; cell.forEach((c, i) => { if (c.on && !was[i] && c.kind === 'pc') up++; if (c.burnt) c.on = false; }); return up;
+}
+const pcs = () => cell.filter(c => c.kind === 'pc'), online = () => pcs().filter(c => c.on && !c.virus).length;
+
+function startLevel(n, day) {
+  port = innerHeight > innerWidth * 1.05; const cfg = day ? { w: 9, h: 7, fixed: .07, burnt: 2, loose: 0 } : levelCfg(n), r = generate(cfg, day ? Kit.dayNo(day) * 53 + 1 : 7000 + n * 131);
+  let opt = 0;
+  // mélange dans l'ordre du dessin d'origine, pour que le défi soit le même à la verticale
+  const order = cell.slice().sort((a, b) => a.i - b.i);
+  for (const c of order) { const f = r(), t = 1 + Math.floor(r() * 3); if (f < cfg.fixed && c.kind !== 'srv') { c.fix = true; continue; } for (let i = 0; i < t; i++) c.m = rot(c.m); let k = 0, v = c.m; while (v !== c.sol) { v = rot(v); k++; } opt += k; }
+  const sw = order.filter(c => c.kind === 'sw' && !c.fix); for (let i = 0; i < cfg.burnt && sw.length; i++) { const c = sw.splice(Math.floor(r() * sw.length), 1)[0]; c.burnt = true; opt++; }
+  begin({ type: day ? 'day' : 'level', n, day, opt, moves: 0, t: 0, loose: cfg.loose, looseT: cfg.loose });
+  if (day) Kit.toast('📅 Défi du jour : relie tous les postes, vite', 2600);
+  else if (n === 0) Kit.toast('Touche une case pour la faire tourner : tous les postes doivent être reliés', 5500);
+  else if (n === 8) Kit.toast('🔩 Les cases vissées sont déjà bien posées', 3500); else if (n === 14) Kit.toast('🔥 Un switch a grillé : touche-le pour le remplacer', 3500); else if (n === 24) Kit.toast('🧦 Un collègue se prend les pieds dans les câbles…', 3500);
+}
+function startDuty() {
+  port = innerHeight > innerWidth * 1.05; generate({ w: 9, h: 6 }, Math.floor(Math.random() * 1e9));
+  begin({ type: 'duty', t: 0, moves: 0, score: 0, calls: 0, next: 4, opt: 0 }); Kit.toast('📟 Astreinte : garde tout le monde en ligne, 5 appels manqués et c\'est fini', 4500);
+}
+function begin(g0) { game = g0; mode = 'play'; view(); light(); Kit.close(); $('#hud').style.display = $('#tool').style.display = 'flex'; parts = []; hud(); }
+function hud() {
+  if (!game) return; const n = pcs().length;
+  $('#hud').innerHTML = (game.type === 'duty' ? `<div><small>Points</small> <b>${Math.floor(game.score)}</b></div><div><small>Appels manqués</small> ${'📞'.repeat(game.calls)}${'·'.repeat(5 - game.calls)}</div>`
+    : `<div><small>${game.type === 'day' ? '📅 Défi' : 'Niveau'}</small> <b>${game.type === 'day' ? '' : game.n + 1}</b></div><div><small>Gestes</small> ${game.moves}<small> / ${game.opt}</small></div><div><small>Temps</small> ${Math.floor(game.t)} s</div>`) + `<div><small>En ligne</small> <b>${online()}</b><small>/${n}</small></div>`;
+}
+function tap(c) {
+  if (mode !== 'play' || c.repair > 0) return;
+  if (c.burnt) { c.repair = 1.6; if (game.type !== 'duty') game.moves++; S.hiss(0, .25, .25, 'bandpass', 1800, 700); S.tone(240, .1, .1, .15, 'square'); return hud(); }
+  if (c.virus) { c.virus = 0; S.tone(900, 0, .1, .15, 'square', 400); spark(c, '#7dff9a'); light(); return hud(); }
+  if (c.fix) { S.tone(160, 0, .1, .15, 'square'); c.nope = .3; return; }
+  c.m = rot(c.m); c.turn = 1; game.moves++; S.hiss(0, .05, .2, 'highpass', 2600); S.tone(300 + Math.random() * 60, 0, .05, .1, 'triangle');
+  const up = light(); if (up) { S.tone(660, .03, .1, .12, 'triangle'); S.tone(880, .1, .15, .12, 'triangle'); } hud();
+}
+function step(dt) {
+  for (const c of cell) { if (c.turn > 0) c.turn = Math.max(0, c.turn - dt * 7); if (c.nope > 0) c.nope -= dt; if (c.repair > 0 && mode === 'play') { c.repair -= dt; if (c.repair <= 0) { c.burnt = false; light(); spark(c, '#8fe9ff'); S.tone(520, 0, .1, .15, 'triangle'); S.tone(780, .09, .16, .15, 'triangle'); hud(); } } }
+  if (mode !== 'play' || !game) return; const before = Math.floor(game.t); game.t += dt; const tick = Math.floor(game.t) !== before;
+  if (game.type === 'duty') duty(dt);
+  else {
+    if (game.loose && (game.looseT -= dt) <= 0) { game.looseT = game.loose; const l = cell.filter(c => c.kind === 'cab' && !c.fix && c.m === c.sol); if (l.length > 3) { trip(l[Math.floor(Math.random() * l.length)]); game.opt += 2; } }
+    if (online() === pcs().length && !cell.some(c => c.turn > 0)) return win();
+  }
+  if (tick) hud();
+}
+function trip(c) { let k = 1 + Math.floor(Math.random() * 3); while (k--) c.m = rot(c.m); if (c.m === c.sol) c.m = rot(c.m); c.turn = 1; c.nope = .5; light(); spark(c, '#ff8f5a'); S.hiss(0, .2, .3, 'lowpass', 900, 200); hud(); }
+function duty(dt) {
+  const up = online(); game.score += up * dt * .5;
+  if ((game.next -= dt) <= 0) {
+    game.next = Math.max(1.5, 5.2 - game.t / 38) * (.7 + Math.random() * .6); const q = Math.random();
+    const ok = cell.filter(c => c.kind !== 'srv' && !c.burnt && c.repair <= 0), sw = ok.filter(c => c.kind === 'sw'), pc = ok.filter(c => c.kind === 'pc' && c.on && !c.virus);
+    if (q < .2 && game.t > 20 && sw.length) { const c = sw[Math.floor(Math.random() * sw.length)]; c.burnt = true; light(); spark(c, '#ff7a3d'); S.hiss(0, .5, .35, 'bandpass', 700, 2600); Kit.toast('🔥 Un switch a grillé', 1200); }
+    else if (q < .36 && game.t > 45 && pc.length) { const c = pc[Math.floor(Math.random() * pc.length)]; c.virus = 9; S.tone(500, 0, .3, .18, 'sawtooth', 130); Kit.toast('🦠 Virus ! Touche le poste avant qu\'il ne se propage', 1500); }
+    else if (ok.length) trip(ok[Math.floor(Math.random() * ok.length)]); hud();
+  }
+  for (const c of cell) {
+    if (c.kind !== 'pc') continue;
+    if (c.virus && (c.virus -= dt) <= 0) { c.virus = 9; const l = pcs().filter(q => !q.virus && q.on); l.sort((a, b) => far(a, c) - far(b, c)); if (l[0]) { l[0].virus = 9; spark(l[0], '#c67dff'); } }
+    if (c.on && !c.virus) { c.anger = Math.max(0, c.anger - dt * .35); c.rang = false; continue; }
+    c.anger += dt / 17; if (c.anger > .7 && !c.rang) { c.rang = true; S.tone(1300, 0, .09, .13, 'square'); S.tone(1300, .14, .09, .13, 'square'); }
+    if (c.anger >= 1) { c.anger = .25; game.calls++; spark(c, '#ff4f4f'); S.tone(200, 0, .35, .25, 'sawtooth', 120); hud(); if (game.calls >= 5) return lose(); }
+  }
+}
+const far = (a, b) => { const i = cell.indexOf(a), j = cell.indexOf(b); return Math.abs(i % w - j % w) + Math.abs(Math.floor(i / w) - Math.floor(j / w)); };
+const starsOf = () => game.moves <= game.opt * 1.12 + 1 ? 3 : game.moves <= game.opt * 1.6 + 2 ? 2 : 1, starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
+function win() {
+  mode = 'won'; S.win(); wave = 0; const s = starsOf(), gm = game; let score = 0;
+  if (gm.type === 'level') { if (s > store.get('s' + gm.n, 0)) store.set('s' + gm.n, s); }
+  else { score = Math.max(100, Math.round(10000 - gm.t * 35 - Math.max(0, gm.moves - gm.opt) * 40)); if (score > store.get('d_' + gm.day, 0)) store.set('d_' + gm.day, score); }
+  setTimeout(() => { if (mode !== 'won' || game !== gm) return;
+    const next = gm.type === 'level' && gm.n + 1 < LEVELS, p = Kit.panel(`<h2>✅ Tout le monde est en ligne !</h2><p>${gm.moves} gestes (minimum ${gm.opt}) en ${Math.round(gm.t)} s</p>${gm.type === 'level' ? `<div class="stars" style="font-size:2em">${starHtml(s)}</div>` : `<p style="color:#fff;font-size:1.2em"><b>${score}</b> points</p>${Kit.publishHtml()}`}
+      <div class="k-btns">${next ? '<button class="main" data-a="next">▶ Niveau suivant</button>' : ''}<button data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+    if (next) p.querySelector('[data-a=next]').onclick = () => startLevel(gm.n + 1); p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; if (score) Kit.bindPublish(p, 'defi', score, gm.day);
+  }, 1300);
+}
+function lose() {
+  mode = 'over'; S.lose(); const sc = Math.floor(game.score), rec = sc > store.get('duty', 0); if (rec) store.set('duty', sc);
+  const p = Kit.panel(`<h2>📟 Fin de l'astreinte</h2><p>Cinq appels manqués en ${Math.floor(game.t / 60)} min ${Math.floor(game.t % 60)} s.</p><p style="color:#fff;font-size:1.2em"><b>${sc}</b> points ${rec && sc ? '· 🏆 record !' : ''}</p>${Kit.publishHtml()}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+  p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, 'astreinte', sc);
+}
+const again = () => game.type === 'duty' ? startDuty() : startLevel(game.n, game.day);
+
+// ─── Dessin ───
+let sz = 60, ox = 0, oy = 0, dpr = 1, parts = [], wave = 9;
+const { g } = Kit.canvas((a, b, d) => { dpr = d; view(); });
+function view() { const top = innerWidth < 700 && mode !== 'menu' ? 112 : 64; sz = Math.min((innerWidth - 24) / w, (innerHeight - top - 16) / h, 128); ox = (innerWidth - sz * w) / 2; oy = top + (innerHeight - top - 12 - sz * h) / 2; }
+function spark(c, col) { const i = cell.indexOf(c), x = ox + (i % w + .5) * sz, y = oy + (Math.floor(i / w) + .5) * sz; for (let q = 0; q < 14; q++) { const a = Math.random() * TAU, v = 40 + Math.random() * 130; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, col }); } }
+const rr = (x, y, a, b, r) => { g.beginPath(); g.roundRect(x, y, a, b, r); };
+function draw(dt) {
+  const t = performance.now() / 1000; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bgc = g.createRadialGradient(innerWidth / 2, innerHeight / 2, 50, innerWidth / 2, innerHeight / 2, Math.max(innerWidth, innerHeight) * .75); bgc.addColorStop(0, '#14304a'); bgc.addColorStop(1, '#081220'); g.fillStyle = bgc; g.fillRect(0, 0, innerWidth, innerHeight);
+  // moquette de bureau en fond
+  g.strokeStyle = 'rgba(120,190,230,.05)'; g.lineWidth = 1; const off = ox % sz; g.beginPath(); for (let x = off - sz; x < innerWidth + sz; x += sz) { g.moveTo(x, 0); g.lineTo(x, innerHeight); } for (let y = oy % sz - sz; y < innerHeight + sz; y += sz) { g.moveTo(0, y); g.lineTo(innerWidth, y); } g.stroke();
+  if (!cell.length) return; wave += dt * 14;
+  rr(ox - 9, oy - 9, sz * w + 18, sz * h + 18, 18); g.fillStyle = 'rgba(8,18,32,.55)'; g.fill(); g.strokeStyle = 'rgba(120,200,240,.18)'; g.stroke();
+  cell.forEach((c, i) => {
+    const x = ox + (i % w) * sz, y = oy + Math.floor(i / w) * sz, m = sz / 2; g.save(); g.translate(x + m, y + m); if (c.nope > 0) g.translate(Math.sin(t * 70) * 3, 0);
+    rr(-m + 2, -m + 2, sz - 4, sz - 4, sz * .13); g.fillStyle = c.fix ? '#1f3146' : (i % w + Math.floor(i / w)) % 2 ? '#152a40' : '#183049'; g.fill(); g.strokeStyle = c.on ? 'rgba(70,240,215,.25)' : 'rgba(255,255,255,.05)'; g.lineWidth = 1.5; g.stroke();
+    if (c.fix) { g.fillStyle = '#7e93ab'; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(a * (m - sz * .12), b * (m - sz * .12), sz * .032, 0, TAU); g.fill(); } }
+    // câbles
+    const e = 1 - c.turn; g.save(); if (c.turn > 0) g.rotate(-(1 - (1 - (1 - e) ** 2)) * Math.PI / 2);
+    const glow = c.on, col = glow ? '#3df0d4' : '#55708c', L = (wd, st) => { g.strokeStyle = st; g.lineWidth = wd; g.lineCap = 'butt'; g.lineJoin = 'round'; const s = DIR.filter(d => c.m & d[2]); g.beginPath(); if (s.length === 2) { g.moveTo(s[0][0] * m, s[0][1] * m); if (s[0][0] + s[1][0] === 0 && s[0][1] + s[1][1] === 0) g.lineTo(s[1][0] * m, s[1][1] * m); else g.quadraticCurveTo(0, 0, s[1][0] * m, s[1][1] * m); } else for (const d of s) { g.moveTo(0, 0); g.lineTo(d[0] * m, d[1] * m); } g.stroke(); };
+    if (glow) L(sz * .26, 'rgba(60,240,212,.13)'); L(sz * .15, '#081523'); L(sz * .095, col); L(sz * .03, glow ? '#e2fffa' : '#7d96b0');
+    if (glow && c.turn <= 0) { const u = (t * 1.3 + c.d * .5) % 1; for (const d of DIR) if (c.m & d[2]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(d[0] * m * u, d[1] * m * u, sz * .035, 0, TAU); g.fill(); } }
+    g.restore();
+    if (c.kind === 'srv') server(sz * .3, t); else if (c.kind === 'sw') sw(sz * .25, c, t, i); else if (c.kind === 'pc') pc(sz * .29, c, t);
+    if (mode === 'won' && Math.abs(wave - c.d) < 1.5) { rr(-m + 2, -m + 2, sz - 4, sz - 4, sz * .13); g.fillStyle = `rgba(120,255,225,${.4 * (1 - Math.abs(wave - c.d) / 1.5)})`; g.fill(); }
+    if (c.repair > 0) { g.strokeStyle = '#ffd166'; g.lineWidth = sz * .07; g.beginPath(); g.arc(0, 0, sz * .37, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - c.repair / 1.6)); g.stroke(); }
+    g.restore();
+  });
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = Math.max(0, 1 - p.t / .7); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, 3.4, 0, TAU); g.fill(); } g.globalAlpha = 1; parts = parts.filter(p => p.t < .7);
+}
+function server(s, t) { rr(-s * .82 + 2, -s * 1.05 + 4, s * 1.64, s * 2.1, s * .16); g.fillStyle = 'rgba(0,0,0,.4)'; g.fill(); rr(-s * .82, -s * 1.05, s * 1.64, s * 2.1, s * .16); g.fillStyle = '#26364d'; g.fill(); g.strokeStyle = '#6fa8dc'; g.lineWidth = 2; g.stroke(); for (let i = 0; i < 4; i++) { rr(-s * .64, -s * .88 + i * s * .47, s * 1.28, s * .35, s * .06); g.fillStyle = '#0e1a2b'; g.fill(); for (let q = 0; q < 4; q++) { g.fillStyle = Math.sin(t * (3 + q) + i * 2 + q) > -.2 ? ['#46ff9a', '#4fc3ff', '#46ff9a', '#ffd166'][q] : '#1c3148'; g.beginPath(); g.arc(-s * .45 + q * s * .24, -s * .7 + i * s * .47, s * .07, 0, TAU); g.fill(); } } }
+function sw(s, c, t, i) {
+  const hot = c.burnt; rr(-s + 2, -s * .62 + 4, s * 2, s * 1.24, s * .18); g.fillStyle = 'rgba(0,0,0,.4)'; g.fill(); rr(-s, -s * .62, s * 2, s * 1.24, s * .18); g.fillStyle = hot ? '#3b2a26' : '#2f7f9c'; g.fill(); g.strokeStyle = hot ? '#ff7a3d' : '#8bdcf2'; g.lineWidth = 1.5; g.stroke();
+  for (let q = 0; q < 4; q++) { g.fillStyle = '#0c1c2a'; g.fillRect(-s * .8 + q * s * .42, -s * .1, s * .32, s * .4); g.fillStyle = hot ? '#55302a' : c.on && Math.sin(t * (6 + q * 1.7) + i) > 0 ? '#6dff9f' : '#27506a'; g.fillRect(-s * .72 + q * s * .42, -s * .4, s * .16, s * .14); }
+  if (hot && c.repair <= 0) for (let q = 0; q < 4; q++) { const u = (t * .7 + q / 4) % 1; g.fillStyle = `rgba(170,170,180,${.45 * (1 - u)})`; g.beginPath(); g.arc(Math.sin(q * 9 + t) * s * .3, -s * .4 - u * s * 1.6, s * (.2 + u * .4), 0, TAU); g.fill(); g.fillStyle = q % 2 ? '#ffb347' : '#ff5a2a'; g.beginPath(); g.arc((q - 1.5) * s * .38, -s * .5 + Math.sin(t * 13 + q) * s * .13, s * .17, 0, TAU); g.fill(); }
+}
+function pc(s, c, t) {
+  const bad = c.virus > 0, on = c.on && !bad; g.fillStyle = '#0a1522'; g.fillRect(-s * .16, s * .55, s * .32, s * .28); rr(-s * .5, s * .78, s, s * .15, s * .07); g.fillStyle = '#8193a8'; g.fill(); rr(-s, -s * .85, s * 2, s * 1.45, s * .15); g.fillStyle = '#c5d2e0'; g.fill();
+  rr(-s * .87, -s * .72, s * 1.74, s * 1.19, s * .08); g.fillStyle = bad ? (Math.sin(t * 12) > 0 ? '#8c2fd0' : '#4a1a72') : on ? '#1fae9c' : '#1a2230'; g.fill();
+  g.strokeStyle = g.fillStyle = on ? '#eafffb' : bad ? '#fff' : '#ff8d7a'; g.lineWidth = s * .11; g.lineCap = 'round'; for (const q of [-1, 1]) { g.beginPath(); g.arc(q * s * .33, -s * .3, s * .09, 0, TAU); g.fill(); } g.beginPath(); if (on) g.arc(0, -s * .12, s * .32, .35, Math.PI - .35); else g.arc(0, s * .33, s * .3, Math.PI + .5, TAU - .5); g.stroke();
+  if (game && game.type === 'duty' && c.anger > .03) { rr(-s, s * 1.02, s * 2, s * .22, s * .1); g.fillStyle = '#0a1522'; g.fill(); rr(-s, s * 1.02, s * 2 * Math.min(1, c.anger), s * .22, s * .1); g.fillStyle = c.anger > .7 ? '#ff4f4f' : c.anger > .4 ? '#ffb347' : '#ffe08a'; g.fill(); if (c.anger > .7) { g.font = `${s * .9}px sans-serif`; g.textAlign = 'center'; g.fillText('📞', s * .75 + Math.sin(t * 40) * 2, -s * .55); } }
+}
+let last = performance.now();
+requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; step(dt); draw(dt); });
+document.querySelector('canvas').addEventListener('pointerdown', e => { const x = Math.floor((e.clientX - ox) / sz), y = Math.floor((e.clientY - oy) / sz); if (x >= 0 && y >= 0 && x < w && y < h && cell.length) tap(cell[y * w + x]); });
+
+// ─── Menus ───
+function showMenu() {
+  mode = 'menu'; game = null; $('#hud').style.display = $('#tool').style.display = 'none'; const done = n => store.get('s' + n, 0); let next = 0; while (next < LEVELS - 1 && done(next)) next++;
+  const today = Kit.day(), db = store.get('d_' + today, 0), tot = Array.from({ length: LEVELS }, (_, i) => done(i)).reduce((a, b) => a + b, 0);
+  const p = Kit.panel(`<h1>🔌 Panne réseau</h1><p>Le réseau est en vrac. Fais tourner les câbles pour relier tous les postes au serveur, avant que le téléphone ne sonne.</p>
+    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${next + 1}</button><button data-a="duty">📟 Astreinte${store.get('duty', 0) ? ` · ${store.get('duty', 0)} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button></div>
+    <h3>Niveaux <span class="stars">★ ${tot} / ${LEVELS * 3}</span></h3><div class="lv">${Array.from({ length: LEVELS }, (_, i) => `<button data-n="${i}" class="${i === next ? 'next' : ''}" ${i > next ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(done(i))}</span></button>`).join('')}</div>${Kit.foot()}`, 'wide');
+  p.querySelector('[data-a=play]').onclick = () => startLevel(next); p.querySelector('[data-a=duty]').onclick = startDuty; p.querySelector('[data-a=day]').onclick = () => startLevel(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi');
+  p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => startLevel(+b.dataset.n); }); Kit.bindFoot(p);
+  port = innerHeight > innerWidth; generate({ w: 12, h: 7 }, Kit.dayNo()); view(); light();
+}
+function tops(b) { const p = Kit.panel(`<h2>🏆 Classement</h2><div class="k-btns" style="margin:0 0 8px"><button data-b="defi" class="${b === 'defi' ? 'main' : ''}">📅 Défi du jour</button><button data-b="astreinte" class="${b !== 'defi' ? 'main' : ''}">📟 Astreinte</button></div><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`); p.querySelectorAll('[data-b]').forEach(q => { q.onclick = () => tops(q.dataset.b); }); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; const p = Kit.panel('<h2>⏸ Pause café</h2><div class="k-btns"><button class="main" data-a="go">▶ Reprendre</button><button data-a="again">↻ Recommencer</button><button data-a="menu">☰ Menu</button></div>'); p.querySelector('[data-a=go]').onclick = resume; p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; }
+function resume() { if (mode === 'pause') { mode = 'play'; Kit.close(); } }
+$('#tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.classList.contains('k-mute')) S.mute(!S.muted); else if (b.dataset.a === 'again') { if (mode === 'play') again(); } else pause(); };
+addEventListener('keydown', e => { if (/INPUT/.test((document.activeElement || {}).tagName)) return; const k = e.key.toLowerCase(); if (k === 's') S.mute(!S.muted); else if (k === 'r' && mode === 'play') again(); else if (['p', 'escape', 'm'].includes(k)) mode === 'pause' ? (k === 'm' ? showMenu() : resume()) : pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+showMenu();
+window.__panne = { startLevel, startDuty, step, tap, LEVELS, get cells() { return cell; }, get mode() { return mode; }, get game() { return game; }, get grid() { return { sz, ox, oy, w, h }; }, online: () => online(), total: () => pcs().length };
+</script>
+</body>
+</html>

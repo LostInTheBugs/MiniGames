@@ -4,6 +4,12 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.004] — 2026-12-24
+
+### Added
+- Four new games: Tour de contrôle (`tour/`), Panne réseau (`panne/`), Chasse-neige (`neige/`), Course de drones (`drones/`)
+- `shared/kit.js`: code common to the small games, copied into each of them by `node shared/sync.js`
+
 ## [2026.12.003] — 2026-12-22
 
 ### Added

@@ -2,7 +2,7 @@
 
 3D fire and rescue dispatch game — send canadairs, water-bombing helicopters and fire engines to forest fires, burning houses and towers, and road accidents.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
 
 ## 🗺️ Maps
 
@@ -131,7 +131,7 @@ The co-op mode needs the small WebSocket relay in [`relay/`](relay/) (Node 22 + 
 cd firefighter/relay
 docker compose up -d --build        # listens on 127.0.0.1:8008
 FF_RELAY_PORT=8010 docker compose up -d --build   # other host port
-curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.001","rooms":0}
+curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.002","rooms":0}
 ```
 
 | Variable | Default | Meaning |
@@ -159,6 +159,8 @@ location /firefighter/ws {
 
 The relay also serves the leaderboard: `GET /scores?map=village&level=1&mode=solo` and `POST /scores` (JSON `{map, level, mode, name, score, night, players}`; for the daily challenge `GET /scores?day=today` (or `YYYY-MM-DD`) and a `day` field in the POST), reached by the game at `/firefighter/ws/scores`.
 
+The other games of the repository use the same relay: leaderboards with `GET /scores?game=tour&board=ile[&day=…]` and `POST /scores` (`{game, board, name, score, day}`, one line per name), and rooms of their own (`game` in `create` / `join`).
+
 For local tests: `FF_SCORES_FILE=/tmp/scores.json node relay/server.js` then open `http://localhost:8080/firefighter/?relay=ws://localhost:8008`.
 
 ## 🔄 Updates
@@ -168,6 +170,9 @@ The game checks this repository's `firefighter-` releases every hour (GitHub API
 ## 📋 Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+### 2026.12.002
+- Relay shared with the other games
 
 ### 2026.12.001
 - Sounds, daily challenge, tutorial, touch controls; a co-op game survives the host leaving

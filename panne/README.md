@@ -1,0 +1,31 @@
+# 🔌 Panne réseau
+
+Network repair puzzle: turn the cables to connect every workstation to the server before the phone rings.
+
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=panne&expanded=true). Play: https://games.cloudfr.net/panne/
+
+![preview](preview.png)
+
+## How to play
+
+- **Tap** a tile to turn it. Every workstation must be linked to the server
+- **40 levels**, from 4 × 3 to 11 × 8 tiles; three stars for (almost) the minimum number of moves
+- Later levels add screwed tiles (already right), **burnt switches** to replace, and a colleague who trips over the cables
+- **Astreinte** (on call): the network works and falls apart. Keep everybody online: unplugged cables, burnt switches, viruses that spread. Five missed calls and it is over
+- **Daily challenge**: the same puzzle for everyone, scored on time and moves
+
+**Controls**: **R** restart · **P** pause · **S** sound
+
+## Tech and deployment
+
+HTML5 Canvas, no dependency; synthesised sounds; no build step. `kit.js` is a copy of [`shared/kit.js`](../shared/kit.js) (storage, sound, scores, dialogs, hourly update check).
+
+```bash
+python3 -m http.server 8080   # from the repository root → http://localhost:8080/panne/
+```
+
+The leaderboard uses the Firefighter relay at `/firefighter/ws/scores` on the same host (`?relay=ws://localhost:8008` for local tests). Without it the game works, minus the online part.
+
+## Release notes
+
+See [CHANGELOG.md](CHANGELOG.md).

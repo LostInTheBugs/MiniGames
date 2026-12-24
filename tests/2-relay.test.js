@@ -50,6 +50,13 @@ exports.tests = {
     check((await post(r, { ...s, day: '2020-01-01', score: 1 }, '2.0.0.4')).status === 400, 'old day accepted');
     check(!(await (await fetch(r.http + '/scores?map=ville&level=5&mode=solo')).json()).top.length, 'daily score leaked in the normal board');
   },
+  async 'other games have their own boards and rooms'(r) {
+    const s = { game: 'tour', board: 'ile', name: 'Zoé' };
+    check((await post(r, { ...s, score: 50 }, '3.0.0.1')).rank === 1, 'first score'); check((await post(r, { ...s, score: 20 }, '3.0.0.2')).kept === 50, 'best score kept');
+    check((await post(r, { ...s, game: 'x', score: 1 }, '3.0.0.3')).status === 400 && (await post(r, { ...s, board: '../a', score: 1 }, '3.0.0.4')).status === 400, 'bad names accepted');
+    check((await (await fetch(r.http + '/scores?game=tour&board=ile')).json()).top.length === 1, 'not listed');
+    const h = await open(r, { t: 'create', name: 'H', game: 'drones' }); check((await open(r, { t: 'join', name: 'P', code: h.got('joined').code })).got('error'), 'a Firefighter player joined a drone race');
+  },
   async 'scores are written when the server stops'(r) {
     r.proc.kill('SIGTERM'); await sleep(400);
     check(fs.readFileSync(r.file, 'utf8').includes('900'), 'score lost');

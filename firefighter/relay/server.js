@@ -90,6 +90,8 @@ const MAPS_OK = /^(village|ville|port|montagne|massif|cote|mp_foret|mp_littoral|
 const DAY_OK = /^\d{4}-\d\d-\d\d$/;
 // Jour courant à Paris (les défis changent à minuit, heure française), décalé de n jours
 const day = n => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + (n || 0) * 864e5));
+// Autres jeux du dépôt : tableaux libres « jeu|<jeu>|<tableau>[|jour] », une ligne par nom
+const GAMES_OK = /^(tour|floodcity|panne|neige|drones|frogger|catadventure)$/, BOARD_OK = /^[a-z0-9_-]{1,24}$/;
 let scores = {};
 try { scores = JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')) || {}; } catch (_) { scores = {}; }
 let saveT = null;
@@ -109,6 +111,11 @@ function json(res, code, obj) { res.writeHead(code, { 'content-type': 'applicati
 function handleScores(req, res, q) {
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (req.method === 'GET') {
+    if (q.has('game')) {
+      const g = String(q.get('game')), b = String(q.get('board')), d = q.get('day');
+      if (!GAMES_OK.test(g) || !BOARD_OK.test(b) || (d && !DAY_OK.test(d))) return json(res, 400, { error: 'paramètres invalides' });
+      return json(res, 200, { game: g, board: b, top: (scores[`jeu|${g}|${b}${d ? '|' + d : ''}`] || []).slice(0, 20) });
+    }
     if (q.has('day')) {
       const d = q.get('day') === 'today' ? day() : String(q.get('day'));
       if (!DAY_OK.test(d)) return json(res, 400, { error: 'paramètres invalides' });
@@ -127,6 +134,19 @@ function handleScores(req, res, q) {
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     const now = Date.now();
     if (now - (lastPost.get(ip) || 0) < 15000) return json(res, 429, { error: 'Patiente quelques secondes avant de publier un autre score' });
+    if (m.game !== undefined) {
+      const g = String(m.game), b = String(m.board), sc = Math.round(+m.score), dd = m.day === undefined ? null : String(m.day);
+      if (!GAMES_OK.test(g) || !BOARD_OK.test(b) || !(sc >= 0 && sc <= 10000000)) return json(res, 400, { error: 'score invalide' });
+      if (dd !== null && dd !== day() && dd !== day(-1)) return json(res, 400, { error: 'Ce défi est terminé' });
+      lastPost.set(ip, now);
+      for (const k of Object.keys(scores)) { const p = k.split('|'); if (p[0] === 'jeu' && p[3] && p[3] < day(-30)) delete scores[k]; }
+      const key = `jeu|${g}|${b}${dd ? '|' + dd : ''}`, list = scores[key] = scores[key] || [], e = { name: cleanName(m.name), score: sc, t: now };
+      const old = list.findIndex(o => o.name.toLowerCase() === e.name.toLowerCase());
+      if (old >= 0 && list[old].score >= sc) return json(res, 200, { ok: true, kept: list[old].score, rank: old + 1, top: list.slice(0, 20) });
+      if (old >= 0) list.splice(old, 1);
+      list.push(e); list.sort((a, c) => c.score - a.score); list.length = Math.min(list.length, 50); saveScores();
+      return json(res, 200, { ok: true, rank: list.indexOf(e) + 1 || null, top: list.slice(0, 20) });
+    }
     const map = String(m.map || ''), level = parseInt(m.level, 10), mode = m.mode === 'coop' ? 'coop' : 'solo', score = Math.round(+m.score);
     if (!MAPS_OK.test(map) || !(level >= 1 && level <= 10) || !(score >= 0 && score <= 500000)) return json(res, 400, { error: 'score invalide' });
     // défi du jour : celui du jour ou de la veille (partie commencée avant minuit)
@@ -175,7 +195,7 @@ wss.on('connection', ws => {
     if (m.t === 'create' && !room) {
       if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'error', msg: 'Serveur plein, réessaie plus tard' });
       const code = newCode(); if (!code) return send(ws, { t: 'error', msg: 'Aucun code libre' });
-      const r = { code, host: 0, players: new Map(), away: new Map(), specs: new Map(), next: 1, locked: false, last: Date.now() };
+      const r = { code, game: String(m.game || 'firefighter').slice(0, 16), host: 0, players: new Map(), away: new Map(), specs: new Map(), next: 1, locked: false, last: Date.now() };
       rooms.set(code, r);
       ws.pid = 0; ws.name = cleanName(m.name); ws.token = token(); ws.room = r; r.players.set(0, ws);
       send(ws, { t: 'joined', code, id: 0, host: 0, token: ws.token });
@@ -183,7 +203,7 @@ wss.on('connection', ws => {
     }
     if (m.t === 'join' && !room) {
       const r = rooms.get(String(m.code || '').toUpperCase().trim());
-      if (!r) return send(ws, { t: 'error', msg: 'Salon introuvable : vérifie le code' });
+      if (!r || r.game !== String(m.game || 'firefighter').slice(0, 16)) return send(ws, { t: 'error', msg: 'Salon introuvable : vérifie le code' });
       // coupure réseau franche : l'ancienne connexion peut sembler vivante une quinzaine de secondes.
       // Le jeton prouve que c'est le même joueur, la nouvelle connexion remplace l'ancienne.
       if (m.token) for (const o of r.players.values()) if ((o.pid !== r.host || r.locked) && o.token === String(m.token)) {
