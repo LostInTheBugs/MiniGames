@@ -58,6 +58,14 @@ exports.tests = {
     await p.click('#tuto [data-a=next]'); check(await p.evaluate(() => window.__ff.map === 'village' && !window.__ff.tuto), 'level 1 did not start');
     none(e); await p.context().close();
   },
+  async 'firefighter: every career mission starts, floods are pumped, progress is kept'({ web, b }) {
+    const e = [], p = await page(b, e, 'career'); await p.goto(`${web.url}/firefighter/`); await p.waitForFunction(() => window.__ff);
+    const bad = await p.evaluate(() => { const F = window.__ff, out = []; for (let i = 0; i < F.MISSIONS.length; i++) { F.startCareer(i); F.run(20); if (!F.career || F.career.i !== i || !F.vehicles.length || F.vehicles.some(v => !isFinite(v.x))) out.push(i + 1); } return out; });
+    check(!bad.length, `missions ${bad}`);
+    const pumped = await p.evaluate(() => { const F = window.__ff; F.startCareer(8); const f = F.makeIncident('flood'); F.incidents.push(Object.assign(f, { id: 999, sprite: { position: {}, removeFromParent() {}, material: { dispose() {} } } })); for (const v of F.vehicles.filter(q => q.type === 'fpt')) F.sendTo(v, f.x, f.z); F.run(60); return f.acc.done; });
+    check(pumped, 'flood not pumped'); await p.evaluate(() => { const F = window.__ff; F.startCareer(0); F.setElapsed(F.L.duration + 1); F.run(0.2); });
+    check(await p.evaluate(() => JSON.parse(localStorage.firefighter_career).i) === 1, 'next mission not unlocked'); none(e); await p.context().close();
+  },
   async 'firefighter: touch control'({ web, b }) {
     const e = [], p = await page(b, e, 'touch', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }); await p.goto(`${web.url}/firefighter/`); await p.waitForFunction(() => window.__ff);
     await p.evaluate(() => window.__ff.startTuto()); await p.tap('#tuto [data-a=next]'); await p.waitForTimeout(500);

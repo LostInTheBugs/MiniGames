@@ -2,6 +2,19 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.12.003] — 2026-12-24
+
+### Added
+- **Career** (« Carrière »): 16 missions over four seasons, a crew that gains experience, a budget to equip the station, medals; then harder years
+- **Seasons** in the career: landscape, weather and alerts change; new incident, the **flood** 🌊, pumped out by the fire engine or the forest truck
+- Cars and passers-by in the towns; they turn back from the fire. Decoration only, off in low quality
+
+### Changed
+- **Flames** drawn by the graphics card, leaning with the wind; sparks above burning buildings
+- **Smoke** grows, thins out and follows the current wind
+- **Night**: the fire lights up the ground, beacons light up the streets, headlights
+- Retardant drops are red
+
 ## [2026.12.002] — 2026-12-24
 
 ### Added

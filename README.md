@@ -5,7 +5,7 @@ A collection of self-contained web mini-games — pure HTML5/Canvas browser game
 | Game | Folder | Version | Notes |
 | ---- | ------ | ------- | ----- |
 | 🐱 **CatAdventure** | [`catadventure/`](catadventure/) | 2026.09.001-c3 | 2D platformer — a cat explores a city, collects fish and avoids obstacles. Pure HTML5 Canvas, no dependencies. |
-| 🚒 **Firefighter** | [`firefighter/`](firefighter/) | 2026.12.002 | 3D fire and rescue dispatch game — send canadairs, helicopters and fire engines to forest fires, burning buildings and road accidents; online co-op for up to 4 players, each with their own town and station on 192 × 192 maps (WebSocket relay on port 8008). Three.js (bundled). |
+| 🚒 **Firefighter** | [`firefighter/`](firefighter/) | 2026.12.003 | 3D fire and rescue dispatch game — send canadairs, helicopters and fire engines to forest fires, burning buildings and road accidents; online co-op for up to 4 players, each with their own town and station on 192 × 192 maps (WebSocket relay on port 8008). Three.js (bundled). |
 | 🗼 **Tour de contrôle** | [`tour/`](tour/) | 2026.12.001 | Air traffic control game: draw the route of each aircraft down to its runway, without a collision. |
 | 🔌 **Panne réseau** | [`panne/`](panne/) | 2026.12.001 | Network repair puzzle: turn the cables to connect every workstation to the server before the phone rings. |
 | 🚜 **Chasse-neige** | [`neige/`](neige/) | 2026.12.001 | Snow plough game: clear the streets before the 8 a.m. rush. |
@@ -18,7 +18,7 @@ A collection of self-contained web mini-games — pure HTML5/Canvas browser game
 Each game is versioned independently with the `YEAR.MONTH.NNN` scheme and released from this repository with a per-game tag:
 
 - `catadventure-2026.09.001-c3`
-- `firefighter-2026.12.002`
+- `firefighter-2026.12.003`
 - `tour-2026.12.001`
 - `panne-2026.12.001`
 - `neige-2026.12.001`

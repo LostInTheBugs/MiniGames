@@ -2,7 +2,7 @@
 
 3D fire and rescue dispatch game — send canadairs, water-bombing helicopters and fire engines to forest fires, burning houses and towers, and road accidents.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
 
 ## 🗺️ Maps
 
@@ -72,6 +72,14 @@ Trucks carry water (blue gauge): when empty they refill at the fire station or t
 - **Spectator**: « Regarder » in the room screen watches a co-op game, even one already started (**C** switches station)
 - **Online leaderboard**: publish your score from the end screen; the « Classement » tile shows the top 20 per map, level and mode
 
+### 🎖️ Career
+
+A year of **16 missions**, four per season, each with a story and three medals (hold until the end, plus two goals). A win opens the next mission; the following year is harder.
+
+- **Spring**: many road accidents · **Summer**: drought, forest fires · **Autumn**: storms and **floods** 🌊, to pump out with the fire engine or the forest truck · **Winter**: black ice (trucks 22 % slower), house fires. The landscape changes with the season
+- **Crew**: seven firefighters, one per vehicle type, gain experience; each level makes their vehicles faster and more effective. If a vehicle is lost, its firefighter rests for one mission
+- **Station**: missions bring a budget to buy vehicles. The career has its own fleet, separate from the « Caserne » upgrades
+
 ### 🎓 Tutorial and 📅 daily challenge
 
 - **Tutoriel**: a guided first mission in nine steps, impossible to lose
@@ -131,7 +139,7 @@ The co-op mode needs the small WebSocket relay in [`relay/`](relay/) (Node 22 + 
 cd firefighter/relay
 docker compose up -d --build        # listens on 127.0.0.1:8008
 FF_RELAY_PORT=8010 docker compose up -d --build   # other host port
-curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.002","rooms":0}
+curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.003","rooms":0}
 ```
 
 | Variable | Default | Meaning |
@@ -170,6 +178,9 @@ The game checks this repository's `firefighter-` releases every hour (GitHub API
 ## 📋 Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+### 2026.12.003
+- Career mode, seasons, new fire, smoke and night graphics, cars and passers-by
 
 ### 2026.12.002
 - Relay shared with the other games

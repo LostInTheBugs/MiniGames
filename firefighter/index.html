@@ -131,6 +131,12 @@
   #tuto button { padding: 7px 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.85); font: 600 0.92em Inter, sans-serif; cursor: pointer; }
   #tuto button.primary { background: linear-gradient(90deg, #ff8a3d, #ff4b2b); border: none; color: #fff; }
   .md-lb { margin-top: 6px; font-size: 0.9em; }
+  .cr-year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; } .cr-year > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .cr-year b { grid-column: 1 / -1; font-size: 0.8em; color: rgba(255,255,255,0.75); }
+  .cr-year button { padding: 5px 0; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #fff; font: 700 0.9em Inter, sans-serif; cursor: pointer; } .cr-year button small { display: block; font-size: 0.55em; color: #ffd54f; letter-spacing: 1px; } .cr-year button.on { border-color: #ff8a3d; background: rgba(255,120,50,0.25); } .cr-year button:disabled { opacity: 0.35; cursor: default; }
+  .cr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; font-size: 0.86em; } .cr-cols h3 { margin: 4px 0 8px; font-size: 1.05em; }
+  .cr-p { display: grid; grid-template-columns: 30px 1fr; align-items: center; margin-bottom: 5px; } .cr-p > span { font-size: 20px; } .cr-p.no { opacity: 0.45; } .cr-p .bar { height: 4px; background: rgba(255,255,255,0.12); border-radius: 3px; margin-top: 3px; } .cr-p .bar i { display: block; height: 100%; border-radius: 3px; background: #ffb347; }
+  .cr-v { display: grid; grid-template-columns: 28px 1fr 34px 96px; align-items: center; margin-bottom: 5px; } .cr-v i { font-style: normal; color: #9fe39f; font-weight: 700; } .cr-v button { padding: 4px 8px; border-radius: 8px; border: none; background: linear-gradient(90deg, #ff8a3d, #ff4b2b); color: #fff; font: 700 0.92em Inter, sans-serif; cursor: pointer; } .cr-v button:disabled { background: rgba(255,255,255,0.1); opacity: 0.6; cursor: default; }
+  @media (max-width: 700px) { .cr-year { grid-template-columns: 1fr 1fr; } .cr-cols { grid-template-columns: 1fr; } }
 
   @media (max-width: 900px), (max-height: 520px) {
     body:not(.vopen) #vlist { display: none !important; }
@@ -588,7 +594,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.002";
+const GAME_VERSION = "2026.12.003";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Firefighter v" + GAME_VERSION);
@@ -1862,6 +1868,7 @@ function buildTerrain() {
 }
 function paintCell(k) {
   cellColor(k, _c);
+  if (SEASON && !world.burned[k] && !(world.fire[k] > 0) && !(world.retard[k] > 0)) { const t = world.type[k], [h, f] = SEASONS[SEASON].ground; if (t === T.GRASS || t === T.FOREST || t === T.FIELD) _c.lerp(_c3.setHex(h), f); else if (SEASON === 'hiver' && t !== T.WATER) _c.lerp(_c3.setHex(h), t === T.ROAD ? 0.3 : 0.6); }
   // léger damier pour lire la grille, plus marqué sur l'herbe et la forêt
   const i = k % N, j = (k - i) / N;
   if (((i + j) & 1) && world.type[k] !== T.ROAD) _c.multiplyScalar(0.96);
@@ -1900,7 +1907,7 @@ function buildBuildings() {
       mat = new THREE.MeshLambertMaterial({ color: b.color });
       const body = new THREE.Mesh(new THREE.BoxGeometry(W, b.h, D), mat);
       body.position.y = b.h / 2;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.75, 0.8, 4), new THREE.MeshLambertMaterial({ color: b.roof }));
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(W, D) * 0.75, 0.8, 4), new THREE.MeshLambertMaterial({ color: seasonMix(b.roof, 0.82) }));
       roof.position.y = b.h + 0.4; roof.rotation.y = Math.PI / 4; roof.scale.set(W / Math.max(W, D), 1, D / Math.max(W, D));
       g.add(body, roof);
     } else if (b.kind === 'tower') {
@@ -1909,7 +1916,7 @@ function buildBuildings() {
       mat = new THREE.MeshLambertMaterial({ color: b.color, map: tex });
       const body = new THREE.Mesh(new THREE.BoxGeometry(W, b.h, D), mat);
       body.position.y = b.h / 2;
-      const top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, 0.12, D + 0.1), new THREE.MeshLambertMaterial({ color: 0x555a60 }));
+      const top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, 0.12, D + 0.1), new THREE.MeshLambertMaterial({ color: seasonMix(0x555a60, 0.8) }));
       top.position.y = b.h + 0.06;
       g.add(body, top);
     } else if (b.kind === 'warehouse') {
@@ -1993,7 +2000,7 @@ function setTree(q0, state) {
   const s = state === 'gone' ? 0.001 : state === 'burned' ? t.s * 0.55 : t.s;   // gone : arbre arraché par le bulldozer
   _m.compose(_v.set(t.x, t.y, t.z), _q.identity(), _s.set(s, state === 'burned' ? s * 0.8 : s, s));
   treeMesh.setMatrixAt(q, _m);
-  treeMesh.setColorAt(q, _c.setHex(state === 'burned' ? 0x1d1a18 : state === 'fire' ? 0x6b3a14 : state === 'retard' ? (q % 3 ? 0x9c4058 : 0xb04a64) : (q % 3 ? 0x2f6b2a : 0x3c7a30)));
+  treeMesh.setColorAt(q, _c.setHex(state === 'burned' ? 0x1d1a18 : state === 'fire' ? 0x6b3a14 : state === 'retard' ? (q % 3 ? 0x9c4058 : 0xb04a64) : SEASON ? SEASONS[SEASON].trees[(q * 7) % SEASONS[SEASON].trees.length] : (q % 3 ? 0x2f6b2a : 0x3c7a30)));
   treeMesh.instanceMatrix.needsUpdate = true;
   if (treeMesh.instanceColor) treeMesh.instanceColor.needsUpdate = true;
 }
@@ -2001,12 +2008,86 @@ function setTree(q0, state) {
 // ─── Flammes, lueurs, fumée, eau ───────────────────────────────
 const MAX_FLAMES = 4000;
 function buildFx() {
-  const fg = new THREE.ConeGeometry(0.28, 0.9, 6); fg.translate(0, 0.45, 0);
-  flameMesh = new THREE.InstancedMesh(fg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false }), MAX_FLAMES);
+  const fg = new THREE.PlaneGeometry(0.95, 1.5); fg.translate(0, 0.68, 0);
+  flameMesh = new THREE.InstancedMesh(fg, flameMaterial(), MAX_FLAMES);
   flameMesh.count = 0; flameMesh.frustumCulled = false;
   for (let q = 0; q < MAX_FLAMES; q++) flameMesh.setColorAt(q, _c.setHex(0xff8a1f));
   mapGroup.add(flameMesh);
-  smoke.init(); spray.init(); rain.init();
+  smoke.init(); spray.init(); rain.init(); buildGlow(); buildLife();
+}
+// Flammes : un rectangle tourné vers la caméra, dont le dessin (langues qui montent, cœur clair) est calculé par la carte graphique
+const flameTime = { value: 0 };
+function flameMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { t: flameTime, lean: { value: new THREE.Vector2() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `uniform vec2 lean; varying vec2 q; varying float seed; varying vec3 tint;
+      void main() { q = vec2(position.x / .95 + .5, position.y / 1.5 + .05); vec3 o = instanceMatrix[3].xyz; vec2 s = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+        seed = fract(sin(dot(floor(o.xz * 8.), vec2(12.9898, 78.233))) * 43758.5453) * 40.; tint = instanceColor; vec4 w = modelMatrix * vec4(o, 1.); vec3 to = cameraPosition - w.xyz; vec3 right = normalize(vec3(to.z, 0., -to.x));
+        w.xyz += right * position.x * s.x * 1.25 + vec3(0., position.y * s.y, 0.); w.xz += lean * q.y * q.y * s.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float t; varying vec2 q; varying float seed; varying vec3 tint;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { float T = t + seed; vec2 p = q; p.x += (n(vec2(q.y * 3. - T * 2.2, seed)) - .5) * .42 * q.y; float f = n(vec2(p.x * 4.5 + seed, p.y * 3. - T * 2.7)) * .62 + n(vec2(p.x * 9., p.y * 6. - T * 4.2 + seed)) * .38;
+        float w = (1. - abs(p.x - .5) * 2.3) * (1.02 - q.y); float v = w * 1.25 + (f - .52) * .95 * smoothstep(0., .5, q.y) - .16; float a = smoothstep(.0, .22, v) * smoothstep(0., .06, q.y) * smoothstep(0., .1, q.x) * smoothstep(1., .9, q.x);
+        if (a < .01) discard; vec3 c = mix(vec3(.85, .13, .02), tint * 1.05, smoothstep(.02, .42, v)); c = mix(c, vec3(1., .88, .45), smoothstep(.5, 1.05, v)); gl_FragColor = vec4(c * a, a * .72);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+// Lueur du feu au sol (discrète le jour, forte la nuit) et halo des gyrophares
+let glowInst = null;
+function buildGlow() {
+  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
+  glowInst = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: dotTexture(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, fog: false }), 420);
+  glowInst.frustumCulled = false; glowInst.count = 0; for (let q = 0; q < 420; q++) glowInst.setColorAt(q, _c.setHex(0)); mapGroup.add(glowInst);
+}
+function drawGlow(t) {
+  if (!glowInst) return; let q = 0; const force = nightMode ? 0.5 : 0.1, low = quality === 'basse', max = low ? 120 : 420;
+  const put = (x, y, z, s, hex, k) => { if (q >= max) return; _m.compose(_v.set(x, y + 0.12, z), _q.identity(), _s.set(s, 1, s)); glowInst.setMatrixAt(q, _m); glowInst.setColorAt(q++, _c.setHex(hex).multiplyScalar(k)); };
+  if (!low || nightMode) for (const v of vehicles) {
+    if (v.def.air || v.state === 'dead') continue; const busy = v.state !== 'idle' && v.state !== 'repair';
+    if (busy && v.type !== 'dozer') put(v.x, v.y, v.z, nightMode ? 5.5 : 3.2, Math.floor(t * 6 + v.id) % 2 ? 0xff2a3a : 0x2a7bff, nightMode ? 0.8 : 0.4);
+    if (nightMode && busy) put(v.x + Math.sin(v.heading) * 1.9, v.y, v.z + Math.cos(v.heading) * 1.9, 3.4, 0xffe2a8, 0.42);
+  }
+  if (nightMode && !low) for (const c of life.list) if (!c.kind && c.x !== undefined && q < 90) put(c.x + Math.sin(c.h) * 1.1, c.y, c.z + Math.cos(c.h) * 1.1, 1.9, 0xffe2a8, 0.33);
+  for (const b of world.buildings) if (b.fire > 0 && !b.lost) put(b.x, b.y0, b.z, 5 + 5 * b.fire + Math.sin(t * 9 + b.id) * 0.4, 0xff7a22, force * b.fire * 1.2);
+  const skip = Math.max(1, Math.ceil(burning.size / 200)); let i0 = 0;
+  for (const k of burning) { if (i0++ % skip) continue; const i = k % N, j = (k - i) / N; put(cx(i), cellH(i, j), cz(j), (2.6 + 1.2 * Math.sqrt(skip)) * (0.6 + 0.5 * world.fire[k]) + Math.sin(t * 8 + k) * 0.25, 0xff6a1a, force * world.fire[k]); }
+  glowInst.count = q; glowInst.instanceMatrix.needsUpdate = true; glowInst.instanceColor.needsUpdate = true;
+}
+// La vie en ville : voitures et passants sur les routes. Décor seulement, calculé chez chacun :
+// ils n'entrent jamais dans la simulation. Ils font demi-tour devant le feu, les passants courent.
+const life = { cars: null, folk: null, list: [], road: null };
+function buildLife() {
+  life.list = []; life.cars = life.folk = null; if (quality === 'basse') return;
+  const road = []; for (let k = 0; k < N * N; k++) if (world.type[k] === T.ROAD) road.push(k); if (road.length < 12) return;
+  const near = road.filter(k => { const i = k % N, j = (k - i) / N; return NB8.some(([a, b]) => inb(i + a * 2, j + b * 2) && world.bld[idx(i + a * 2, j + b * 2)] >= 0); });
+  const f = (N / 48) * (quality === 'haute' ? 1 : 0.6) * (nightMode ? 0.5 : 1), nc = Math.min(70, Math.round(road.length / 22 * f), road.length), np = Math.min(120, Math.round(near.length / 7 * f));
+  const pick = l => l[Math.floor(NATIVE_RANDOM() * l.length)], add = (kind, k) => { const i = k % N, j = (k - i) / N; life.list.push({ kind, i, j, pi: i, pj: j, ni: i, nj: j, u: 1, sp: kind ? 0.28 + NATIVE_RANDOM() * 0.2 : 1.3 + NATIVE_RANDOM() * 0.7, off: kind ? (NATIVE_RANDOM() < 0.5 ? 0.43 : -0.43) : 0.2, h: 0, run: 1, ph: NATIVE_RANDOM() * 9 }); };
+  for (let q = 0; q < nc; q++) add(0, pick(road)); if (near.length) for (let q = 0; q < np; q++) add(1, pick(near));
+  const mesh = (g, n) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial(), Math.max(1, n)); m.frustumCulled = false; m.count = 0; m.castShadow = !nightMode; mapGroup.add(m); return m; };
+  const cg = new THREE.BoxGeometry(0.3, 0.17, 0.54); cg.translate(0, 0.12, 0); life.cars = mesh(cg, nc); const top = new THREE.BoxGeometry(0.25, 0.13, 0.28); top.translate(0, 0.27, -0.03); life.tops = mesh(top, nc); life.tops.material.color.setHex(0x2b3846);
+  const pg = new THREE.CapsuleGeometry(0.055, 0.13, 2, 6); pg.translate(0, 0.13, 0); life.folk = mesh(pg, np);
+  for (let q = 0; q < nc; q++) { life.cars.setColorAt(q, _c.setHex(pickC([0xe8eaed, 0xc0392b, 0x2d6fb5, 0x2f343b, 0xd9a441, 0x5f7f6a, 0x9aa5b1]))); life.tops.setColorAt(q, _c.setHex(0xffffff)); }
+  for (let q = 0; q < np; q++) life.folk.setColorAt(q, _c.setHex(pickC([0xf4b183, 0x4f81bd, 0xc0504d, 0x9bbb59, 0x8064a2, 0xf2f2f2, 0x333f50])));
+}
+const pickC = l => l[Math.floor(NATIVE_RANDOM() * l.length)];
+function drawLife(dt, t) {
+  if (!life.cars) return; let nc = 0, np = 0;
+  const hot = (i, j) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (inb(i + a, j + b)) { const k = idx(i + a, j + b); if (world.fire[k] > 0) return true; const q = world.bld[k]; if (q >= 0 && world.buildings[q].fire > 0 && !world.buildings[q].lost) return true; } return false; };
+  for (const c of life.list) {
+    c.u += dt * c.sp * c.run;
+    if (c.u >= 1) {
+      c.u = Math.min(1, c.u - 1); c.pi = c.ni; c.pj = c.nj; const di = c.i === undefined ? 0 : c.ni - c.i, dj = c.nj - c.j; c.i = c.pi; c.j = c.pj;
+      const opt = NB8.slice(0, 4).filter(([a, b]) => inb(c.i + a, c.j + b) && world.type[idx(c.i + a, c.j + b)] === T.ROAD), calm = opt.filter(([a, b]) => !hot(c.i + a, c.j + b)); c.run = calm.length < opt.length || hot(c.i, c.j) ? (c.kind ? 4 : 1.5) : 1;
+      const l = calm.length ? calm : opt, ahead = l.filter(([a, b]) => !(a === -di && b === -dj)), straight = ahead.find(([a, b]) => a === di && b === dj), n = straight && NATIVE_RANDOM() < 0.78 ? straight : (ahead.length ? pickC(ahead) : l[0]); if (n) { c.ni = c.i + n[0]; c.nj = c.j + n[1]; }
+    }
+    const x0 = cx(c.pi), z0 = cz(c.pj), x1 = cx(c.ni), z1 = cz(c.nj), h = Math.atan2(x1 - x0, z1 - z0); if (x1 !== x0 || z1 !== z0) c.h = lerpAngle(c.h, h, Math.min(1, dt * 7));
+    const x = lerp(x0, x1, c.u) - Math.cos(c.h) * c.off, z = lerp(z0, z1, c.u) + Math.sin(c.h) * c.off, y = groundAt(x, z) + (c.kind ? Math.abs(Math.sin(t * 7 * c.run + c.ph)) * 0.03 : 0);
+    _m.compose(_v.set(x, y, z), _q.setFromAxisAngle(_v2.set(0, 1, 0), c.h), _s.set(1, 1, 1)); if (c.kind) life.folk.setMatrixAt(np++, _m); else { c.x = x; c.y = y; c.z = z; life.cars.setMatrixAt(nc, _m); life.tops.setMatrixAt(nc++, _m); }
+  }
+  for (const [m, n] of [[life.cars, nc], [life.tops, nc], [life.folk, np]]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
 }
 // Pluie : des gouttes autour du centre de la vue, visibles quand il pleut
 const rain = {
@@ -2021,13 +2102,14 @@ const rain = {
   },
   update(dt, intensity, cxp, czp) {
     if (!this.pts) return;
-    this.pts.visible = intensity > 0.05;
+    const snow = SEASON === 'hiver'; if (snow) intensity = Math.max(0.35, intensity);
+    this.pts.visible = intensity > 0.05; this.pts.material.size = snow ? 0.26 : 0.2; this.pts.material.color.setHex(snow ? 0xffffff : 0xbcd3e8); const fall = snow ? 3.2 : 22;
     if (!this.pts.visible) return;
     this.pts.material.opacity = 0.25 + 0.55 * intensity;
     this.pts.position.set(cxp, 0, czp);
     const p = this.pts.geometry.attributes.position.array;
     for (let q = 0; q < this.n; q++) {
-      p[q * 3 + 1] -= 22 * dt; p[q * 3] += wind.x * 3 * dt; p[q * 3 + 2] += wind.z * 3 * dt;
+      p[q * 3 + 1] -= fall * dt; p[q * 3] += wind.x * 3 * dt; p[q * 3 + 2] += wind.z * 3 * dt;
       if (p[q * 3 + 1] < 0) { p[q * 3 + 1] = 25; p[q * 3] = (NATIVE_RANDOM() - 0.5) * 70; p[q * 3 + 2] = (NATIVE_RANDOM() - 0.5) * 70; }
     }
     this.pts.geometry.attributes.position.needsUpdate = true;
@@ -2045,45 +2127,48 @@ function dotTexture() {
   return _dotTex;
 }
 const smoke = {
-  n: 700, pts: null, data: null, k: 0,
+  n: 1100, pts: null, data: null, k: 0,
   init() {
-    const pos = new Float32Array(this.n * 3).fill(-999);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x5a5550, size: 1.6, map: dotTexture(), transparent: true, opacity: 0.55, depthWrite: false }));
-    this.pts.frustumCulled = false;
-    this.data = Array.from({ length: this.n }, () => ({ life: 0, vx: 0, vz: 0 }));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 3).fill(-999), 3)); g.setAttribute('look', new THREE.BufferAttribute(new Float32Array(this.n * 3), 3));
+    this.pts = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: dotTexture() }, h: { value: 600 }, lit: { value: 1 } },
+      vertexShader: 'attribute vec3 look; varying vec3 L; uniform float h; void main() { L = look; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = min(look.x * h / -p.z, 220.); }',
+      fragmentShader: 'uniform sampler2D map; uniform float lit; varying vec3 L; void main() { float a = texture2D(map, gl_PointCoord).a * L.y; if (a < .004) discard; vec3 c = mix(vec3(.13, .12, .115), vec3(.62, .6, .58), L.z) * lit; gl_FragColor = vec4(c, a);\n#include <colorspace_fragment>\n}' }));
+    this.pts.frustumCulled = false; this.pts.renderOrder = 3;
+    this.data = Array.from({ length: this.n }, () => ({ life: 0, max: 1, vx: 0, vz: 0, s: 1 }));
     mapGroup.add(this.pts);
   },
-  emit(x, y, z) {
+  emit(x, y, z, big) {
     const q = this.k = (this.k + 1) % this.n, d = this.data[q], p = this.pts.geometry.attributes.position.array;
-    p[q * 3] = x + (NATIVE_RANDOM() - 0.5) * 0.4; p[q * 3 + 1] = y; p[q * 3 + 2] = z + (NATIVE_RANDOM() - 0.5) * 0.4;
-    d.life = 3 + NATIVE_RANDOM() * 2; d.vx = wind.x * 1.2; d.vz = wind.z * 1.2;
+    p[q * 3] = x + (NATIVE_RANDOM() - 0.5) * 0.5; p[q * 3 + 1] = y; p[q * 3 + 2] = z + (NATIVE_RANDOM() - 0.5) * 0.5;
+    d.life = d.max = 4.5 + NATIVE_RANDOM() * 3; d.vx = (NATIVE_RANDOM() - 0.5) * 0.4; d.vz = (NATIVE_RANDOM() - 0.5) * 0.4; d.s = (0.8 + NATIVE_RANDOM() * 0.7) * (big || 1);
   },
   update(dt) {
-    const p = this.pts.geometry.attributes.position.array;
+    const p = this.pts.geometry.attributes.position.array, l = this.pts.geometry.attributes.look.array; this.pts.material.uniforms.h.value = innerHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); this.pts.material.uniforms.lit.value = nightMode ? 0.3 : 1 - 0.25 * meteo.rain;
     for (let q = 0; q < this.n; q++) {
       const d = this.data[q]; if (d.life <= 0) continue;
-      d.life -= dt;
-      p[q * 3] += d.vx * dt; p[q * 3 + 1] += 1.4 * dt; p[q * 3 + 2] += d.vz * dt;
+      d.life -= dt; const u = 1 - d.life / d.max, w = 1.2 + 2.6 * u;   // plus haut, le vent porte davantage
+      p[q * 3] += (d.vx + wind.x * w) * dt; p[q * 3 + 1] += (1.55 - 0.9 * u) * dt; p[q * 3 + 2] += (d.vz + wind.z * w) * dt;
+      l[q * 3] = d.s * (0.9 + 3.6 * u); l[q * 3 + 1] = 0.5 * Math.min(1, u * 7) * (1 - u) ** 1.2; l[q * 3 + 2] = u;
       if (d.life <= 0) p[q * 3 + 1] = -999;
     }
-    this.pts.geometry.attributes.position.needsUpdate = true;
+    this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.look.needsUpdate = true;
   },
 };
 const spray = {
-  n: 900, pts: null, data: null, k: 0,
+  n: 1100, pts: null, data: null, k: 0,
   init() {
     const pos = new Float32Array(this.n * 3).fill(-999);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcdeeff, size: 0.32, map: dotTexture(), transparent: true, opacity: 0.9, depthWrite: false }));
-    this.pts.frustumCulled = false;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.n * 3).fill(1), 3));
+    this.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, vertexColors: true, size: 0.34, map: dotTexture(), transparent: true, opacity: 0.9, depthWrite: false }));
+    this.pts.frustumCulled = false; this.pts.renderOrder = 4;
     this.data = Array.from({ length: this.n }, () => ({ life: 0, vx: 0, vy: 0, vz: 0 }));
     mapGroup.add(this.pts);
   },
-  emit(x, y, z, vx, vy, vz, life) {
+  emit(x, y, z, vx, vy, vz, life, color) {
     const q = this.k = (this.k + 1) % this.n, d = this.data[q], p = this.pts.geometry.attributes.position.array;
     p[q * 3] = x; p[q * 3 + 1] = y; p[q * 3 + 2] = z;
     d.vx = vx; d.vy = vy; d.vz = vz; d.life = life || 1;
+    _c.setHex(color === undefined ? 0xcdeeff : color).toArray(this.pts.geometry.attributes.color.array, q * 3); this.pts.geometry.attributes.color.needsUpdate = true;
   },
   // jet en arc d'un point à un autre
   jet(x0, y0, z0, x1, y1, z1) {
@@ -2260,12 +2345,12 @@ const unlocked = id => Math.max(1, Math.min(10, store.get('unlocked_' + id, 1)))
 
 // ─── Lancement d'une partie ────────────────────────────────────
 function startGame(mapId, level, mode) {
-  DAILY = (mode && mode.daily) || null; TUTO = (mode && mode.tuto) || null; FORCED = DAILY ? DAILY.seed : TUTO ? TUTO.seed : null;
+  DAILY = (mode && mode.daily) || null; TUTO = (mode && mode.tuto) || null; CAREER = (mode && mode.career) || null; SEASON = CAREER ? CAREER.s : null; FORCED = DAILY ? DAILY.seed : TUTO ? TUTO.seed : null;
   tutoPanel0(); aimTap = null; document.body.classList.remove('vopen');
   currentMap = mapId; currentLevel = level; gameOver = false; paused = false;
-  L = levelCfg(mapId, level);
+  L = levelCfg(mapId, level); if (CAREER) careerRules();
   hideAim();
-  if (!DAILY && !TUTO) store.set('last_map', mapId);
+  if (!DAILY && !TUTO && !CAREER) store.set('last_map', mapId);
   // nettoyage
   disposeTree(mapGroup); scene.remove(mapGroup);
   mapGroup = new THREE.Group(); scene.add(mapGroup);
@@ -2322,7 +2407,7 @@ function startGame(mapId, level, mode) {
   $('#end-overlay').classList.remove('show'); $('#pause-overlay').classList.remove('show'); $('#pause-overlay').textContent = '⏸ Pause';
   wave2Reset();
   buildFleetBar(); updateUI(true); updateMpBar(); miniBuild(); updateToolbar();
-  flash(`${DAILY ? '📅 Défi du jour · ' : ''}${MAPS[mapId].icon} ${MAPS[mapId].name} — niveau ${level}${nightMode ? ' · 🌙 de nuit (avions au sol)' : ''} · ${droughtText()}, vent ${Math.round(wind.s * 40)} km/h`, 3000);
+  flash(`${DAILY ? '📅 Défi du jour · ' : CAREER ? '🎖️ ' + CAREER.m[4] + ' · ' : ''}${MAPS[mapId].icon} ${MAPS[mapId].name} — niveau ${level}${nightMode ? ' · 🌙 de nuit (avions au sol)' : ''} · ${droughtText()}, vent ${Math.round(wind.s * 40)} km/h`, 3000);
   if (!TUTO && !store.get('help_seen', false)) { store.set('help_seen', true); setTimeout(() => flash(isTouch() ? 'Touche ❓ pour l\'aide' : 'Appuie sur H pour l\'aide', 3500), 2400); }
 }
 function setWind() { wind.x = Math.sin(wind.a) * wind.s; wind.z = -Math.cos(wind.a) * wind.s; }
@@ -2354,7 +2439,7 @@ function goToMenu(keepRoom) {
   hideAim();
   if (MP.active || MP.code) { if (keepRoom) MP.active = false; else mpReset(); }
   updateMpBar();
-  currentMap = null; gameOver = false; paused = false; DAILY = null; TUTO = null; FORCED = null;
+  currentMap = null; gameOver = false; paused = false; DAILY = null; TUTO = null; CAREER = null; SEASON = null; FORCED = null;
   tutoPanel0(); updateToolbar(); document.body.classList.remove('vopen');
   for (const id of ['#hud', '#banner', '#wind', '#controls', '#fleet', '#vlist', '#minimap']) { const el = $(id); if (el) el.style.display = 'none'; }
   $('#end-overlay').classList.remove('show'); $('#pause-overlay').classList.remove('show');
@@ -2511,6 +2596,7 @@ const INC = {
   boat: { icon: '⛵', label: 'Feu de bateau' },
   accident: { icon: '🚗', label: 'Accident de la route' },
   camp: { icon: '⛺', label: 'Feu près d\'un camping' },
+  flood: { icon: '🌊', label: 'Inondation' },
 };
 function sector(x, z) {
   const t = N / 6;
@@ -2527,7 +2613,7 @@ let incRegion = -1;
 const inRegion = k => incRegion < 0 || !world.region || world.region[k] === incRegion;
 function spawnIncident() {
   if (world.region) incRegion = (incRegion + 1) % world.towns.length;
-  const w = MAPS[currentMap].incidents;
+  const w = incidentWeights();
   const kinds = Object.keys(w).filter(k => w[k] > 0);
   for (let tries = 0; tries < 6; tries++) {
     let r = Math.random() * kinds.reduce((a, k) => a + w[k], 0), kind = kinds[0];
@@ -2545,7 +2631,7 @@ function addIncident(inc, title) {
   inc.sprite.position.set(inc.x, inc.y + 2.6, inc.z);
   mapGroup.add(inc.sprite);
   const b = inc.b, a = inc.acc;
-  flash(`${title} — secteur ${sector(inc.x, inc.z)}${b && b.trapped ? ` — 👤 ${b.trapped} personne${b.trapped > 1 ? 's' : ''} bloquée${b.trapped > 1 ? 's' : ''}` : ''}${a && a.extract < 100 ? ' — victimes coincées : fourgon pompe nécessaire' : ''}`, 3000);
+  flash(`${title} — secteur ${sector(inc.x, inc.z)}${b && b.trapped ? ` — 👤 ${b.trapped} personne${b.trapped > 1 ? 's' : ''} bloquée${b.trapped > 1 ? 's' : ''}` : ''}${a && a.flood ? ' — habitants piégés : à pomper (fourgon ou CCF)' : a && a.extract < 100 ? ' — victimes coincées : fourgon pompe nécessaire' : ''}`, 3000);
 }
 // Bâtiment atteint par la propagation : nouvelle alerte s'il n'en a pas déjà une
 function alertBuilding(b) {
@@ -2564,13 +2650,14 @@ function makeIncident(kind) {
     for (const [di, dj] of NB8.slice(0, 4)) if (inb(i + di, j + dj) && Math.random() < 0.5) ignite(idx(i + di, j + dj), 0.2);
     return { kind, x: cx(i), z: cz(j), y: cellH(i, j), t: elapsed };
   }
-  if (kind === 'accident') {
+  if (kind === 'accident' || kind === 'flood') {
     const cands = [];
     for (let k = 0; k < N * N; k++) {
       if (world.type[k] !== T.ROAD || !inRegion(k)) continue;
       const i = k % N, j = (k - i) / N;
       if (world.stations.some(st => Math.hypot(i - st.door[0], j - st.door[1]) < 6)) continue;
       if (accidents.some(a => Math.hypot(a.i - i, a.j - j) < 4)) continue;
+      if (kind === 'flood' && !NB8.some(([a, b]) => inb(i + a, j + b) && world.bld[idx(i + a, j + b)] >= 0)) continue;
       cands.push(k);
     }
     if (!cands.length) return null;
@@ -2578,6 +2665,7 @@ function makeIncident(kind) {
     // extract : désincarcération par le fourgon pompe (inutile si personne n'est coincé) ; care : soins (VL surtout)
     const a = { i, j, x: cx(i), z: cz(j), y: cellH(i, j), timer: L.accidentTime * (N > 48 ? 1.5 : 1), maxT: L.accidentTime * (N > 48 ? 1.5 : 1),
       extract: Math.random() < 0.55 ? 0 : 100, care: 0, victims: 1 + Math.floor(Math.random() * 2), done: false, lost: false };
+    if (kind === 'flood') Object.assign(a, { flood: true, extract: 0, care: 100, timer: a.timer * 1.15 });   // eau à pomper : fourgon ou CCF
     a.id = ++incSeq;
     accidentMesh(a);
     accidents.push(a);
@@ -2591,6 +2679,11 @@ function makeIncident(kind) {
 }
 function accidentMesh(a) {
   const g = new THREE.Group();
+  if (a.flood) {
+    const w = new THREE.Mesh(new THREE.CircleGeometry(1.9, 26), new THREE.MeshStandardMaterial({ color: 0x5b7f95, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -3 })); w.rotation.x = -Math.PI / 2; w.position.y = 0.09; w.name = 'pool';
+    g.add(w, box(0.36, 0.14, 0.6, 0x9aa5b1, 0.3, 0.14, 0.1), box(0.07, 0.2, 0.07, 0xffcc80, 0.28, 0.3, 0.05), box(0.5, 0.05, 0.12, 0x8d6e4a, -0.7, 0.12, 0.5));
+    g.position.set(a.x, a.y, a.z); a.mesh = g; mapGroup.add(g); return;
+  }
   const c1 = box(0.36, 0.22, 0.62, 0x1e88e5, -0.12, 0.13, 0), c2 = box(0.36, 0.22, 0.62, 0xfdd835, 0.2, 0.13, 0.22);
   c1.rotation.y = 0.5; c2.rotation.y = -0.9;
   g.add(c1, c2);
@@ -2602,7 +2695,7 @@ function updateIncidents(dt) {
   for (const inc of incidents) {
     if (inc.over) continue;
     let active, ok = true;
-    if (inc.kind === 'accident') { active = !inc.acc.done && !inc.acc.lost; ok = inc.acc.done; }
+    if (inc.acc) { active = !inc.acc.done && !inc.acc.lost; ok = inc.acc.done; }
     else if (inc.kind === 'camp') { active = !inc.camp.done && !inc.camp.lost; ok = inc.camp.done; }
     else if (inc.b) { active = inc.b.fire > 0 && !inc.b.lost; ok = !inc.b.lost; }
     else {
@@ -2724,7 +2817,7 @@ function dispatch(x, z) {
   const v = pickVehicle(x, z);
   if (!v) { flash(vehicles.some(o => o.type === selectedType && mine(o)) ? 'Tous tes véhicules de ce type sont hors service' : MP.active ? 'Tu ne commandes aucun véhicule de ce type' : 'Aucun véhicule de ce type sur cette carte', 1500); return; }
   if (!usable(v)) { flash(`${v.def.short} ${v.num} est ${STATE_TXT[v.state]}`, 1500); selectedVehicle = null; return; }
-  selectedVehicle = null; SND.order();
+  selectedVehicle = null; SND.order(); if (CAREER) CAREER.use[v.type] = (CAREER.use[v.type] || 0) + 1;
   if (MP.isClient) MP.send({ k: 'go', v: v.id, x: r2(x), z: r2(z) }, MP.host);   // l'hôte exécute l'ordre
   else { sendTo(v, x, z); v.by = MP.active ? MP.id : undefined; if (MP.isHost) mpOnOrder(v, x, z, MP.id); }
   const homes = aimMesh && aimMesh.visible && v.type !== 'helico' && aimMesh.material.color.getHex() === 0xff5252;
@@ -2803,8 +2896,10 @@ function distToBuilding(b, x, z) {
   return Math.hypot(dx, dz);
 }
 // Cible la plus utile à portée d'un véhicule terrestre
+const pumpRate = v => v.def.extract || (v.type === 'ccf' ? 7 : 0);
 function accNeeds(v, a) {   // ce véhicule a-t-il quelque chose à faire sur cet accident ?
   if (a.done || a.lost) return false;
+  if (a.flood) return a.extract < 100 && pumpRate(v) > 0;
   if (a.extract < 100 && v.def.extract) return true;
   return !!v.def.care && a.care < 100;   // les secours attendent sur place que les victimes soient sorties
 }
@@ -2858,7 +2953,8 @@ function workGround(v, dt) {
       return;
     } else if (job.acc) {
       const a = job.acc;
-      if (a.extract < 100 && !d.extract) { /* attend le fourgon pompe */ }
+      if (a.flood) { a.extract = Math.min(100, a.extract + pumpRate(v) * 0.9 * dt); const w = a.mesh.getObjectByName('pool'); if (w) w.scale.setScalar(Math.max(0.05, 1 - a.extract / 115)); }
+      else if (a.extract < 100 && !d.extract) { /* attend le fourgon pompe */ }
       else if (a.extract < 100) { a.extract = Math.min(100, a.extract + d.extract * dt / (a.mult || 1)); if (a.extract >= 100 && !vehicles.some(o => o.type === 'vl' && usable(o) && o.target && Math.hypot(o.target.x - a.x, o.target.z - a.z) < 6)) flash('🔧 Victimes sorties : il faut maintenant les soigner (VL)', 2000); }
       else a.care = Math.min(100, a.care + d.care * dt / (a.mult || 1));
       tx = a.x; tz = a.z; ty = a.y + 0.3; helper(a, v);
@@ -3160,6 +3256,7 @@ function checkEnd() {
 }
 function endGame(win, why) {
   gameOver = true;
+  if (CAREER) return careerEnd(win, why);
   if (MP.isHost) { if (mpAudience()) MP.send(mpMakeSnap()); MP.lastEnd = { win, why: why || '' }; MP.send({ k: 'end', win, why: why || '', stats, elapsed, pst: MP.pst }); }
   const fp = Math.round(forestBurnedPct());
   const score = Math.max(0, Math.round((stats.score + Math.min(elapsed, 900) * 2 + (stats.buildTotal - stats.lost) * 10 - fp * 15 - stats.victims * 150) * (nightMode ? 1.3 : 1)));
@@ -3259,7 +3356,7 @@ function updateUI(force) {
   const b = $('#banner');
   b.classList.toggle('alert', !!accUrg && accUrg.timer < 20);
   b.textContent = `${MAPS[currentMap].icon} Niv. ${currentLevel} · ` +
-    (accUrg ? `🚗 Accident : ${accUrg.extract < 100 ? 'désincarcération (fourgon)' : 'soins (VL)'} — ${fmt(accUrg.timer)} · ` : '') +
+    (accUrg && accUrg.flood ? `🌊 Inondation : pompage (fourgon ou CCF) — ${fmt(accUrg.timer)} · ` : accUrg ? `🚗 Accident : ${accUrg.extract < 100 ? 'désincarcération (fourgon)' : 'soins (VL)'} — ${fmt(accUrg.timer)} · ` : '') +
     (meteo.rain > 0.1 ? '🌧️ pluie · ' : '') +
     (TUTO ? 'tutoriel' : elapsed < L.duration ? `prochaine alerte ≈ ${Math.ceil(nextIn)} s` : 'fin de mission') +
     (gameSpeed > 1 ? ' · ×2' : '');
@@ -3431,7 +3528,7 @@ function toggleHelp(show) {
       <h3>Nouveautés</h3><p>🚜 <b>Bulldozer</b> (<kbd>8</kbd>) : clique où creuser, il trace une tranchée de terre nue de 13 cases en travers du vent (aperçu brun) — le feu ne la franchit pas, sauf brandons. 🏃 <b>Évacuer</b> (<kbd>E</kbd>, 3 ordres par mission) : les habitants d'un quartier (rayon 7) sortent avant l'arrivée du feu ; chaque personne épargnée rapporte 40 points. ⚠️ <b>Incidents majeurs</b> (dès le niveau 2) : incendie d'usine qui explose s'il chauffe trop longtemps, carambolage (plusieurs fourgons puis des VL), feu menaçant un camping (tous les camions évacuent les campeurs). 🌙 <b>Missions de nuit</b> (case à cocher sous la carte choisie) : avions au sol, feu un peu plus lent, points ×1,3. 🔧 <b>Caserne</b> (bouton de l'accueil) : les crédits gagnés en mission (score ÷ 10) achètent des améliorations en solo.</p>
       <h3>Graphismes, spectateur, classement</h3><p>⚙️ <kbd>Q</kbd> (ou le bouton de l'accueil) change la qualité graphique : Haute, Moyenne (résolution normale, 60 % des arbres) ou Basse (sans ombres, 35 % des arbres). 👁 Dans le salon, « Regarder » rejoint une partie en spectateur, même commencée : <kbd>C</kbd> passe d'une caserne à l'autre. 🏆 En fin de mission, « Publier » envoie ton score (ou celui de l'équipe) au classement en ligne, visible depuis le bouton 🏆 Classement de l'accueil.</p>
       <h3>Multijoueur (coopération)</h3><p>Onglet <b>Multijoueur</b> de l'accueil, puis « Ouvrir le salon » : crée un salon et partage son code (ou le lien), jusqu'à 4 joueurs. L'hôte choisit une des 4 cartes multijoueur (192 × 192 cases) et le niveau : chaque pompier a <b>sa ville et sa caserne</b> (pompiers, échelle, VL, CCF, hélico), loin des autres ; Canadair et avion de retardant sont <b>communs</b>, à l'aérodrome — le premier qui les demande les prend. Les alertes tombent à tour de rôle dans chaque secteur, et chacun peut envoyer ses véhicules en renfort chez les autres. Tu ne commandes que tes véhicules ; ceux des autres portent la couleur de leur pompier. La <b>mini-carte</b> (en bas à gauche) montre feux, casernes et véhicules : un clic dessus y déplace la vue, <kbd>C</kbd> ramène sur ta caserne. <b>Entraide</b> : <kbd>B</kbd> (ou 🆘 Renforts) demande un type de véhicule à un endroit — le premier coéquipier qui y envoie le sien répond à l'appel ; <kbd>T</kbd> ouvre les messages rapides ; 🔒 dans la liste réserve un avion commun 60 s. Une fois par mission, un <b>feu majeur</b> démarre entre deux secteurs. En fin de partie, un <b>bilan par pompier</b> (ordres, renforts, évacués, secours, bâtiments sauvés, foyers éteints, dégâts). Coupure ou page rechargée : tu as 2 minutes pour reprendre ta place. Si l'hôte part ou perd sa connexion, un autre joueur reprend la partie là où elle en est. <kbd>Maj</kbd> + clic (ou <kbd>G</kbd>) pose un repère visible par toute l'équipe. <kbd>P</kbd> met la partie en pause pour tout le monde ; seul l'hôte règle la vitesse et relance.</p>
-      <h3>Sons, défi du jour, tactile</h3><p>🔊 <kbd>S</kbd> (ou le bouton) coupe ou remet le son. 📅 Le <b>défi du jour</b> propose la même mission à tout le monde, avec son propre classement ; il change à minuit. 🎓 Le <b>tutoriel</b> peut être refait depuis l'accueil. Sur tablette ou téléphone : un doigt déplace la vue, deux doigts zooment et pivotent, toucher envoie le véhicule ; pour les avions, le bulldozer et l'évacuation, le premier toucher montre la zone et le second confirme.</p>
+      <h3>Sons, défi du jour, tactile</h3><p>🔊 <kbd>S</kbd> (ou le bouton) coupe ou remet le son. 📅 Le <b>défi du jour</b> propose la même mission à tout le monde, avec son propre classement ; il change à minuit. 🎖️ La <b>carrière</b> enchaîne seize missions sur une année : chaque saison a ses dangers (inondations 🌊 à pomper en automne, verglas en hiver), l'équipe gagne de l'expérience et le budget sert à équiper la caserne. 🎓 Le <b>tutoriel</b> peut être refait depuis l'accueil. Sur tablette ou téléphone : un doigt déplace la vue, deux doigts zooment et pivotent, toucher envoie le véhicule ; pour les avions, le bulldozer et l'évacuation, le premier toucher montre la zone et le second confirme.</p>
       <h3>Commandes</h3><p><kbd>Clic</kbd> envoyer · <kbd>Clic droit</kbd> pivoter · <kbd>Clic milieu</kbd> déplacer · <kbd>Molette</kbd> zoom · <kbd>1</kbd>–<kbd>8</kbd> type de véhicule · <kbd>E</kbd> évacuer · <kbd>C</kbd> caserne · <kbd>Q</kbd> qualité · <kbd>F</kbd> vitesse ×2 · <kbd>P</kbd>/<kbd>Échap</kbd> pause · <kbd>S</kbd> son · <kbd>R</kbd> recommencer · <kbd>M</kbd> menu · à l'accueil, <kbd>Entrée</kbd> lance la carte choisie</p>`;
   } else if (!MP.active) { paused = false; }
 }
@@ -3459,7 +3556,7 @@ function frame(now) {
     wave2Frame(dt);
     wave3Frame(dt);
     wave4Frame(dt, t);
-    drawFire(t, dt);
+    drawFire(t, dt); flameTime.value = t; flameMesh.material.uniforms.lean.value.set(wind.x, wind.z).multiplyScalar(0.55); drawGlow(t); drawLife(paused ? 0 : dt, t);
     smoke.update(paused ? 0 : dt); spray.update(paused ? 0 : dt);
     rain.update(paused ? 0 : dt, meteo.rain, controls.target.x, controls.target.z);
     // ciel plus sombre sous la pluie
@@ -3520,7 +3617,8 @@ function drawFire(t, dt) {
       put(b.x + ox, b.y0 + b.h + (b.kind === 'house' ? 0.2 : 0), b.z + oz, 0.7 + b.fire * 0.9, b.fire, b.id * 3 + p);
     }
     if (b.kind === 'tower') for (let f = 1; f < b.floors; f += 2) put(b.x + b.wd / 2 - 0.05, b.y0 + f * 0.8, b.z, 0.45 * b.fire + 0.15, b.fire, b.id + f);
-    if (!paused && NATIVE_RANDOM() < dt * 6 * b.fire) smoke.emit(b.x, b.y0 + b.h + 1, b.z);
+    if (!paused && NATIVE_RANDOM() < dt * 6 * b.fire) smoke.emit(b.x + (NATIVE_RANDOM() - 0.5) * b.wd * 0.6, b.y0 + b.h + 0.9, b.z + (NATIVE_RANDOM() - 0.5) * b.dp * 0.6, 1.3);
+    if (!paused && quality !== 'basse' && NATIVE_RANDOM() < dt * 5 * b.fire) spray.emit(b.x, b.y0 + b.h + 0.6, b.z, (NATIVE_RANDOM() - 0.5) * 2 + wind.x * 2, 5 + NATIVE_RANDOM() * 3, (NATIVE_RANDOM() - 0.5) * 2 + wind.z * 2, 1.1, 0xffa040);
   }
   flameMesh.count = q;
   flameMesh.instanceMatrix.needsUpdate = true;
@@ -4847,6 +4945,7 @@ const ownedUp = () => store.get('upgrades', {});
 const credits = () => store.get('credits', 0);
 function upgradedDef(type) {
   const base = VEH[type];
+  if (CAREER) return careerDef(type, base);
   if (MP.active || DAILY || TUTO) return base;
   const up = ownedUp(), d = Object.assign({}, base);
   if (!d.air) {
@@ -4858,6 +4957,7 @@ function upgradedDef(type) {
   return d;
 }
 function upgradeFleet(fleet) {
+  if (CAREER) return Object.assign({}, CAREER.veh, currentMap && MAPS[currentMap].fleet.tanker ? { tanker: MAPS[currentMap].fleet.tanker } : {});
   if (MP.active || DAILY || TUTO) return fleet;
   const up = ownedUp(), f = Object.assign({}, fleet);
   for (const t of ['fpt', 'ccf', 'helico']) if (up[t] && f[t] !== undefined) f[t] = (f[t] || 0) + 1;
@@ -5150,7 +5250,7 @@ function startDaily(day) {
   startGame(d.map, d.level, { daily: d });
 }
 function restartGame() {
-  if (DAILY) startDaily(DAILY.day); else if (TUTO) startTuto(); else startGame(currentMap, currentLevel);
+  if (CAREER) startCareer(CAREER.i); else if (DAILY) startDaily(DAILY.day); else if (TUTO) startTuto(); else startGame(currentMap, currentLevel);
 }
 const dailyBest = day => { const b = store.get('daily_best', null); return b && b.day === day ? b.score : 0; };
 const dayFr = day => new Date(day + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -5419,6 +5519,98 @@ function mpRejoinedAsHost(wasHost) {
 
 
 // ═══════════════════════════════════════════════════════════════
+// Carrière : une année de missions, une équipe qui progresse, une caserne à équiper
+// ═══════════════════════════════════════════════════════════════
+let CAREER = null, SEASON = null;
+const SEASONS = {
+  printemps: { icon: '🌸', name: 'Printemps', tip: 'Les beaux jours : beaucoup d\'accidents de la route.', ground: [0x8fd05a, 0.22], trees: [0x4f9a3a, 0x5aa845, 0xe9b3c8], w: { accident: 3 }, drought: 0.2, wind: 0.9, rain: 0.35 },
+  ete: { icon: '☀️', name: 'Été', tip: 'La sécheresse : la forêt s\'enflamme pour un rien.', ground: [0xcdb35f, 0.4], trees: [0x4d7a2c, 0x5f8433, 0x6b8a35], w: { forest: 5 }, drought: 0.8, wind: 1.15, rain: 0.05 },
+  automne: { icon: '🍂', name: 'Automne', tip: 'Pluie et tempêtes : des inondations 🌊 à pomper avec le fourgon ou le CCF.', ground: [0x9a7f46, 0.3], trees: [0xd98a2b, 0xb5532a, 0xc9a13a, 0x6f7a2f], w: { flood: 7, forest: -9, accident: 1 }, drought: 0.15, wind: 1.5, rain: 0.8 },
+  hiver: { icon: '❄️', name: 'Hiver', tip: 'Verglas : camions plus lents, accidents et feux de cheminée.', ground: [0xf1f5fa, 0.86], trees: [0x5f7f78, 0xdfe8ee, 0x7a958e], w: { house: 5, accident: 2, forest: -9 }, drought: 0.1, wind: 0.8, rain: 0.4, ice: 0.78 },
+};
+const GOALS = {
+  novic: { t: () => 'Aucune victime', ok: () => stats.victims === 0 }, lost: { t: n => `${n} bâtiment${n > 1 ? 's' : ''} perdu${n > 1 ? 's' : ''} au plus`, ok: n => stats.lost <= n },
+  score: { t: n => `Marquer ${n} points`, ok: n => stats.score >= n }, noveh: { t: () => 'Ramener tous les véhicules', ok: () => !stats.vehLost }, forest: { t: n => `Moins de ${n} % de forêt brûlée`, ok: n => forestBurnedPct() < n }, solved: { t: n => `${n} interventions réussies`, ok: n => stats.resolved >= n },
+};
+// saison, carte, niveau, nuit, titre, histoire, deux objectifs
+const MISSIONS = [
+  ['printemps', 'village', 1, 0, 'Premier jour', 'Le chef te confie les clés de la caserne du village. Fais simple : personne ne doit manquer à l\'appel ce soir.', ['novic'], ['lost', 0]],
+  ['printemps', 'village', 2, 0, 'Week-end de Pâques', 'Tout le monde est sur la route. Garde un fourgon et le VL sous la main.', ['novic'], ['solved', 4]],
+  ['printemps', 'ville', 2, 0, 'Renfort en ville', 'La grande ville manque de bras. Ici, les immeubles sont hauts et l\'échelle ne quitte pas les rues.', ['lost', 0], ['noveh']],
+  ['printemps', 'port', 2, 1, 'Nuit sur les quais', 'Les avions dorment, les entrepôts non.', ['novic'], ['lost', 1]],
+  ['ete', 'village', 3, 0, 'Coup de chaud', 'Trois semaines sans pluie. Le moindre mégot fait partir la colline.', ['forest', 15], ['lost', 1]],
+  ['ete', 'cote', 3, 0, 'Retour de plage', 'Pinède, vent de terre et embouteillages : la côte retient son souffle.', ['novic'], ['forest', 12]],
+  ['ete', 'montagne', 4, 0, 'L\'orage sec', 'De la foudre, pas une goutte d\'eau. Les camions peinent dans les lacets.', ['forest', 15], ['noveh']],
+  ['ete', 'massif', 4, 0, 'Le grand feu', 'Tout le massif est en alerte rouge. Pose des barrières avant d\'attaquer.', ['forest', 12], ['lost', 2]],
+  ['automne', 'village', 3, 0, 'Les caves débordent', 'La rivière monte. Les habitants piégés comptent sur tes pompes.', ['novic'], ['solved', 5]],
+  ['automne', 'port', 4, 0, 'Avis de tempête', 'Rafales sur les quais, eau dans les rues.', ['lost', 1], ['solved', 5]],
+  ['automne', 'ville', 4, 0, 'La crue', 'Le fleuve entre en ville. Tout arrive en même temps.', ['novic'], ['noveh']],
+  ['automne', 'cote', 4, 1, 'Épisode méditerranéen', 'Un mois de pluie en une nuit.', ['novic'], ['solved', 7]],
+  ['hiver', 'montagne', 4, 0, 'Verglas au col', 'La route du col est une patinoire. Prévois large sur les temps de trajet.', ['novic'], ['noveh']],
+  ['hiver', 'village', 5, 1, 'Feux de cheminée', 'Il fait −12 °C et toutes les cheminées tirent à fond.', ['lost', 1], ['novic']],
+  ['hiver', 'port', 5, 0, 'Grand froid', 'Les bouches gèlent, les entrepôts brûlent.', ['lost', 1], ['noveh']],
+  ['hiver', 'ville', 6, 1, 'La nuit du réveillon', 'Dernière garde de l\'année. La ville fait la fête, pas toi.', ['novic'], ['lost', 1]],
+];
+const CAREER_SHOP = { fpt: 420, epa: 480, vl: 260, ccf: 340, dozer: 380, helico: 700, canadair: 950 }, CAREER_MAX = { fpt: 5, epa: 3, vl: 3, ccf: 5, dozer: 1, helico: 2, canadair: 2 };
+const CREW0 = [['Inès', '👩‍🚒', 'fpt'], ['Marco', '👨‍🚒', 'epa'], ['Lucie', '👩‍⚕️', 'vl'], ['Karim', '👨‍🚒', 'ccf'], ['Théo', '👷', 'dozer'], ['Anna', '👩‍✈️', 'helico'], ['Paul', '👨‍✈️', 'canadair']];
+const XP_STEPS = [0, 60, 150, 280, 450, 700], xpLevel = xp => XP_STEPS.filter(v => xp >= v).length - 1;
+function careerGet() {
+  const c = store.get('career', null);
+  return c && c.v === 1 ? c : { v: 1, year: 1, i: 0, money: 300, veh: { fpt: 2, epa: 1, vl: 1, ccf: 1, canadair: 1 }, crew: CREW0.map(([n, f, t]) => ({ n, f, t, xp: 0, out: 0 })), medals: {}, missions: 0 };
+}
+const careerSet = c => store.set('career', c);
+const careerLevel = (c, m) => Math.min(9, m[2] + (c.year - 1) * 2);
+function careerDef(type, base) {   // l'équipier affecté au type rend ses véhicules meilleurs
+  const d = Object.assign({}, base), p = CAREER.crew.find(q => q.t === type), l = p && !p.out ? xpLevel(p.xp) : 0;
+  d.speed *= 1 + 0.04 * l; for (const k of ['bEff', 'cellEff', 'extract', 'care', 'evac']) if (d[k]) d[k] *= 1 + 0.07 * l; d.refill = 1 + 0.08 * l; if (!d.air && SEASONS[SEASON].ice) d.speed *= SEASONS[SEASON].ice;
+  return d;
+}
+function careerRules() {   // la saison modifie la météo et les alertes de la mission
+  const S = SEASONS[SEASON]; Object.assign(L, { drought: Math.max(0.05, Math.min(0.95, S.drought + 0.03 * currentLevel)), rainChance: S.rain, wind: L.wind * S.wind });
+  if (SEASON === 'hiver') L.accidentTime *= 1.25;
+}
+function incidentWeights() {
+  const w = Object.assign({}, MAPS[currentMap].incidents); if (CAREER) for (const [k, v] of Object.entries(SEASONS[SEASON].w)) if (w[k] !== undefined || k === 'flood') w[k] = Math.max(0, (w[k] || 0) + v);
+  return w;
+}
+function startCareer(i) {
+  const c = careerGet(), m = MISSIONS[i]; nightMode = !!m[3];
+  startGame(m[1], careerLevel(c, m), { career: { i, m, crew: c.crew, veh: c.veh, use: {}, s: m[0] } });
+  flash(`${SEASONS[m[0]].icon} ${m[4]} — ${SEASONS[m[0]].tip}`, 4500);
+}
+function careerEnd(win, why) {
+  const c = careerGet(), { i, m, use } = CAREER, met = [m[6], m[7]].map(([g, n]) => win && GOALS[g].ok(n)), medals = win ? 1 + met.filter(Boolean).length : 0, key = c.year + '-' + i, before = c.medals[key] || 0;
+  const score = Math.max(0, Math.round((stats.score + (stats.buildTotal - stats.lost) * 4 - stats.victims * 100) * (nightMode ? 1.3 : 1))), pay = win ? Math.round(120 + score * 0.12 + 70 * medals) : Math.round(30 + score * 0.04), ups = [];
+  c.money += pay; c.medals[key] = Math.max(before, medals); c.missions++;
+  for (const p of c.crew) { if (p.out > 0) { p.out--; continue; } if (!c.veh[p.t] && !currentFleet[p.t]) continue; const l = xpLevel(p.xp); p.xp += (win ? 18 : 8) + Math.min(32, (use[p.t] || 0) * 6); if (xpLevel(p.xp) > l) ups.push(`${p.f} ${p.n} passe niveau ${xpLevel(p.xp)}`); if (vehicles.some(v => v.type === p.t && v.state === 'dead')) { p.out = 1; ups.push(`🤕 ${p.n} est blessé${/[aeè]s?$/.test(p.n) ? 'e' : ''} : une mission de repos`); } }
+  const now = c.i === i && win; let yearEnd = false; if (now) { c.i++; if (c.i >= MISSIONS.length) { yearEnd = true; c.i = 0; c.year++; } } careerSet(c); menu.career = null;
+  const p = $('#end-panel'), S = SEASONS[m[0]];
+  p.innerHTML = `<h2>${win ? '🎖️ Mission réussie' : '💀 Mission échouée'}</h2><div class="sub">${S.icon} ${m[4]}${why ? ' — ' + why : ''}</div>
+    <div class="stats">${'🏅'.repeat(medals)}${'<span style="opacity:.25">🏅</span>'.repeat(3 - medals)}<br>${win ? '✅' : '❌'} Tenir jusqu'au bout<br>${[m[6], m[7]].map(([g, n], q) => `${met[q] ? '✅' : '❌'} ${GOALS[g].t(n)}`).join('<br>')}<br><br>🚨 Interventions réussies : <b>${stats.resolved}</b> · bâtiments perdus : <b>${stats.lost}</b> · victimes : <b>${stats.victims}</b><br>💶 Budget : <b>+${pay}</b> (${c.money} au total)${ups.length ? '<br>' + ups.join('<br>') : ''}</div>
+    ${yearEnd ? `<div class="sub" style="color:#ffd54f">🎉 Une année de service ! ${Object.entries(c.medals).filter(([k]) => k.startsWith(c.year - 1 + '-')).reduce((a, [, v]) => a + v, 0)} médailles sur ${MISSIONS.length * 3}. L'année ${c.year} sera plus dure.</div>` : ''}
+    <div class="btns"><button class="primary" data-a="menu">🏠 Retour à la caserne</button>${win ? '' : '<button data-a="again">↻ Recommencer</button>'}</div>`;
+  p.querySelector('[data-a=menu]').onclick = () => { menu.sel = 'career'; goToMenu(); }; const ag = p.querySelector('[data-a=again]'); if (ag) ag.onclick = () => startCareer(i);
+  (win ? SND.win : SND.lose)(); $('#end-overlay').classList.add('show'); _checkDeferredAutoReload();
+}
+function careerDetail() {
+  const c = careerGet(), sel = menu.career === null || menu.career === undefined ? c.i : Math.min(menu.career, c.i), m = MISSIONS[sel], S = SEASONS[m[0]], med = i => c.medals[c.year + '-' + i] || 0;
+  return `<div class="md-art" style="background:${ART[m[1]]}"><img src="assets/map-${m[1]}.jpg" alt="" onerror="this.remove()"><span>${S.icon}</span></div><div class="md-body"><div class="md-top"><h2>${S.icon} ${m[4]}</h2><span class="badge bmp">Année ${c.year} · mission ${sel + 1}/${MISSIONS.length}</span></div>
+    <p class="md-desc">${m[5]} <span style="color:#ffcf8a">${S.tip}</span></p>
+    <div class="md-info">${MAPS[m[1]].icon} ${MAPS[m[1]].name}, niveau ${careerLevel(c, m)}${m[3] ? ' · 🌙 de nuit' : ''} · 🏅 tenir jusqu'au bout · 🏅 ${GOALS[m[6][0]].t(m[6][1])} · 🏅 ${GOALS[m[7][0]].t(m[7][1])}</div>
+    <button class="md-play" data-a="career">▶ Partir en mission</button>
+    <div class="cr-year">${Object.keys(SEASONS).map(s => `<div><b>${SEASONS[s].icon} ${SEASONS[s].name}</b>${MISSIONS.map((q, i) => q[0] !== s ? '' : `<button data-m="${i}" class="${i === sel ? 'on' : ''}" ${i > c.i ? 'disabled' : ''} title="${q[4]}">${i + 1}<small>${'●'.repeat(med(i))}${'○'.repeat(3 - med(i))}</small></button>`).join('')}</div>`).join('')}</div>
+    <div class="cr-cols"><div><h3>👩‍🚒 Équipe</h3>${c.crew.map(p => { const l = xpLevel(p.xp), a = XP_STEPS[l], b = XP_STEPS[l + 1]; return `<div class="cr-p ${c.veh[p.t] ? '' : 'no'}"><span>${p.f}</span><div><b>${p.n}</b> ${VEH[p.t].icon} niv. ${l}${p.out ? ' 🤕 au repos' : c.veh[p.t] ? '' : ' · sans véhicule'}<div class="bar"><i style="width:${b ? Math.round((p.xp - a) / (b - a) * 100) : 100}%"></i></div></div></div>`; }).join('')}</div>
+    <div><h3>🏠 Caserne · 💶 ${c.money}</h3>${Object.entries(CAREER_SHOP).map(([t, cost]) => { const n = c.veh[t] || 0, full = n >= CAREER_MAX[t]; return `<div class="cr-v"><span>${VEH[t].icon}</span><b>${VEH[t].short}</b><i>×${n}</i><button data-buy="${t}" ${full || c.money < cost ? 'disabled' : ''}>${full ? 'complet' : '+1 · ' + cost + ' €'}</button></div>`; }).join('')}</div></div></div>`;
+}
+function bindCareer(d) {
+  d.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { menu.career = +b.dataset.m; d.innerHTML = careerDetail(); bindDetail(); }; });
+  d.querySelectorAll('[data-buy]').forEach(b => { b.onclick = () => { const c = careerGet(), t = b.dataset.buy, k = CAREER_SHOP[t]; if (c.money < k || (c.veh[t] || 0) >= CAREER_MAX[t]) return; c.money -= k; c.veh[t] = (c.veh[t] || 0) + 1; careerSet(c); SND.ok(); d.innerHTML = careerDetail(); bindDetail(); }; });
+}
+const seasonMix = (hex, k) => SEASON === 'hiver' ? _c2.setHex(hex).lerp(_c3.setHex(0xf4f8fc), k).getHex() : hex;
+const _c2 = new THREE.Color(), _c3 = new THREE.Color();
+
+
+// ═══════════════════════════════════════════════════════════════
 // Accueil : barre du haut, liste des cartes à gauche, carte choisie en détail à droite
 // ═══════════════════════════════════════════════════════════════
 const ART = { village: 'linear-gradient(135deg,#2e5d2a,#6f9a48)', ville: 'linear-gradient(135deg,#37474f,#90a4ae)', port: 'linear-gradient(135deg,#0d47a1,#4fc3f7)', montagne: 'linear-gradient(135deg,#4e342e,#8d8a86)', massif: 'linear-gradient(135deg,#1b3d18,#5b7d3a)', cote: 'linear-gradient(135deg,#c9a86a,#2f7fc4)', mp_foret: 'linear-gradient(135deg,#1b3d18,#6f9a48)', mp_littoral: 'linear-gradient(135deg,#c9a86a,#1565c0)', mp_montagne: 'linear-gradient(135deg,#3e2723,#9e9e9e)', mp_metro: 'linear-gradient(135deg,#263238,#78909c)' };
@@ -5432,7 +5624,7 @@ function buildHome() {
   if (menu.tab !== 'multi') menu.tab = 'solo';
   const ids = menu.tab === 'solo' ? solo : multi;
   if (!menu.sel && menu.tab === 'solo' && !store.get('tuto_done', false) && !solo.some(id => store.get('best_' + id, 0))) menu.sel = 'tuto';   // première visite
-  if (!menu.sel || (!(menu.tab === 'solo' && ['random', 'daily', 'tuto'].includes(menu.sel)) && !ids.includes(menu.sel))) menu.sel = menu.tab === 'solo' ? (solo.includes(store.get('last_map', '')) ? store.get('last_map', '') : solo[0]) : multi[0];
+  if (!menu.sel || (!(menu.tab === 'solo' && ['random', 'daily', 'tuto', 'career'].includes(menu.sel)) && !ids.includes(menu.sel))) menu.sel = menu.tab === 'solo' ? (solo.includes(store.get('last_map', '')) ? store.get('last_map', '') : solo[0]) : multi[0];
   // ── barre du haut ──
   const nUp = Object.keys(ownedUp()).length;
   $('#home-top').innerHTML = `
@@ -5466,7 +5658,9 @@ function buildHome() {
   if (menu.tab === 'solo') {
     const d = dailyOf(dayStr()), db = dailyBest(d.day);
     const spec = (id, ic, bg, name, sub) => `<button class="ml-row ${menu.sel === id ? 'on' : ''}" data-id="${id}"><span class="ml-ic" style="background:${bg}"><i>${ic}</i></span><span class="ml-tx"><b>${name}</b><small>${sub}</small></span><span class="ml-st"></span></button>`;
-    list = `${spec('tuto', '🎓', 'linear-gradient(135deg,#00695c,#9ccc65)', 'Tutoriel', store.get('tuto_done', false) ? 'première mission guidée · fait ✔' : 'première mission guidée, 5 min')}
+    const cg = careerGet(), cm = MISSIONS[cg.i];
+    list = `${spec('career', '🎖️', 'linear-gradient(135deg,#1a237e,#ff7043)', 'Carrière', `année ${cg.year}, ${SEASONS[cm[0]].icon} mission ${cg.i + 1}/${MISSIONS.length}`)}
+      ${spec('tuto', '🎓', 'linear-gradient(135deg,#00695c,#9ccc65)', 'Tutoriel', store.get('tuto_done', false) ? 'première mission guidée · fait ✔' : 'première mission guidée, 5 min')}
       ${spec('daily', '📅', 'linear-gradient(135deg,#ad1457,#ffb300)', 'Défi du jour', `${MAPS[d.map].icon} ${MAPS[d.map].name}, niveau ${d.level}${d.night ? ' 🌙' : ''}${db ? ' · 🏆 ' + db : ''}`)}
       <div class="ml-h">Cartes</div>${solo.filter(id => !MAPS[id].size).map(row).join('')}
       <div class="ml-h">Grandes cartes · 96 × 96</div>${solo.filter(id => MAPS[id].size).map(row).join('')}
@@ -5481,6 +5675,7 @@ function buildHome() {
 function detailHtml() {
   const id = menu.sel;
   const night = `<label class="md-night" title="De nuit, Canadair, hélicos et avion de retardant restent au sol ; le feu est un peu plus lent ; points ×1,3"><input type="checkbox" id="md-night" ${menu.night ? 'checked' : ''}> 🌙 Mission de nuit <small>sans avions, points ×1,3</small></label>`;
+  if (id === 'career') return careerDetail();
   if (id === 'daily') return dailyDetail(dailyOf(dayStr()));
   if (id === 'tuto') return `<div class="md-art" style="background:${ART.village}"><img src="assets/map-village.jpg" alt="" onerror="this.remove()"><span>🎓</span></div>
       <div class="md-body"><div class="md-top"><h2>Tutoriel</h2><span class="badge b1">🎓 Guidé</span></div>
@@ -5519,10 +5714,12 @@ function bindDetail() {
   d.querySelectorAll('.dot').forEach(b => b.onclick = () => { if (b.classList.contains('off')) return; menu.level[id] = +b.dataset.l; d.innerHTML = detailHtml(); bindDetail(); });
   const p = d.querySelector('.md-play');
   if (id === 'daily') dailyTop();
+  if (id === 'career') bindCareer(d);
   p.onclick = () => {
     const a = p.dataset.a;
     if (a === 'daily') { startDaily(); return; }
     if (a === 'tuto') { startTuto(); return; }
+    if (a === 'career') { startCareer(menu.career === null || menu.career === undefined ? careerGet().i : Math.min(menu.career, careerGet().i)); return; }
     if (a === 'mp') { MP.cfg.map = id; mpOpen(); return; }
     nightMode = menu.night;
     if (a === 'play') { startGame(id, menu.level[id]); return; }
@@ -5559,7 +5756,7 @@ requestAnimationFrame(frame);
 window.__ffProject = (x, z) => { const v = new THREE.Vector3(x, groundAt(x, z), z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
 window.__ff = { get world() { return world; }, get vehicles() { return vehicles; }, get stats() { return stats; }, get incidents() { return incidents; }, get accidents() { return accidents; },
   startGame, dispatch, goHome, igniteBuilding, meteo, run(sec, ai) { paused = true; const n = Math.round(sec / 0.1); for (let q = 0; q < n && !gameOver; q++) { if (ai) ai(); simStep(0.1); } paused = false; }, spawnIncident, makeIncident, sendTo, get burning() { return burning; }, setElapsed: v => { elapsed = v; }, get elapsed() { return elapsed; }, setSpeed: s => { gameSpeed = s; },
-  startDaily, startTuto, tutoGo, dailyOf, SFX, TUTO_STEPS, wind, get tuto() { return TUTO; }, get daily() { return DAILY; }, get map() { return currentMap; }, get level() { return currentLevel; }, get nextIncident() { return nextIncident; },
+  startDaily, startTuto, tutoGo, startCareer, MISSIONS, get career() { return CAREER; }, get L() { return L; }, dailyOf, SFX, TUTO_STEPS, wind, get tuto() { return TUTO; }, get daily() { return DAILY; }, get map() { return currentMap; }, get level() { return currentLevel; }, get nextIncident() { return nextIncident; },
   setNight: b => { nightMode = b; }, evacOrder, majorFactory, majorPileup, majorCamp, explodeFactory, get camps() { return camps; }, openGarage, credits, get major() { return major; }, get quality() { return quality; }, camera, controls, cycleQuality, scoresUrl, MP, mpPing, mpHostStart, mpHelp, mpReserve, mpChat, mpSimHook, setGenPlayers: n => { GEN_PLAYERS = n; }, gridPath, costFn, get N() { return N; }, get paused() { return paused; }, get gameOver() { return gameOver; } };
 
 </script>
