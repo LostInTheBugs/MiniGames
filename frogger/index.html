@@ -162,8 +162,9 @@
   <button id="ver-now">Vérifier</button><button id="ver-go">Mettre à jour</button><button id="ver-close">Fermer</button>
 </div></div>
 
-<script src="codes.js"></script>
-<script src="plus.js"></script>
+<script src="codes.js?v=2026.12.005"></script>
+<script src="plus.js?v=2026.12.005"></script>
+<script src="net.js?v=2026.12.005"></script>
 <script>
 "use strict";
 
@@ -229,10 +230,11 @@ function setLevel(n) {
   level = n; theme = THEMES[(n - 1) % THEMES.length]; crossings = 0; usedHouses = []; items = []; fly = null; shield = 0; levelT = 0;
   timerMax = Math.max(1500, DIFFS[diffIdx].timerMax - (n - 1) * 90);
   snake = n >= 3 ? { x: 0, dir: 1 } : null;
-  boss = theme.boss ? { x: W / 2, y: 60, t: 0, phase: "suit", hits: 0 } : null;
+  boss = theme.boss && !race ? { x: W / 2, y: 60, t: 0, phase: "suit", hits: 0 } : null;
   buildTextures(); spawnFrog(); spawnCarsAndLogs();
 }
 function levelUp() {
+  if (race) return raceDone();
   const bonus = 200 * level + (boss ? 1000 : 0); score += bonus; state = "next"; sfx("win");
   Plus.max("level", level + 1); if (diffIdx === 2) Plus.max("hard", level + 1); if (!lost) Plus.add("clean"); if (boss) Plus.add("heron"); Plus.max("score", score); lost = false;
   if (level % 3 === 0 && lives < 4) lives++;
@@ -243,7 +245,7 @@ function levelUp() {
 const ITEMS = { temps: ["⏱️", "+10 s"], bouclier: ["🛡️", "BOUCLIER"], vie: ["❤️", "+1 VIE"], etoile: ["⭐", "+150"] };
 function stepExtras() {
   levelT++; if (shield > 0) shield--;
-  if (levelT % 540 === 200 && items.length < 2) { const q = Math.random(), k = q < 0.35 ? "temps" : q < 0.62 ? "etoile" : q < 0.9 || lives >= 4 ? "bouclier" : "vie"; items.push({ k, x: (2 + Math.floor(Math.random() * 18)) * CELL, y: (Math.random() < 0.5 ? MEDIAN_ROW : ROAD_ROWS[Math.floor(Math.random() * 5)]) * CELL, t: 560 }); }
+  if (levelT % 540 === 200 && items.length < 2) { const q = Math.random(), k = race ? "bouclier" : q < 0.35 ? "temps" : q < 0.62 ? "etoile" : q < 0.9 || lives >= 4 ? "bouclier" : "vie"; items.push({ k, x: (2 + Math.floor(Math.random() * 18)) * CELL, y: (Math.random() < 0.5 ? MEDIAN_ROW : ROAD_ROWS[Math.floor(Math.random() * 5)]) * CELL, t: 560 }); }
   for (const i of items) { i.t--; if (Math.abs(i.x - frog.x) < 14 && i.y === frog.y) { i.t = 0; if (i.k === "temps") timer = Math.max(0, timer - 600); else if (i.k === "etoile") score += 150; else if (i.k === "vie") lives = Math.min(4, lives + 1); else shield = 480; popups.push({ x: i.x - 10, y: i.y, t: 60, text: ITEMS[i.k][1] }); sfx("home"); } }
   items = items.filter(i => i.t > 0);
   if (!fly && levelT % 420 === 100) { const l = HOUSE_COLS.filter(c => !usedHouses.includes(c)); fly = { col: l[Math.floor(Math.random() * l.length)], t: 330 }; } else if (fly && --fly.t <= 0) fly = null;
@@ -271,6 +273,7 @@ Codes.init({ key: "frog_codes", hint: "Rien pour l'instant : un code arrive à c
   apply: s => { diffIdx = s.d; reset(); score = s.score; lives = s.lives; setLevel(s.level); lastCode = Codes.code("FG", s); },
 } } });
 function reset() {
+  race = null; rnd = Math.random;
   lastCode = ""; lost = false;
   score = 0; lives = 4; crossings = 0;
   usedHouses = [];
@@ -291,16 +294,17 @@ function spawnFrog() {
   timer = 0; // le chrono est remis à zéro pour chaque grenouille (nouvelle traversée ou après une mort)
 }
 
+let rnd = Math.random;   // en course, la circulation vient d'un tirage commun à tous les joueurs
 function spawnCarsAndLogs() {
   cars = [];
   logs = [];
   // une attente par voie : la circulation est répartie régulièrement sur les 5 voies
-  laneWait = ROAD_ROWS.map(() => Math.floor(Math.random() * DIFFS[diffIdx].gap));
+  laneWait = ROAD_ROWS.map(() => Math.floor(rnd() * DIFFS[diffIdx].gap));
   // bûches régulièrement espacées sur le cycle de défilement : jamais de trou infranchissable
   RIVER_ROWS.forEach((row, i) => {
     const len = LOG_LENS[i] * CELL;
     const cycle = COLS * CELL + 40 + len;
-    const off = Math.random() * cycle;
+    const off = rnd() * cycle;
     for (let k = 0; k < LOGS_PER_ROW; k++) {
       const x = ((off + k * cycle / LOGS_PER_ROW) % cycle) - len - 20;
       // plus loin : tortues qui plongent et crocodiles à la gueule ouverte
@@ -321,13 +325,13 @@ function stepCars() {
   const gap = Math.max(34, DIFFS[diffIdx].gap - level * 3);
   ROAD_ROWS.forEach((row, i) => {
     if (--laneWait[i] > 0) return;
-    laneWait[i] = gap + Math.floor(Math.random() * gap);
-    const dir = laneDir(row), truck = level >= 2 && i === 1 && Math.random() < 0.7, fast = level >= 3 && i === 2 && Math.random() < 0.3;
+    laneWait[i] = gap + Math.floor(rnd() * gap);
+    const dir = laneDir(row), truck = level >= 2 && i === 1 && rnd() < 0.7, fast = level >= 3 && i === 2 && rnd() < 0.3;
     if (truck) laneWait[i] += 24; if (fast) laneWait[i] += 50;
     cars.push({
       row, dir, w: truck ? 2 : 1, fast,
       x: dir === 0 ? -CELL * 2 : COLS * CELL,
-      color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]
+      color: CAR_COLORS[Math.floor(rnd() * CAR_COLORS.length)]
     });
   });
   cars = cars.filter(c => c.x > -CELL * 3 && c.x < COLS * CELL + CELL);
@@ -415,8 +419,9 @@ function draw() {
   if (shield > 0 && (shield > 90 || shield % 14 > 6)) { ctx.strokeStyle = "rgba(120,220,255,0.9)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(frog.x + 10, Y_OFF + frog.y + 10, 12 + Math.sin(frame * 0.2), 0, 7); ctx.stroke(); }
 
   // grenouille (flash rouge quand morte)
-  if (state === "play" || state === "menu" || (state === "dead" && endAnim && endAnim.t % 12 < 7)) drawFrog();
+  if (state === "play" || state === "ready" || state === "menu" || (state === "dead" && endAnim && endAnim.t % 12 < 7)) drawFrog();
 
+  if (race) drawRace();
   if (boss) drawBoss();
   // ambiance : crépuscule, ou nuit éclairée par les phares et un halo autour de la grenouille
   if (theme.tint) { ctx.fillStyle = theme.tint; ctx.fillRect(0, Y_OFF, W, ROWS * CELL); }
@@ -581,17 +586,17 @@ function drawCar(c) {
   }
 }
 
-function drawFrog() {
-  const x = frog.x, y = Y_OFF + frog.y;
+function drawFrog(fx = frog.x, fy = frog.y, c1 = "#46c046", c2 = "#2e9e2e") {
+  const x = fx, y = Y_OFF + fy;
   const cx = x + CELL / 2, cy = y + CELL / 2;
   // pattes arrière
-  ctx.fillStyle = "#2e9e2e";
+  ctx.fillStyle = c2;
   ctx.beginPath();
   ctx.arc(x + 6, y + 15, 3, 0, Math.PI * 2);
   ctx.arc(x + 14, y + 15, 3, 0, Math.PI * 2);
   ctx.fill();
   // corps
-  ctx.fillStyle = "#46c046";
+  ctx.fillStyle = c1;
   ctx.beginPath();
   ctx.ellipse(cx, cy + 1, 5.5, 6, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -759,10 +764,11 @@ function drawEndAnim() {
 function die(reason) {
   state = "dead";
   deadReason = reason;
-  lives--; lost = true;
+  if (!race) lives--; lost = true;
   sfx("death");
   const type = reason === "time" ? "time" : "dead";
-  startEndAnim(type, type === "time" ? 90 : 75, function () {
+  startEndAnim(type, type === "time" ? 90 : race ? 45 : 75, function () {
+    if (race && race.done) return;
     if (lives > 0) { spawnFrog(); state = "play"; }
     else gameOver();
   });
@@ -829,20 +835,22 @@ function tryMove(dx, dy) {
   }
 }
 
+function stepLogs() {
+  const spd = lvSpeed();
+  for (const l of logs) {
+    const cycle = COLS * CELL + 40 + l.len;
+    l.x += logSpeed(l.row) * spd;
+    if (l.x > COLS * CELL + 20) l.x -= cycle;
+    if (l.x < -l.len - 20) l.x += cycle;
+  }
+}
 function update() {
-  frame++;
+  frame++; if (race) { stepRace(); if (state !== "play") { stepLogs(); stepCars(); } }
   const spd = lvSpeed();
   if (state === "play") {
-    timer++;
+    if (!race) timer++;
     if (timer >= timerMax) { die("time"); return; }
-
-    // bûches
-    for (const l of logs) {
-      const cycle = COLS * CELL + 40 + l.len;
-      l.x += logSpeed(l.row) * spd;
-      if (l.x > COLS * CELL + 20) l.x -= cycle;
-      if (l.x < -l.len - 20) l.x += cycle;
-    }
+    stepLogs();
 
     // grenouille sur bûche ? sinon noyade
     if (RIVER_ROWS.includes(Math.floor((frog.y + 10) / CELL))) {
@@ -998,6 +1006,7 @@ function showOverlay(title, html) {
 }
 function hideOverlay() { overlay.classList.remove("show"); }
 function showMenu() {
+  race = null; rnd = Math.random; hint();
   score = 0; lives = 4; timer = 0; popups = [];
   setLevel(1);
   state = "menu";
@@ -1018,6 +1027,7 @@ function showMenu() {
   });
   const t = document.createElement("button"); t.className = "menu-btn"; t.innerHTML = "<b>🏆 SCORES</b>"; t.onclick = e => { e.stopPropagation(); showTop(); }; ovButtons.appendChild(t);
   const c = document.createElement("button"); c.className = "menu-btn"; c.dataset.cdOpen = ""; c.innerHTML = "<b>🔑 CODE</b>"; ovButtons.appendChild(c); t.className = c.className = "menu-btn half";
+  const m = document.createElement("button"); m.className = "menu-btn"; m.innerHTML = "<b>👥 COURSE À PLUSIEURS</b>"; m.onclick = e => { e.stopPropagation(); openRace(); }; ovButtons.appendChild(m);
   overlay.classList.add("show");
 }
 
@@ -1028,7 +1038,7 @@ let acc = 0, last = performance.now();
 function tick(now) {
   if (actx) updateMusic();
   acc += now - last; last = now;
-  if (acc > 250) acc = 250; // onglet en arrière-plan : on ne rattrape pas tout d'un coup
+  if (acc > (race ? 5000 : 250)) acc = race ? 5000 : 250; // onglet en arrière-plan : on ne rattrape pas tout d'un coup
   while (acc >= STEP) { update(); acc -= STEP; }
   draw();
   requestAnimationFrame(tick);
@@ -1085,7 +1095,40 @@ if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 700) 
   document.querySelector(".hint").textContent = "Joystick ci-dessous : diriger la grenouille · 4 traversées par niveau";
 }
 
-window.__frog = { setLevel: n => { setLevel(n); state = "play"; hideOverlay(); }, step: update, move: tryMove, get s() { return { state, level, score, lives, crossings, frog, cars, logs, boss, items, theme: theme.name, reason: deadReason }; }, put: (x, y) => { frog.x = x; frog.y = y; }, give: v => { shield = v; }, best, HOUSE_COLS };   // pour les tests
+// ---------- Course en ligne ----------
+// Chacun fait tourner la même circulation (même tirage, même nombre d'images) ; on n'échange que la position des grenouilles.
+let race = null; const HINT0 = document.querySelector(".hint").textContent;
+function hint() { const h = document.querySelector(".hint"); if (!race) { h.textContent = HINT0; return; } h.innerHTML = [{ id: Net.id, homes: crossings, fin: race.done }].concat(Object.entries(race.others).map(([id, o]) => ({ id: +id, ...o }))).sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || b.homes - a.homes).map(p => '<span style="color:' + Net.COLORS[p.id % 8] + '">' + escH(Net.nameOf(p.id)) + " " + (p.fin ? "🏁" : p.homes + "/4") + "</span>").join(" · "); }
+function openRace() {
+  Net.open({ game: "frogger", title: "🐸 Course à plusieurs", intro: "De deux à quatre grenouilles sur la même route. La première qui remplit quatre maisons gagne ; pas de vies à perdre, juste du temps.", min: 2, max: 4,
+    opts: [["decor", "Décor", ["Campagne", "Crépuscule", "Nuit", "Hiver"]], ["dif", "Circulation", ["calme", "normale", "dense"], 1]],
+    go: startRace, lobby: () => { race = null; rnd = Math.random; hint(); showMenu(); hideOverlay(); }, over: why => { showMenu(); if (why) document.getElementById("ov-text").textContent = why + "."; },
+    peers: l => { if (!race) return; for (const id of Object.keys(race.others)) if (!l.some(p => p.id === +id)) delete race.others[id]; if (race.end) raceEnd(); hint(); },
+    msg: (from, d) => { if (!race || !race.others[from]) return; const o = race.others[from]; if (d.k === "p" && [d.x, d.y, d.h].every(Number.isFinite)) { o.x = d.x; o.y = d.y; o.homes = d.h; hint(); } else if (d.k === "fin" && d.t > 0) { o.fin = d.t; o.homes = 4; race.limit = Math.min(race.limit, race.t + 1500); hint(); } } });
+}
+function startRace(o, seed) {
+  diffIdx = o.dif; let q = seed | 0; rnd = () => { q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  race = { t: 0, done: 0, limit: 1e9, end: false, wait: 180, others: Object.fromEntries(Net.players.filter(p => p.id !== Net.id).map(p => [p.id, { x: 210, y: 300, dx: 210, dy: 300, homes: 0, fin: 0 }])) };
+  score = 0; lives = 4; popups = []; endAnim = null; hideOverlay(); setLevel(o.decor + 1); snake = null; state = "ready"; acc = 0; last = performance.now(); hint();
+}
+function stepRace() {
+  race.t++; if (state === "ready" && --race.wait <= 0) { state = "play"; sfx("home"); }
+  for (const o of Object.values(race.others)) { o.dx += (o.x - o.dx) * 0.35; o.dy += (o.y - o.dy) * 0.35; }
+  if (race.t % 6 === 0 && !race.done) Net.send({ k: "p", x: Math.round(frog.x), y: frog.y, h: crossings }); if (!race.end && (race.t > race.limit || (race.done && Object.values(race.others).every(o => o.fin)))) raceEnd();
+}
+function raceDone() { race.done = race.t; race.limit = Math.min(race.limit, race.t + 1500); state = "done"; sfx("win"); Net.send({ k: "fin", t: race.t }); startEndAnim("win", 120, null); endAnim.msg = "QUATRE MAISONS !"; hint(); }
+function raceEnd() {
+  const l = [{ id: Net.id, fin: race.done, homes: crossings }].concat(Object.entries(race.others).map(([id, o]) => ({ id: +id, fin: o.fin, homes: o.homes }))).sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || b.homes - a.homes || a.id - b.id); if (!race.end) { Net.win(l[0].id); if (l[0].id === Net.id && l.length > 1) Plus.add("race"); } race.end = true; state = "over"; restartOnKey = false;
+  showOverlay(l[0].id === Net.id ? "VICTOIRE !" : "COURSE TERMINÉE", '<ol class="top">' + l.map((p, i) => "<li><span>" + (["🥇", "🥈", "🥉"][i] || i + 1) + " " + escH(Net.nameOf(p.id)) + "</span><b>" + (p.fin ? (p.fin / 60).toFixed(1).replace(".", ",") + " s" : p.homes + "/4") + "</b></li>").join("") + "</ol>");
+  ovButtons.innerHTML = (Net.isHost() ? '<button class="menu-btn sel" id="again"><b>↻ Revanche</b></button>' : "<p>L'hôte relance la partie…</p>") + '<button class="menu-btn" id="back"><b>☰ Quitter</b></button>'; const a = document.getElementById("again"); if (a) a.onclick = e => { e.stopPropagation(); Net.again(); }; document.getElementById("back").onclick = e => { e.stopPropagation(); Net.close(); showMenu(); };
+}
+function drawRace() {
+  ctx.textAlign = "center"; ctx.font = "bold 9px sans-serif"; for (const [id, o] of Object.entries(race.others)) { const c = Net.COLORS[id % 8]; ctx.globalAlpha = 0.72; drawFrog(o.dx, o.dy, c, c); ctx.globalAlpha = 1; ctx.fillStyle = c; ctx.fillText(Net.nameOf(+id).slice(0, 10), o.dx + 10, Y_OFF + o.dy - 2); }
+  if (state === "ready") { ctx.font = "bold 60px sans-serif"; ctx.fillStyle = "#ffd84a"; ctx.fillText(Math.ceil(race.wait / 60), W / 2, Y_OFF + 190); } ctx.textAlign = "start";
+}
+if (new URLSearchParams(location.search).get("join")) setTimeout(openRace, 200);
+
+window.__frog = { setLevel: n => { setLevel(n); state = "play"; hideOverlay(); }, step: update, move: tryMove, get s() { return { state, level, score, lives, crossings, frog, cars, logs, boss, items, theme: theme.name, reason: deadReason }; }, put: (x, y) => { frog.x = x; frog.y = y; }, give: v => { shield = v; }, best, HOUSE_COLS, get race() { return race; } };   // pour les tests
 // ---------- Start ----------
 buildTextures();
 showMenu();
@@ -1094,7 +1137,7 @@ requestAnimationFrame(tick);
 // ---------- Mises à jour ----------
 // GitHub Releases (tags frogger-*) dit ce qui est publié ; version.json dit ce qui est installé ici.
 // On ne recharge que si le serveur a vraiment une version plus récente : jamais de boucle.
-const GAME_VERSION = "2026.12.004";
+const GAME_VERSION = "2026.12.005";
 (function () {
   const API = "https://api.github.com/repos/LostInTheBugs/MiniGames/releases?per_page=50", TAG = "frogger-";
   const HOUR = 3600 * 1000;

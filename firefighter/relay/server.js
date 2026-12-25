@@ -209,7 +209,8 @@ wss.on('connection', ws => {
     if (m.t === 'create' && !room) {
       if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'error', msg: 'Serveur plein, réessaie plus tard' });
       const code = newCode(); if (!code) return send(ws, { t: 'error', msg: 'Aucun code libre' });
-      const r = { code, game: String(m.game || 'firefighter').slice(0, 16), host: 0, players: new Map(), away: new Map(), specs: new Map(), next: 1, locked: false, last: Date.now() };
+      const r = { code, game: String(m.game || 'firefighter').slice(0, 16), host: 0, players: new Map(), away: new Map(), specs: new Map(), next: 1, locked: false, last: Date.now(), max: MAX_PLAYERS };
+      if (r.game !== 'firefighter' && m.max !== undefined) r.max = Math.max(2, Math.min(9, Math.floor(+m.max) || 2));   // mode soirée : la télé et huit téléphones
       rooms.set(code, r);
       ws.pid = 0; ws.name = cleanName(m.name); ws.token = token(); ws.room = r; r.players.set(0, ws);
       send(ws, { t: 'joined', code, id: 0, host: 0, token: ws.token });
@@ -241,7 +242,7 @@ wss.on('connection', ws => {
         return peers(r);
       }
       if (r.locked) return send(ws, { t: 'error', msg: 'La partie a déjà commencé dans ce salon (tu peux la regarder en spectateur)' });
-      if (r.players.size + r.away.size >= MAX_PLAYERS) return send(ws, { t: 'error', msg: `Salon complet (${MAX_PLAYERS} joueurs)` });
+      if (r.players.size + r.away.size >= r.max) return send(ws, { t: 'error', msg: `Salon complet (${r.max} joueurs)` });
       ws.pid = r.next++; ws.name = cleanName(m.name); ws.token = token(); ws.room = r; r.players.set(ws.pid, ws); r.last = Date.now();
       send(ws, { t: 'joined', code: r.code, id: ws.pid, host: r.host, token: ws.token });
       return peers(r);

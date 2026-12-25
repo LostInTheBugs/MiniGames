@@ -1,7 +1,7 @@
 // Repository consistency: versions, changelogs, no third-party script.
 'use strict';
 const fs = require('fs'), path = require('path'), { ROOT, check } = require('./lib');
-const GAMES = ['aiguilleur', 'catadventure', 'drones', 'firefighter', 'floodcity', 'frogger', 'illuminations', 'neige', 'panne', 'potager', 'serveurs', 'tour'];
+const GAMES = ['aiguilleur', 'catadventure', 'drones', 'firefighter', 'floodcity', 'frogger', 'illuminations', 'neige', 'panne', 'potager', 'serveurs', 'soiree', 'tour'];
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 exports.tests = {
   'every game has the same copies of the shared files'() { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'shared/sync.js'), '--check']); },

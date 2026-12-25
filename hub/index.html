@@ -46,7 +46,7 @@
 <header>
   <h1>🎮 Games</h1>
   <p>cloudfr.net — jeux web jouables dans le navigateur, sans compte</p>
-  <nav id="nav"><button class="btn" id="b-tro">🎖️ Trophées <span></span></button><button class="btn" id="b-off">📥 Jouer hors ligne</button></nav>
+  <nav id="nav"><a class="btn" href="/soiree/" style="background:linear-gradient(90deg,#ff6fb5,#8a5bff);border:none">📺 Mode soirée</a><button class="btn" id="b-tro">🎖️ Trophées <span></span></button><button class="btn" id="b-off">📥 Jouer hors ligne</button></nav>
 </header>
 <main>
   <section class="daily">
@@ -57,18 +57,19 @@
 </main>
 <footer>Hébergé sur <a href="https://cloudfr.net">cloudfr.net</a> · <a href="https://github.com/LostInTheBugs/MiniGames">GitHub</a></footer>
 <div id="over"><div id="box" role="dialog"></div></div>
-<script src="plus.js?v=2026.12.008"></script>
+<script src="plus.js?v=2026.12.009"></script>
 <script>
 'use strict';
 const GAMES = [
+  ['soiree', '🎉 Mode soirée', 'La partie s\'affiche sur la télé, les téléphones servent de manettes : six jeux pour 2 à 8 joueurs, avec un QR code pour entrer.', ['2 à 8 joueurs', 'Télé + téléphones']],
   ['serveurs', '🗄️ Salle serveur', 'Seul de garde dans la salle serveur : câbles, disques, clim et surchauffe. Prends la bonne pièce et cours avant que tout ne tombe.', ['2D', 'Gestion', 'Mobile'], 1],
   ['potager', '🥕 Potager', 'Une année en trois minutes : sème selon la saison, arrose, protège du gel et des limaces, livre les commandes.', ['2D', 'Gestion', 'Mobile'], 1],
   ['aiguilleur', '🚂 Aiguilleur', 'Change les aiguillages au bon moment pour envoyer chaque train à la gare de sa couleur, sans collision.', ['2D', 'Réflexes', 'Mobile'], 1],
   ['illuminations', '✨ Illuminations', 'Allume la maison en rythme sur des airs de Noël, ou programme ton propre spectacle et envoie-le par un lien.', ['2D', 'Musique', 'Créatif'], 1],
   ['catadventure', '🐱 CatAdventure', 'Un chat aventurier dans une ville pleine de dangers : saute de toit en toit, attrape les poissons et bats le gardien de chaque quartier.', ['2D', 'Plateforme', 'Aventure']],
-  ['floodcity', '🌊 Flood City', 'Protège ta ville des inondations : murs, tranchées, pompes et digues, puis tiens bon face aux vagues.', ['3D', 'Stratégie', 'Survie'], 1],
+  ['floodcity', '🌊 Flood City', 'Protège ta ville des inondations : murs, tranchées, pompes et digues, puis tiens bon face aux vagues. Seul, ou deux villes sur le même fleuve.', ['3D', 'Stratégie', 'Multijoueur'], 1],
   ['firefighter', '🚒 Firefighter', 'Pompiers en 3D : envoie canadairs, hélicoptères et camions sur les feux de forêt, les incendies et les accidents. Seul, en carrière ou à plusieurs.', ['3D', 'Action', 'Multijoueur'], 1],
-  ['frogger', '🐸 Frogger', 'Le classique de l\'arcade : traverse la route et la rivière, de bûche en bûche, jusqu\'aux nénuphars. Attention au héron.', ['2D', 'Arcade', 'Rétro']],
+  ['frogger', '🐸 Frogger', 'Le classique de l\'arcade : traverse la route et la rivière, de bûche en bûche, jusqu\'aux nénuphars. Attention au héron. Seul ou en course à plusieurs.', ['2D', 'Arcade', 'Multijoueur']],
   ['tour', '🗼 Tour de contrôle', 'Guide avions et hélicoptères jusqu\'à leur piste d\'un trait de doigt, sans collision. Quatre aéroports, du vent et des orages.', ['2D', 'Arcade', 'Mobile'], 1],
   ['panne', '🔌 Panne réseau', 'Tourne les câbles pour relier tous les postes au serveur avant que le téléphone ne sonne. 40 niveaux et un mode astreinte.', ['2D', 'Réflexion', 'Mobile'], 1],
   ['neige', '🚜 Chasse-neige', 'Dégage les rues avant l\'heure de pointe, l\'hôpital et l\'école d\'abord. Lame, sel et carburant à gérer.', ['2D', 'Conduite', 'Mobile'], 1],

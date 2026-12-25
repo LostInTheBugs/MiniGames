@@ -2,6 +2,11 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.12.006] — 2026-12-25
+
+### Added
+- Relay: a room of another game can hold up to nine players (`max` when it is created)
+
 ## [2026.12.005] — 2026-12-25
 
 ### Added

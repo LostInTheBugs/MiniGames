@@ -2,6 +2,12 @@
 
 All notable changes to Flood City are documented in this file.
 
+## [2026.12.005] — 2026-12-25
+
+### Added
+- **Two-player mode** (« Jouer à deux »): one city each; the water one lets through makes the next wave of the other stronger, resources can be sent, and both cities must hold
+- Two new trophies
+
 ## [2026.12.004] — 2026-12-25
 
 ### Added

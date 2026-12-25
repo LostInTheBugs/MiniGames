@@ -576,8 +576,8 @@
 </div>
 
 
-<script src="codes.js"></script>
-<script src="plus.js"></script>
+<script src="codes.js?v=2026.12.006"></script>
+<script src="plus.js?v=2026.12.006"></script>
 <script>
 // Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
 // le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
@@ -596,7 +596,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.005";
+const GAME_VERSION = "2026.12.006";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Firefighter v" + GAME_VERSION);

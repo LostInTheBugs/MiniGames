@@ -4,6 +4,13 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.009] — 2026-12-25
+
+### Added
+- Mode soirée (`soiree/`): party games with phones as controllers
+- `shared/net.js`: online rooms, used by the Frogger race and Flood City for two
+- `tests/10-together.test.js`
+
 ## [2026.12.008] — 2026-12-25
 
 ### Added

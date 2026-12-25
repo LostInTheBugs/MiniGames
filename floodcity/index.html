@@ -689,6 +689,9 @@
   }
 
   /* ─── Version display ─────────────────────────────────── */
+  #home-duo { margin: 4px auto 16px; padding: 11px 20px; border-radius: 12px; border: none; background: linear-gradient(90deg,#42a5f5,#26c6da); color: #06233a; font: 800 16px inherit; font-family: inherit; cursor: pointer; }
+  #duo-panel { position: fixed; left: 14px; bottom: 96px; z-index: 40; display: none; width: 215px; padding: 11px 14px; border-radius: 14px; background: rgba(10,25,45,.86); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 14px; }
+  #duo-panel small { color: #b5c7dc; } #duo-panel .dp-bar { height: 8px; margin: 7px 0 4px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; } #duo-panel .dp-bar i { display: block; height: 100%; } #duo-panel .dp-s { color: #ffcc80; margin-top: 4px; } #duo-panel button { margin-top: 8px; width: 100%; padding: 7px; border-radius: 9px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); color: #fff; font: 600 13px inherit; font-family: inherit; cursor: pointer; }
   #home-code { margin: 18px auto 0; padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: #fff; font: 600 15px inherit; font-family: inherit; cursor: pointer; }
   #home-code:hover { background: rgba(255,255,255,0.18); }
   #home-version {
@@ -1187,8 +1190,9 @@
   </div>
 </div>
 
-<script src="codes.js"></script>
-<script src="plus.js"></script>
+<script src="codes.js?v=2026.12.005"></script>
+<script src="plus.js?v=2026.12.005"></script>
+<script src="net.js?v=2026.12.005"></script>
 <script>
 // Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
 // le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
@@ -1208,7 +1212,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.004";
+const GAME_VERSION = "2026.12.005";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Flood City v" + GAME_VERSION);
@@ -5168,7 +5172,7 @@ function spawnWave() {
   // Difficulty: linear ramp waves 1-5, then logarithmic growth (no cap), scaled by level
   const difficulty = (waveNumber <= 5
     ? waveNumber / 5
-    : 1 + Math.log2(waveNumber / 5) * 0.8) * levelCfgGlobal.diffMul;
+    : 1 + Math.log2(waveNumber / 5) * 0.8) * levelCfgGlobal.diffMul * duoSurge();
   let waveH = 1.5 + difficulty * 5;
   let segHp = (80 + difficulty * 200) / Math.max(1, Math.ceil(plan.width / 1.0)); // même formule qu'avant (÷ nombre de segments)
   // Barrage : vague plus haute et plus résistante
@@ -5836,7 +5840,7 @@ function updateWaves(dt) {
 
       // Count held wave and check for victory (city not in defeat)
       if (buildings.filter(b => b.alive).length > map._defeatThreshold) {
-        evacuationResult(); wavesHeld++; Plus.add('waves'); // la victoire est testée dans gameLoop()
+        evacuationResult(); wavesHeld++; Plus.add('waves'); duoHeld(); // la victoire est testée dans gameLoop()
       }
     }
   }
@@ -6439,13 +6443,13 @@ function gameLoop() {
     const winOk = currentMap && currentMap.isDam
       ? breachActivated && waveNumber >= 1 && waves.length === 0
       : isFinite(levelWaveCount()) && waveNumber >= levelWaveCount() && waves.length === 0;
-    if (!gameOver && winOk
+    if (!gameOver && winOk && duoReady()
         && buildings.filter(b => b.alive).length > currentMap._defeatThreshold) {
       gameOver = true;
-      if (!DAILY) unlockLevel(currentMapId, Math.min(10, currentLevel + 1));
-      const nb = document.getElementById('victory-next-btn'); if (nb) nb.style.display = DAILY || currentLevel >= 10 ? 'none' : '';
+      if (!DAILY && !DUO) unlockLevel(currentMapId, Math.min(10, currentLevel + 1));
+      const nb = document.getElementById('victory-next-btn'); if (nb) nb.style.display = DAILY || DUO || currentLevel >= 10 ? 'none' : '';
       Plus.add('win'); Plus.max('level', currentLevel); Plus.mark('maps', currentMapId); if (buildings.every(b => b.alive)) Plus.add('intact');
-      showEndCard('victory'); publishBox('victory');
+      showEndCard('victory'); if (DUO) duoEnd(true); else publishBox('victory');
       { const vp = document.getElementById('victory-panel'); let c = vp.querySelector('.fc-code'); if (!c) { c = document.createElement('div'); c.className = 'fc-code'; vp.insertBefore(c, vp.querySelector('.go-actions')); } const now = !DAILY && codeNow(); c.innerHTML = now ? Codes.chip(Codes.save('FD', now, true)) : ''; }
     }
 
@@ -7531,7 +7535,7 @@ function gameLoop() {
 
     // Game over check — proportional to initial building count
     const alive = buildings.filter(b => b.alive).length;
-    const defeatThresh = currentMap._defeatThreshold;
+    const defeatThresh = DUO && DUO.fell ? 1e9 : currentMap._defeatThreshold;   // à deux, une ville tombée fait perdre les deux
     if (alive <= defeatThresh) {
       gameOver = true;
 
@@ -7558,7 +7562,7 @@ function gameLoop() {
       $goTrenches.textContent = trenchesBuiltTotal;
 
       // Show overlay + panel
-      showEndCard('defeat'); publishBox('defeat');
+      if (DUO) { if (!DUO.fell) Net.send({ k: 'lost' }); duoEnd(false); showEndCard('defeat'); } else { showEndCard('defeat'); publishBox('defeat'); }
 
       // Check if auto-update was deferred during gameplay
       _checkDeferredAutoReload();
@@ -7733,6 +7737,7 @@ function gameLoop() {
 
 // ─── Restart (same map) ────────────────────────────────────
 window.restartGame = function() {
+  if (DUO) return duoAgain();
   // Dismiss overlays
   $gameoverPanel.classList.remove('visible');
   $victoryPanel && $victoryPanel.classList.remove('visible');
@@ -7799,7 +7804,8 @@ window.restartGame = function() {
 };
 
 // ─── Go to menu ─────────────────────────────────────────────
-window.goToMenu = function() {
+window.goToMenu = function(keep) {
+  if (DUO && keep !== true) Net.close(); DUO = null; duoPanel();
   resetGadgets(); DAILY = null;
   // Full cleanup
   beachVendors.forEach(v => {
@@ -7899,7 +7905,7 @@ window.goToMenu = function() {
 function startGame(mapId, level, daily) {
   const map = MAPS[mapId];
   if (!map) return;
-  DAILY = daily || null; resetGadgets();
+  DAILY = daily || null; if (!DUO || !DUO.fresh) { if (DUO) Net.close(); DUO = null; duoPanel(); } else DUO.fresh = false; resetGadgets();
 
   currentMapId = mapId;
   _saveLastMap(mapId);
@@ -8207,6 +8213,7 @@ function victoryNextLevel() {
 window.victoryNextLevel = victoryNextLevel; // appelées depuis les onclick du HTML (le script est un module)
 
 function victoryRestart() {
+  if (DUO) return duoAgain();
   document.getElementById('victory-panel').classList.remove('visible');
   document.getElementById('gameover-overlay').classList.remove('visible');
   if (DAILY) startDaily(DAILY.day); else startGame(currentMapId, currentLevel);
@@ -8395,11 +8402,48 @@ function updateDebris(dt, now) {
 // ═══════════════════════════════════════════════════════════════
 // Défi du jour et classement en ligne (relais de Firefighter)
 // ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+// À deux : une ville chacun sur le même fleuve (l'eau qu'une ville laisse passer grossit la vague suivante de l'autre)
+// ═══════════════════════════════════════════════════════════════
+let DUO = null;   // { rng, id, other: { alive, total, wave, won }, surge, now, mark, won, fell }
+const DUO_GIFT = 25, alives = () => buildings.reduce((n, b) => n + (b.alive ? 1 : 0), 0);
+function openDuo() {
+  const ids = Object.keys(MAPS);
+  Net.open({ game: 'floodcity', title: '🌊 Deux villes, un fleuve', intro: 'Chacun protège sa ville. L\'eau que l\'un laisse passer grossit la vague suivante de l\'autre ; si une ville tombe, tout est perdu. Vous pouvez vous envoyer des ressources.', min: 2, max: 2,
+    opts: [['map', 'Carte', ids.map(i => MAPS[i].name), ids.indexOf('estuaire')], ['lv', 'Niveau', [1, 2, 3, 4, 5, 6, 7, 8, 9]]],
+    go: (o, seed) => { const p = Net.players.find(q => q.id !== Net.id); DUO = { fresh: true, rng: mulberry32(seed + Net.id * 7), id: p ? p.id : -1, other: { alive: 1, total: 1, wave: 0, won: false }, surge: 0, now: 0, won: false, fell: false }; startGame(ids[o.map], o.lv + 1); DUO.mark = alives(); duoPanel(); duoState(); flashMessage('🌊 ' + Net.nameOf(DUO.id) + ' défend la ville voisine. Tenez bon tous les deux !', 4000); },
+    lobby: () => { if (currentMap) goToMenu(true); }, over: why => { if (DUO) duoAlone(why); },
+    peers: l => { if (DUO && !l.some(p => p.id === DUO.id)) duoAlone('L\'autre joueur est parti'); },
+    msg: (from, d) => {
+      if (!DUO || from !== DUO.id) return; const o = DUO.other;
+      if (d.k === 'st' && [d.a, d.t, d.w].every(Number.isFinite)) Object.assign(o, { alive: d.a, total: Math.max(1, d.t), wave: d.w, won: !!d.won });
+      else if (d.k === 'leak' && d.lost > 0) { DUO.surge = Math.min(0.6, DUO.surge + d.lost * 0.04); flashMessage(`🌊 ${Net.nameOf(from)} a laissé passer de l'eau : ta prochaine vague sera plus forte (+${Math.round(DUO.surge * 100)} %)`, 3500); }
+      else if (d.k === 'dry') { resources += 10; flashMessage(`💪 ${Net.nameOf(from)} a tout retenu : +10 ☼`, 2200); updateHUD(); }
+      else if (d.k === 'gift') { resources += DUO_GIFT; flashMessage(`🎁 ${Net.nameOf(from)} t'envoie ${DUO_GIFT} ☼`, 2500); updateHUD(); }
+      else if (d.k === 'lost') DUO.fell = true; duoPanel();
+    } });
+}
+function duoAlone(why) { if (!DUO) return; DUO.alone = true; DUO.other.won = true; DUO.surge = 0; if (currentMap && !gameOver) flashMessage(`${why || 'Connexion perdue'} : tu continues seul`, 3500); duoPanel(); }
+function duoSurge() { if (!DUO) return 1; DUO.now = DUO.surge; DUO.surge = 0; duoPanel(); return 1 + DUO.now; }
+function duoState() { if (DUO && !DUO.alone) Net.send({ k: 'st', a: alives(), t: totalBuildingsInitial, w: wavesHeld, won: DUO.won }); }
+function duoHeld() { if (!DUO) return; const a = alives(), lost = DUO.mark - a; DUO.mark = a; if (!DUO.alone) Net.send(lost > 0 ? { k: 'leak', lost } : { k: 'dry' }); duoState(); }
+function duoReady() { if (!DUO) return true; if (!DUO.won) { DUO.won = true; duoState(); if (!DUO.other.won) flashMessage(`✅ Ta ville est sauvée ! ${Net.nameOf(DUO.id)} se bat encore : envoie-lui tes ressources`, 5000); } return DUO.other.won; }
+function duoEnd(win) { if (win) Plus.add('duo'); if (win && !DUO.alone) Net.win(DUO.id), Net.win(Net.id); duoPanel(); }
+function duoAgain() { if (DUO.alone) { goToMenu(); return; } if (Net.isHost()) Net.again(); else flashMessage('L\'hôte ★ relance la partie', 2500); }
+function duoPanel() {
+  let p = document.getElementById('duo-panel'); if (!DUO || !currentMap || DUO.alone) { if (p) p.style.display = 'none'; return; }
+  if (!p) { p = document.createElement('div'); p.id = 'duo-panel'; document.body.appendChild(p); for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) p.addEventListener(ev, e => e.stopPropagation()); }
+  const o = DUO.other, k = o.alive / o.total; p.style.display = 'block'; p.innerHTML = `<b>🏙️ ${escFc(Net.nameOf(DUO.id))}</b> <small>${o.won ? '✅ ville sauvée' : `${o.wave} vague${o.wave > 1 ? 's' : ''} tenue${o.wave > 1 ? 's' : ''}`}</small><div class="dp-bar"><i style="width:${k * 100}%;background:${k > 0.6 ? '#66bb6a' : k > 0.35 ? '#ffb74d' : '#ef5350'}"></i></div><small>${o.alive} bâtiments sur ${o.total}</small>${DUO.surge > 0 ? `<div class="dp-s">🌊 Prochaine vague : +${Math.round(DUO.surge * 100)} %</div>` : ''}<button>🎁 Envoyer ${DUO_GIFT} ☼</button>`;
+  p.querySelector('button').onclick = () => { if (resources < DUO_GIFT) { flashMessage('Pas assez de ressources', 1200); return; } resources -= DUO_GIFT; Net.send({ k: 'gift' }); updateHUD(); flashMessage(`🎁 ${DUO_GIFT} ☼ envoyés`, 1200); };
+}
+setInterval(() => { if (DUO && currentMap && !gameOver) { duoState(); duoPanel(); } }, 2000);
+if (new URLSearchParams(location.search).get('join')) setTimeout(openDuo, 300);
+
 let DAILY = null;   // { day, map, level, rng }
 const dayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 function dailyOf(day) { const n = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5), ids = Object.keys(MAPS), r = mulberry32(n * 7919 + 3); return { day, map: ids[(n * 3) % ids.length], level: 3 + Math.floor(r() * 5), rng: mulberry32(n * 131 + 17) }; }
 // Le hasard du défi (ville, vagues, délais) vient d'un tirage à part : pareil pour tout le monde
-function dailyRandom(fn) { if (!DAILY) return fn(); const o = Math.random; Math.random = DAILY.rng; try { return fn(); } finally { Math.random = o; } }
+function dailyRandom(fn) { if (!DAILY && !DUO) return fn(); const o = Math.random; Math.random = (DAILY || DUO).rng; try { return fn(); } finally { Math.random = o; } }
 function startDaily(day) { const d = dailyOf(day || dayStr()); startGame(d.map, d.level, d); setTimeout(() => flashMessage(`📅 Défi du jour : ${MAPS[d.map].name}, niveau ${d.level}`, 3000), 100); }
 const escFc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const scoresApi = () => { const q = new URLSearchParams(location.search).get('relay'); return (q ? q.replace(/^ws/, 'http').replace(/\/+$/, '') : location.origin + '/firefighter/ws') + '/scores'; };
@@ -8512,7 +8556,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener
 document.addEventListener('visibilitychange', () => { if (SFX.ctx) (document.hidden ? SFX.ctx.suspend() : SFX.ctx.resume()).catch(() => {}); });
 sfxButton();
 window.__fcSfx = SFX;   // pour les tests
-window.__fc = { startGame, startDaily, dailyOf, MAPS, GADGETS, selectTool, placeAt: (x, z) => { const p = new THREE.Vector3(x, 0, z); return gadgetMode ? placeGadget(p) : trenchMode ? placeTrench(p) : placeWall(p); }, valid: (x, z, k) => validGadget(x, z, k), evacuateCity, give: n => { resources = n; }, soon: s => { waveCountdown = s; }, get s() { return { id: currentMapId, level: currentLevel, buildings, walls, waves, gadgets, score, wave: waveNumber, cd: waveCountdown, plan: nextWavePlan, over: gameOver, resources, swept: sweptCount }; }, tick: dt => { updateWaves(dt); updateGadgets(dt, performance.now() / 1000); }, camera, controls };
+window.__fc = { duo: () => DUO, held: duoHeld, ready: duoReady,  startGame, startDaily, dailyOf, MAPS, GADGETS, selectTool, placeAt: (x, z) => { const p = new THREE.Vector3(x, 0, z); return gadgetMode ? placeGadget(p) : trenchMode ? placeTrench(p) : placeWall(p); }, valid: (x, z, k) => validGadget(x, z, k), evacuateCity, give: n => { resources = n; }, soon: s => { waveCountdown = s; }, get s() { return { id: currentMapId, level: currentLevel, buildings, walls, waves, gadgets, score, wave: waveNumber, cd: waveCountdown, plan: nextWavePlan, over: gameOver, resources, swept: sweptCount }; }, tick: dt => { updateWaves(dt); updateGadgets(dt, performance.now() / 1000); }, camera, controls };
 
 Plus.init({ id: 'floodcity', daily: () => startDaily() });
 
@@ -8524,7 +8568,7 @@ Codes.init({ key: 'floodcity_codes', hint: 'Rien pour l\'instant : un code arriv
   label: l => l.map((n, i) => n > 1 ? MAPS[CODE_MAPS[i]].name + ' niv. ' + n : '').filter(Boolean).join(', ') || 'Début',
   apply: l => { l.forEach((n, i) => { try { localStorage.setItem('floodcity_level_' + CODE_MAPS[i], String(n)); } catch (_) { /* stockage indisponible */ } }); if (currentMap) goToMenu(); else buildHomeScreen(); },
 } } });
-{ const b = document.createElement('button'); b.id = 'home-code'; b.dataset.cdOpen = ''; b.textContent = '🔑 Reprendre avec un code'; document.getElementById('home-version').before(b); }
+{ const b = document.createElement('button'); b.id = 'home-code'; b.dataset.cdOpen = ''; b.textContent = '🔑 Reprendre avec un code'; document.getElementById('home-version').before(b); const d = document.createElement('button'); d.id = 'home-duo'; d.textContent = '👥 Jouer à deux'; d.onclick = openDuo; document.getElementById('map-cards').before(d); }
 
 // ─── Start ──────────────────────────────────────────────────
 buildHomeScreen();

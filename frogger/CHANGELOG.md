@@ -2,6 +2,12 @@
 
 All notable changes to Frogger are documented in this file.
 
+## [2026.12.005] — 2026-12-25
+
+### Added
+- **Online race** (« Course à plusieurs »), two to four players: same traffic for everyone, the first with four homes wins; choice of setting and traffic, rematch
+- Two new trophies
+
 ## [2026.12.004] — 2026-12-25
 
 ### Added
