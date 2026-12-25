@@ -2,7 +2,7 @@
 
 3D drone racing through rings, alone, against the clock or online with up to 4 pilots.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=drones&expanded=true). Play: https://games.cloudfr.net/drones/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=drones&expanded=true). Play: https://games.cloudfr.net/drones/
 
 ![preview](preview.png)
 

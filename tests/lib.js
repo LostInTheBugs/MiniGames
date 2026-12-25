@@ -3,13 +3,14 @@
 const http = require('http'), net = require('net'), fs = require('fs'), os = require('os'), path = require('path');
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function serve() {
   return new Promise(ok => {
     const s = http.createServer((q, r) => {
       let p = path.normalize(decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html';
+      if (p.lastIndexOf('/') === 0) p = '/hub' + p;   // comme en ligne : la page d'accueil est à la racine
       fs.readFile(path.join(ROOT, p), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(e ? '' : d); });
     }).listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${s.address().port}`, close: () => s.close() }));
   });

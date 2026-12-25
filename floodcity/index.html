@@ -1188,6 +1188,7 @@
 </div>
 
 <script src="codes.js"></script>
+<script src="plus.js"></script>
 <script>
 // Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
 // le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
@@ -1207,7 +1208,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.003";
+const GAME_VERSION = "2026.12.004";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Flood City v" + GAME_VERSION);
@@ -4883,7 +4884,7 @@ function placeWall(worldPos) {
   scene.add(group);
 
   walls.push({ group, x: worldPos.x, z: worldPos.z, hp: tier.hp, maxHp: tier.hp, tier: currentTier, rot });
-  wallsBuiltTotal++;
+  wallsBuiltTotal++; Plus.add('build');
   resources -= tier.cost;
   updateHUD();
   return true;
@@ -4906,7 +4907,7 @@ function placeTrench(worldPos) {
   scene.add(trenchMesh);
 
   trenches.push({ mesh: trenchMesh, x: worldPos.x, z: worldPos.z, hp: TRENCH_HP, maxHp: TRENCH_HP });
-  trenchesBuiltTotal++;
+  trenchesBuiltTotal++; Plus.add('build');
   resources -= TRENCH_COST;
   updateHUD();
   return true;
@@ -5835,7 +5836,7 @@ function updateWaves(dt) {
 
       // Count held wave and check for victory (city not in defeat)
       if (buildings.filter(b => b.alive).length > map._defeatThreshold) {
-        evacuationResult(); wavesHeld++; // la victoire est testée dans gameLoop()
+        evacuationResult(); wavesHeld++; Plus.add('waves'); // la victoire est testée dans gameLoop()
       }
     }
   }
@@ -6443,6 +6444,7 @@ function gameLoop() {
       gameOver = true;
       if (!DAILY) unlockLevel(currentMapId, Math.min(10, currentLevel + 1));
       const nb = document.getElementById('victory-next-btn'); if (nb) nb.style.display = DAILY || currentLevel >= 10 ? 'none' : '';
+      Plus.add('win'); Plus.max('level', currentLevel); Plus.mark('maps', currentMapId); if (buildings.every(b => b.alive)) Plus.add('intact');
       showEndCard('victory'); publishBox('victory');
       { const vp = document.getElementById('victory-panel'); let c = vp.querySelector('.fc-code'); if (!c) { c = document.createElement('div'); c.className = 'fc-code'; vp.insertBefore(c, vp.querySelector('.go-actions')); } const now = !DAILY && codeNow(); c.innerHTML = now ? Codes.chip(Codes.save('FD', now, true)) : ''; }
     }
@@ -8318,7 +8320,7 @@ function placeGadget(p) {
   const G = GADGETS[gadgetMode]; if (gameOver || !currentMap) return false;
   if (resources < G.cost) { flashMessage(`Pas assez de ressources (${G.cost}☼ pour ${G.name}) !`); return false; }
   if (!validGadget(p.x, p.z, gadgetMode)) { flashMessage('Pas de place ici : il faut ' + G.w + ' × ' + Math.ceil(G.d) + ' cases libres', 1500); return false; }
-  const g = gadgetMesh(gadgetMode); g.position.set(p.x, 0, p.z); mapGroup.add(g); gadgets.push({ k: gadgetMode, group: g, x: p.x, z: p.z, hp: G.hp, maxHp: G.hp, fill: 0, up: 0 }); wallsBuiltTotal++; resources -= G.cost; updateHUD(); return true;
+  const g = gadgetMesh(gadgetMode); g.position.set(p.x, 0, p.z); mapGroup.add(g); gadgets.push({ k: gadgetMode, group: g, x: p.x, z: p.z, hp: G.hp, maxHp: G.hp, fill: 0, up: 0 }); wallsBuiltTotal++; Plus.add('build'); resources -= G.cost; updateHUD(); return true;
 }
 function evacuateCity() {
   if (gameOver || !currentMap) return; if (evacuated || alertTriggered) { flashMessage('🏃 L\'alerte est déjà donnée', 1200); return; }
@@ -8406,6 +8408,7 @@ async function loadTop(el, board, day) { try { const j = await (await fetch(`${s
 function publishBox(kind) {
   const panel = document.getElementById(kind === 'victory' ? 'victory-panel' : 'gameover-panel'); if (!panel) return; let b = panel.querySelector('.fc-pub'); if (!b) { b = document.createElement('div'); b.className = 'fc-pub'; panel.insertBefore(b, panel.querySelector('.go-actions')); }
   const final = score + (kind === 'victory' ? buildings.filter(q => q.alive).length * 5 : 0), d = DAILY, board = d ? 'defi' : `${currentMapId}-${currentLevel}`; if (d) { let best = null; try { best = JSON.parse(_ssGet(_STORAGE_PREFIX + 'daily')); } catch (_) { /* illisible */ } if (!best || best.day !== d.day || best.score < final) _ssSet(_STORAGE_PREFIX + 'daily', { day: d.day, score: final }); }
+  if (d) Plus.daily(d.day, final);
   if (final <= 0) { b.innerHTML = ''; return; } let name = ''; try { name = JSON.parse(_ssGet(_STORAGE_PREFIX + 'name')) || ''; } catch (_) { /* illisible */ }
   b.innerHTML = `<div class="fc-row"><input maxlength="16" placeholder="Votre nom" value="${escFc(name)}"><button>🏆 Publier ${final} pts${d ? ' au défi du jour' : ''}</button></div><div class="fc-out"></div>`; const inp = b.querySelector('input'), btn = b.querySelector('button'), out = b.querySelector('.fc-out'); for (const ev of ['keydown', 'click']) inp.addEventListener(ev, e => e.stopPropagation());
   btn.onclick = async () => { const n = inp.value.trim().slice(0, 16) || 'Ingénieur'; _ssSet(_STORAGE_PREFIX + 'name', n); btn.disabled = true; out.textContent = 'Envoi…'; try { const r = await fetch(scoresApi(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'floodcity', board, name: n, score: final, day: d ? d.day : undefined }) }), j = await r.json(); if (!r.ok) { out.textContent = '⚠️ ' + (j.error || 'envoi impossible'); btn.disabled = false; return; } out.innerHTML = `<b style="color:#ffd54f">${j.kept ? 'Votre meilleur score reste ' + j.kept : 'Vous êtes ' + j.rank + (j.rank === 1 ? 'er' : 'e') + ' !'}</b>` + topHtml(j.top.slice(0, 5), { name: n, score: final }); } catch (_) { out.textContent = '⚠️ Classement injoignable'; btn.disabled = false; } };
@@ -8510,6 +8513,8 @@ document.addEventListener('visibilitychange', () => { if (SFX.ctx) (document.hid
 sfxButton();
 window.__fcSfx = SFX;   // pour les tests
 window.__fc = { startGame, startDaily, dailyOf, MAPS, GADGETS, selectTool, placeAt: (x, z) => { const p = new THREE.Vector3(x, 0, z); return gadgetMode ? placeGadget(p) : trenchMode ? placeTrench(p) : placeWall(p); }, valid: (x, z, k) => validGadget(x, z, k), evacuateCity, give: n => { resources = n; }, soon: s => { waveCountdown = s; }, get s() { return { id: currentMapId, level: currentLevel, buildings, walls, waves, gadgets, score, wave: waveNumber, cd: waveCountdown, plan: nextWavePlan, over: gameOver, resources, swept: sweptCount }; }, tick: dt => { updateWaves(dt); updateGadgets(dt, performance.now() / 1000); }, camera, controls };
+
+Plus.init({ id: 'floodcity', daily: () => startDaily() });
 
 // ─── Codes de reprise : le niveau atteint sur chaque carte ───
 const CODE_MAPS = ['littoral', 'ile', 'barrage', 'maree', 'estuaire', 'tempete', 'archipel', 'polder'];   // ordre figé : ajouter seulement à la fin

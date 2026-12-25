@@ -23,9 +23,10 @@
 <div class="k-tool" id="tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
 <script src="kit.js"></script>
 <script src="codes.js"></script>
+<script src="plus.js"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.002';
+const GAME_VERSION = '2026.12.003';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let mode = 'menu';   // menu | play | pause | over
 Kit.init({ id: 'neige', name: 'Chasse-neige', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
@@ -152,6 +153,7 @@ function traffic(c, dt) {
 function finish(ok) {
   mode = 'over'; for (const q in L) L[q].gain(0); const g0 = game, left = Math.max(0, g0.t), score = Math.max(0, Math.round((ok ? 1000 + left * 20 : 0) + g0.pct * 1000 + g0.bonus - g0.dmg * 100)), stars = !ok ? 0 : left > g0.lim * .25 && !g0.dmg ? 3 : left > g0.lim * .1 ? 2 : 1; (ok ? S.win : S.lose)();
   const rec = g0.day ? 'd_' + g0.day : 'b' + g0.n, best = score > store.get(rec, 0); if (best) store.set(rec, score); if (!g0.day && stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); const next = ok && !g0.day && g0.n + 1 < LEVELS.length;
+  { const l = LEVELS.map((_, i) => store.get('s' + i, 0)); Plus.max('towns', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); Plus.max('score', score); if (ok) { Plus.add('win'); Plus.max('early', left); if (!g0.dmg) Plus.add('clean'); if (!g0.day && g0.n === 9) Plus.add('big'); } else Plus.add('late'); }
   const p = Kit.panel(`<h2>${ok ? '☀️ La ville peut se réveiller !' : '🕗 8 heures : trop tard, tout est bloqué'}</h2><p>${Math.floor(g0.pct * 100)} % des rues dégagées${ok ? `, ${Math.ceil(left)} s d'avance` : ` (il en fallait ${Math.round(g0.cfg.goal * 100)} %${G.poi.some(q => !q.ok) ? ' et tous les accès prioritaires' : ''})`}${g0.dmg ? `, ${g0.dmg} accrochage${g0.dmg > 1 ? 's' : ''}` : ''}.</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${score}</b> points ${best && score ? '· 🏆 record !' : ''}</p>${score ? Kit.publishHtml() : ''}${ok && !g0.day ? Codes.chip(Codes.save('NG', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Ville suivante</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
   if (next) p.querySelector('[data-a=next]').onclick = () => start(g0.n + 1); p.querySelector('[data-a=again]').onclick = () => start(g0.n, g0.day); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, g0.day ? 'defi' : 'ville' + (g0.n + 1), score, g0.day);
 }
@@ -213,6 +215,8 @@ function move(e) { if (!aim || aim.id !== e.pointerId) return; if (!aim.touch) {
 cv.addEventListener('pointermove', move); for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, e => { if (aim && aim.id === e.pointerId) aim = null; });
 $('#salt').addEventListener('pointerdown', e => { e.preventDefault(); salting = !salting; $('#salt').classList.toggle('on', salting); });
 $('#salt').addEventListener('contextmenu', e => e.preventDefault());
+
+Plus.init({ id: 'neige', pad: { menu: ['#k-over.show'], a: ' ', start: 'p' }, daily: () => start(0, Kit.day()) });
 
 // ─── Codes de reprise : les étoiles de chaque ville (ajouter seulement à la fin) ───
 const codeNow = () => { const l = Array.from({ length: LEVELS.length }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };

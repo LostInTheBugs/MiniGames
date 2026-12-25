@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a3e">
+<title>Games — cloudfr.net</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0f0f1a; color: #e0e0e0; font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+  a { color: #64b5f6; } button { font: inherit; color: inherit; cursor: pointer; }
+  header { text-align: center; padding: 40px 20px 22px; background: linear-gradient(180deg, #1a1a3e 0%, #0f0f1a 100%); }
+  header h1 { font-size: 2.8em; font-weight: 800; letter-spacing: 2px; background: linear-gradient(135deg, #64b5f6, #42a5f5, #29b6f6); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  header p { color: #8a8aaa; margin-top: 8px; font-size: 1.1em; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+  .btn { padding: 10px 17px; border-radius: 999px; border: 1px solid #34345c; background: #1e1e38; color: #e8ecf8; font-weight: 600; text-decoration: none; }
+  .btn:hover { border-color: #42a5f5; background: #262648; }
+  main { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+  .daily { margin: 6px 0 4px; padding: 18px 20px; border-radius: 16px; border: 1px solid #3a3560; background: linear-gradient(120deg, #231b3f, #17233c); display: grid; grid-template-columns: 1fr 300px; gap: 22px; }
+  .daily h2 { font-size: 1.25em; } .daily .sub { color: #a7abc8; font-size: .93em; margin: 3px 0 12px; } .fire { color: #ffb74d; font-weight: 700; }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .chip { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid transparent; color: inherit; text-decoration: none; }
+  .chip:hover { border-color: #64b5f6; } .chip i { font-style: normal; font-size: 1.5em; } .chip b, .chip small { display: block; line-height: 1.25; } .chip small { color: #9aa0c0; } .chip.done { background: rgba(102,187,106,.16); } .chip.done small { color: #9be29f; }
+  .week h3 { font-size: 1em; display: flex; gap: 6px; margin-bottom: 8px; } .week h3 button { flex: 1; padding: 5px; border-radius: 8px; border: 1px solid #3a3560; background: none; color: #a7abc8; } .week h3 button.on { background: #3a3566; color: #fff; }
+  ol.top { list-style: none; } ol.top li { display: grid; grid-template-columns: 30px 1fr auto; padding: 4px 8px; border-radius: 7px; } ol.top li:nth-child(odd) { background: rgba(255,255,255,.05); }
+  .dim { color: #8f94b4; font-size: .92em; }
+  .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; padding: 26px 0; }
+  .game-tile { background: #1a1a2e; border-radius: 14px; overflow: hidden; transition: transform .2s, box-shadow .2s; text-decoration: none; color: inherit; display: flex; flex-direction: column; border: 1px solid #2a2a4a; }
+  .game-tile:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(66,165,245,.15); border-color: #42a5f5; }
+  .tile-img { height: 190px; background: linear-gradient(135deg, #1a3a5c, #2a5a3c); display: flex; align-items: center; justify-content: center; font-size: 4em; overflow: hidden; }
+  .tile-img img { width: 100%; height: 100%; object-fit: cover; }
+  .tile-info { padding: 16px 19px 18px; display: flex; flex-direction: column; flex: 1; } .tile-info h2 { font-size: 1.3em; margin-bottom: 6px; } .tile-info p { color: #9a9aba; font-size: .93em; line-height: 1.42; flex: 1; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; align-items: center; } .tag { background: #2a2a4a; color: #64b5f6; padding: 3px 10px; border-radius: 12px; font-size: .78em; } .tag.tr { margin-left: auto; background: #3b3116; color: #ffd166; }
+  footer { text-align: center; padding: 26px; color: #777a96; font-size: .87em; }
+  #over { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 12px; background: rgba(4,5,14,.72); z-index: 10; } #over.show { display: flex; }
+  #box { position: relative; width: min(860px, 100%); max-height: 100%; overflow-y: auto; padding: 22px 24px; border-radius: 16px; background: #17172b; border: 1px solid #3a3560; } #box h2 { margin: 0 40px 10px 0; } #box h3 { margin: 18px 0 8px; display: flex; justify-content: space-between; } #box .x { position: absolute; right: 14px; top: 14px; width: 38px; height: 38px; border-radius: 10px; border: 1px solid #3a3560; background: none; }
+  .tro { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 7px; } .tro div { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); opacity: .5; font-size: .92em; } .tro div i { font-style: normal; font-size: 1.4em; filter: grayscale(1); } .tro div.won { opacity: 1; } .tro div.won i { filter: none; } .tro .r0 { border-left: 3px solid #b87343; } .tro .r1 { border-left: 3px solid #c3ccd8; } .tro .r2 { border-left: 3px solid #ffd166; } .tro small { display: block; color: #9aa0c0; }
+  .bar { height: 7px; border-radius: 4px; background: #2b2b4b; overflow: hidden; margin: 6px 0; } .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb74d, #ffd166); } .rowoff { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid #2a2a4a; } .rowoff > span { flex: 1; }
+  @media (max-width: 800px) { .daily { grid-template-columns: 1fr; } .games-grid { gap: 16px; } header h1 { font-size: 2.2em; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Games</h1>
+  <p>cloudfr.net — jeux web jouables dans le navigateur, sans compte</p>
+  <nav id="nav"><button class="btn" id="b-tro">🎖️ Trophées <span></span></button><button class="btn" id="b-off">📥 Jouer hors ligne</button></nav>
+</header>
+<main>
+  <section class="daily">
+    <div><h2>📅 Défis du jour</h2><p class="sub" id="d-sub"></p><div class="chips" id="chips"></div></div>
+    <div class="week"><h3><button data-w="day" class="on">Aujourd'hui</button><button data-w="week">7 jours</button></h3><div id="lb" class="dim">Chargement…</div></div>
+  </section>
+  <div class="games-grid" id="grid"></div>
+</main>
+<footer>Hébergé sur <a href="https://cloudfr.net">cloudfr.net</a> · <a href="https://github.com/LostInTheBugs/MiniGames">GitHub</a></footer>
+<div id="over"><div id="box" role="dialog"></div></div>
+<script src="plus.js"></script>
+<script>
+'use strict';
+const GAMES = [
+  ['catadventure', '🐱 CatAdventure', 'Un chat aventurier dans une ville pleine de dangers : saute de toit en toit, attrape les poissons et bats le gardien de chaque quartier.', ['2D', 'Plateforme', 'Aventure']],
+  ['floodcity', '🌊 Flood City', 'Protège ta ville des inondations : murs, tranchées, pompes et digues, puis tiens bon face aux vagues.', ['3D', 'Stratégie', 'Survie'], 1],
+  ['firefighter', '🚒 Firefighter', 'Pompiers en 3D : envoie canadairs, hélicoptères et camions sur les feux de forêt, les incendies et les accidents. Seul, en carrière ou à plusieurs.', ['3D', 'Action', 'Multijoueur'], 1],
+  ['frogger', '🐸 Frogger', 'Le classique de l\'arcade : traverse la route et la rivière, de bûche en bûche, jusqu\'aux nénuphars. Attention au héron.', ['2D', 'Arcade', 'Rétro']],
+  ['tour', '🗼 Tour de contrôle', 'Guide avions et hélicoptères jusqu\'à leur piste d\'un trait de doigt, sans collision. Quatre aéroports, du vent et des orages.', ['2D', 'Arcade', 'Mobile'], 1],
+  ['panne', '🔌 Panne réseau', 'Tourne les câbles pour relier tous les postes au serveur avant que le téléphone ne sonne. 40 niveaux et un mode astreinte.', ['2D', 'Réflexion', 'Mobile'], 1],
+  ['neige', '🚜 Chasse-neige', 'Dégage les rues avant l\'heure de pointe, l\'hôpital et l\'école d\'abord. Lame, sel et carburant à gérer.', ['2D', 'Conduite', 'Mobile'], 1],
+  ['drones', '🛸 Course de drones', 'Enchaîne les anneaux à toute vitesse dans un canyon, une ville au néon ou une forêt. Seul, contre la montre ou à plusieurs.', ['3D', 'Course', 'Multijoueur'], 1],
+];
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), won = g => { const w = Plus.data().won; return Plus.list(g).filter(t => w[t.id]).length; };
+const relay = () => { const q = new URLSearchParams(location.search).get('relay'); return (q ? q.replace(/^ws/, 'http').replace(/\/+$/, '') : '/firefighter/ws') + '/scores?week=1'; };
+let week = null, tab = 'day';
+function draw() {
+  const day = Plus.day(), done = Plus.dailies()[day] || {}, l = GAMES.filter(g => g[4]), n = l.filter(g => done[g[0]] !== undefined).length, st = Plus.streak(), all = Object.keys(Plus.GAMES);
+  $('#d-sub').innerHTML = `${new Date(day + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })} · les mêmes pour tout le monde · ${n} sur ${l.length} joué${n > 1 ? 's' : ''}${st > 1 ? ` · <span class="fire">🔥 ${st} jours de suite</span>` : ''}`;
+  $('#chips').innerHTML = l.map(([g, name]) => { const ok = done[g] !== undefined, w = week && week.games[g]; return `<a class="chip ${ok ? 'done' : ''}" href="/${g}/#defi"><i>${ok ? '✅' : name.split(' ')[0]}</i><span><b>${esc(name.slice(name.indexOf(' ') + 1))}</b><small>${w ? '🥇 ' + esc(w.name) : ok ? 'joué' : 'à jouer'}</small></span></a>`; }).join('');
+  $('#grid').innerHTML = GAMES.map(([g, name, text, tags]) => `<a href="/${g}/" class="game-tile"><div class="tile-img"><img src="/${g}/preview.png" alt="" loading="lazy"></div><div class="tile-info"><h2>${esc(name)}</h2><p>${esc(text)}</p><div class="tags">${tags.map(t => `<span class="tag">${t}</span>`).join('')}<span class="tag tr" title="Trophées">🎖️ ${won(g)}/${Plus.list(g).length}</span></div></div></a>`).join('');
+  $('#b-tro span').textContent = `${all.reduce((a, g) => a + won(g), 0)}/${all.reduce((a, g) => a + Plus.list(g).length, 0)}`; board();
+}
+function board() {
+  document.querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === tab)); if (!week) return; const l = week[tab].slice(0, 7);
+  $('#lb').innerHTML = l.length ? `<ol class="top">${l.map((e, i) => `<li><span>${['🥇', '🥈', '🥉'][i] || i + 1}</span><span>${esc(e.name)}</span><b>${e.points} pts</b></li>`).join('')}</ol><p class="dim" style="margin-top:7px">25 points pour le premier de chaque défi, 18 pour le deuxième, puis 15, 12, 10…</p>` : '<p class="dim">Personne pour l\'instant : joue un défi et publie ton score, la première place est libre.</p>';
+}
+document.querySelectorAll('[data-w]').forEach(b => { b.onclick = () => { tab = b.dataset.w; board(); }; });
+function open(html) { $('#box').innerHTML = '<button class="x" aria-label="Fermer">✕</button>' + html; $('#box .x').onclick = close; $('#box').scrollTop = 0; $('#over').classList.add('show'); }
+function close() { $('#over').classList.remove('show'); }
+$('#over').onclick = e => { if (e.target.id === 'over') close(); }; addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+$('#b-tro').onclick = () => { const w = Plus.data().won; open(`<h2>🎖️ Trophées</h2><p class="dim">Ils sont gardés dans ce navigateur, rien n'est envoyé.</p>${GAMES.map(([g, name]) => `<h3><span>${esc(name)}</span><span>${won(g)} / ${Plus.list(g).length}</span></h3><div class="bar"><i style="width:${won(g) / Plus.list(g).length * 100}%"></i></div><div class="tro">${Plus.list(g).map(t => `<div class="r${t.rank} ${w[t.id] ? 'won' : ''}"><i>${t.icon}</i><span>${esc(t.text)}${w[t.id] ? `<small>${new Date(w[t.id]).toLocaleDateString('fr-FR')}</small>` : ''}</span></div>`).join('')}</div>`).join('')}`); };
+// ─── Hors ligne : on garde une copie des fichiers choisis dans le navigateur ───
+let install = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; });
+$('#b-off').onclick = async () => {
+  open('<h2>📥 Jouer hors ligne</h2><p class="dim">Chargement…</p>'); if (!('caches' in window)) { $('#box').lastChild.textContent = 'Ce navigateur ne permet pas de garder les jeux.'; return; }
+  let list; try { list = await (await fetch('/offline.json')).json(); } catch (_) { $('#box').lastChild.textContent = 'Il faut être en ligne pour télécharger les jeux.'; return; }
+  const c = await caches.open('mg-1'), has = async g => { for (const f of list[g].files) if (!await c.match(f)) return false; return true; }, mo = k => (k / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo', l = GAMES.filter(g => list[g[0]]);
+  open(`<h2>📥 Jouer hors ligne</h2><p class="dim">Choisis les jeux à garder sur cet appareil. Ils marcheront sans réseau, dans le train ou en avion ; seuls les classements et le multijoueur demandent Internet.</p><p style="margin:14px 0">${install ? '<button class="btn" id="inst">📲 Installer comme une application</button> ' : ''}<button class="btn" id="all">Tout télécharger (${mo(l.reduce((a, g) => a + list[g[0]].size, 0))})</button></p>${l.map(([g, name]) => `<div class="rowoff"><span>${esc(name)} <small class="dim">${mo(list[g].size)}</small></span><button class="btn" data-g="${g}">Télécharger</button></div>`).join('')}`);
+  const get = async b => { const g = b.dataset.g, f = list[g].files; b.disabled = true; try { for (let i = 0; i < f.length; i += 6) { await c.addAll(f.slice(i, i + 6)); b.textContent = Math.round(Math.min(1, (i + 6) / f.length) * 100) + ' %'; } await c.addAll(['/', '/plus.js', '/offline.json']); b.textContent = '✅ Prêt'; } catch (_) { b.textContent = '⚠️ Réessayer'; } b.disabled = false; };
+  for (const b of document.querySelectorAll('[data-g]')) { b.onclick = () => get(b); has(b.dataset.g).then(y => { if (y) b.textContent = '✅ Prêt'; }); }
+  $('#all').onclick = async () => { for (const b of document.querySelectorAll('[data-g]')) await get(b); }; if ($('#inst')) $('#inst').onclick = () => { install.prompt(); };
+};
+Plus.init({ pad: { menu: ['#over.show', 'body'] } }); draw();
+fetch(relay()).then(r => r.json()).then(j => { week = j; draw(); }).catch(() => { $('#lb').textContent = 'Classement injoignable pour l\'instant.'; });
+addEventListener('pageshow', e => { if (e.persisted) draw(); });
+</script>
+</body>
+</html>

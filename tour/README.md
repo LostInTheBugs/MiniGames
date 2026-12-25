@@ -2,7 +2,7 @@
 
 Air traffic control game: draw the route of each aircraft down to its runway, without a collision.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=tour&expanded=true). Play: https://games.cloudfr.net/tour/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=tour&expanded=true). Play: https://games.cloudfr.net/tour/
 
 ![preview](preview.png)
 

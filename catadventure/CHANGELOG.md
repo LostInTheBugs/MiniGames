@@ -5,6 +5,13 @@ Tous les changements notables de ce projet sont documentés ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le versionnement suit le schéma ANNEE.MM.NNN.
 
+## [2026.12.003] — 2026-12-25
+
+### Added
+- **Trophies**: 20 per game, kept in the browser and shown on the home page
+- Works **offline** once opened (or downloaded from the home page)
+- **Gamepad**: stick or D-pad, A for the main action, Start for pause, menus included
+
 ## [2026.12.002] — 2026-12-25
 
 ### Added

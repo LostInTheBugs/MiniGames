@@ -4,6 +4,13 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.006] — 2026-12-25
+
+### Added
+- `hub/`: the home page of games.cloudfr.net is now part of this repository, with its nginx image. New: daily challenges of all games with a common ranking (day and seven days), trophies, offline mode, installable as an app
+- `shared/plus.js`: trophies, daily challenges done, gamepad, service worker; `shared/offline.js`
+- `tests/7-hub.test.js`
+
 ## [2026.12.005] — 2026-12-25
 
 ### Added

@@ -2,7 +2,7 @@
 
 Snow plough game: clear the streets before the 8 a.m. rush.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=neige&expanded=true). Play: https://games.cloudfr.net/neige/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=neige&expanded=true). Play: https://games.cloudfr.net/neige/
 
 ![preview](preview.png)
 

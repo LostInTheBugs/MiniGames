@@ -2,7 +2,7 @@
 
 Network repair puzzle: turn the cables to connect every workstation to the server before the phone rings.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=panne&expanded=true). Play: https://games.cloudfr.net/panne/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=panne&expanded=true). Play: https://games.cloudfr.net/panne/
 
 ![preview](preview.png)
 

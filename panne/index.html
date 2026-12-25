@@ -19,9 +19,10 @@
 <div class="k-tool" id="tool" style="display:none"><button data-a="again" title="Recommencer (R)">↻</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
 <script src="kit.js"></script>
 <script src="codes.js"></script>
+<script src="plus.js"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.002';
+const GAME_VERSION = '2026.12.003';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
 let mode = 'menu';   // menu | play | pause | won | over
 Kit.init({ id: 'panne', name: 'Panne réseau', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
@@ -118,6 +119,7 @@ function win() {
   mode = 'won'; S.win(); wave = 0; const s = starsOf(), gm = game; let score = 0;
   if (gm.type === 'level') { if (s > store.get('s' + gm.n, 0)) store.set('s' + gm.n, s); }
   else { score = Math.max(100, Math.round(10000 - gm.t * 35 - Math.max(0, gm.moves - gm.opt) * 40)); if (score > store.get('d_' + gm.day, 0)) store.set('d_' + gm.day, score); }
+  if (gm.type === 'level') { const l = Array.from({ length: LEVELS }, (_, i) => store.get('s' + i, 0)); Plus.max('done', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); } if (gm.moves <= gm.opt) Plus.add('perfect'); if (gm.t < 15) Plus.add('fast');
   setTimeout(() => { if (mode !== 'won' || game !== gm) return;
     const next = gm.type === 'level' && gm.n + 1 < LEVELS, p = Kit.panel(`<h2>✅ Tout le monde est en ligne !</h2><p>${gm.moves} gestes (minimum ${gm.opt}) en ${Math.round(gm.t)} s</p>${gm.type === 'level' ? `<div class="stars" style="font-size:2em">${starHtml(s)}</div>` : `<p style="color:#fff;font-size:1.2em"><b>${score}</b> points</p>${Kit.publishHtml()}`}${gm.type === 'level' ? Codes.chip(Codes.save('PN', codeNow(), true)) : ''}
       <div class="k-btns">${next ? '<button class="main" data-a="next">▶ Niveau suivant</button>' : ''}<button data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
@@ -125,7 +127,7 @@ function win() {
   }, 1300);
 }
 function lose() {
-  mode = 'over'; S.lose(); const sc = Math.floor(game.score), rec = sc > store.get('duty', 0); if (rec) store.set('duty', sc);
+  mode = 'over'; S.lose(); const sc = Math.floor(game.score), rec = sc > store.get('duty', 0); if (rec) store.set('duty', sc); Plus.max('duty', sc); Plus.add('shift');
   const p = Kit.panel(`<h2>📟 Fin de l'astreinte</h2><p>Cinq appels manqués en ${Math.floor(game.t / 60)} min ${Math.floor(game.t % 60)} s.</p><p style="color:#fff;font-size:1.2em"><b>${sc}</b> points ${rec && sc ? '· 🏆 record !' : ''}</p>${Kit.publishHtml()}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
   p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, 'astreinte', sc);
 }
@@ -176,6 +178,8 @@ function pc(s, c, t) {
 let last = performance.now();
 requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; step(dt); draw(dt); });
 document.querySelector('canvas').addEventListener('pointerdown', e => { const x = Math.floor((e.clientX - ox) / sz), y = Math.floor((e.clientY - oy) / sz); if (x >= 0 && y >= 0 && x < w && y < h && cell.length) tap(cell[y * w + x]); });
+
+Plus.init({ id: 'panne', daily: () => startLevel(0, Kit.day()) });
 
 // ─── Codes de reprise : les étoiles de chaque niveau (ajouter seulement à la fin) ───
 const codeNow = () => { const l = Array.from({ length: LEVELS }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };

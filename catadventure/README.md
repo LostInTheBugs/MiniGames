@@ -4,7 +4,7 @@
 
 ## Version
 
-Current version: **2026.12.002**
+Current version: **2026.12.003**
 
 This game lives in the [MiniGames](../README.md) repository, in the `catadventure/` folder.
 

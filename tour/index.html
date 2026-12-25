@@ -20,9 +20,10 @@
 <div class="k-tool" id="tool" style="display:none"><button data-a="fast" title="Accélérer (F)">⏩</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
 <script src="kit.js"></script>
 <script src="codes.js"></script>
+<script src="plus.js"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.002';
+const GAME_VERSION = '2026.12.003';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
 let mode = 'menu';   // menu | play | pause | over
 Kit.init({ id: 'tour', name: 'Tour de contrôle', version: GAME_VERSION, safe: () => mode === 'menu' || mode === 'over', menu: () => showMenu() });
@@ -42,6 +43,8 @@ const MAPS = {
 };
 const STARS = [15, 35, 70];
 const best = id => store.get('best_' + id, 0), open = id => !MAPS[id].need || best(MAPS[id].need[0]) >= MAPS[id].need[1];
+
+Plus.init({ id: 'tour', daily: () => start(dailyMap(Kit.day()), Kit.day()) });
 
 // ─── Codes de reprise : le record de chaque aéroport ouvre les suivants ───
 const CODE_MAPS = ['campagne', 'ile', 'montagne', 'nuit'];   // ordre figé : ajouter seulement à la fin
@@ -205,7 +208,7 @@ function step(dt) {
 }
 function touch(p, w) {
   p.land = w; p.t = 0; p.path = []; if (demo) return; if (drag && drag.p === p) drag = null;
-  const pts = p.fuel ? 30 : p.kind === 'jet' ? 10 : p.kind === 'prop' ? 12 : 14; score += pts; lands++;
+  const pts = p.fuel ? 30 : p.kind === 'jet' ? 10 : p.kind === 'prop' ? 12 : 14; score += pts; lands++; if (!demo) { Plus.add('total'); if (p.fuel) Plus.add('fuel'); if (p.kind === 'heli') Plus.add('heli'); }
   fx.push({ x: w.x, y: w.y, t: 0, txt: '+' + pts }); S.hiss(0, .35, .22, 'bandpass', 2300, 900); S.tone(660, .1, .12, .12, 'triangle'); S.tone(990, .2, .2, .12, 'triangle'); p.fuel = 0;
   if (STARS.includes(lands)) { Kit.toast('⭐'.repeat(STARS.indexOf(lands) + 1) + ` ${lands} appareils posés !`, 2200); S.win(); } hud();
 }
@@ -214,6 +217,7 @@ function crash(a, b, why) {
   S.hiss(0, 1.8, 1, 'lowpass', 1100, 60); S.tone(90, 0, 1.2, .7, 'sine', 30);
   const key = day ? 'daily_' + day : null, old = day ? store.get(key, 0) : store.get('score_' + map, 0), rec = score > old;
   if (rec) store.set(day ? key : 'score_' + map, score); if (!day && lands > best(map)) store.set('best_' + map, lands);
+  Plus.max('best', lands); Plus.max('score', score); Plus.max('open', Object.keys(MAPS).filter(open).length);
   const ids = Object.keys(MAPS), nx = ids.find(k => MAPS[k].need && MAPS[k].need[0] === map), fresh = !day && nx && lands >= MAPS[nx].need[1] && !store.get('open_' + nx, false); if (fresh) store.set('open_' + nx, true);
   const d = day, id = map; setTimeout(() => { if (mode !== 'over') return;
     const p = Kit.panel(`<h2>${why}</h2><p>${d ? '📅 Défi du jour · ' : ''}${MAPS[id].name}</p><p style="font-size:1.15em;color:#fff"><b>${lands}</b> appareils posés · <b>${score}</b> points ${rec && score ? '· 🏆 record !' : ''}</p>${d ? '' : `<div class="stars">${starHtml(lands)}</div>`}${fresh ? `<p style="color:#ffd166">🔓 Nouvel aéroport : ${MAPS[nx].name}</p>` : ''}

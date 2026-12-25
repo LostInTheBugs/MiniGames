@@ -65,6 +65,7 @@ const Kit = (() => {
   K.topHtml = (top, me) => top.length ? `<ol class="k-lb">${top.map((e, q) => `<li class="${me && e.name === me.name && e.score === me.score ? 'me' : ''}"><span>${q < 3 ? ['🥇', '🥈', '🥉'][q] : q + 1}</span><span>${K.esc(e.name)}</span><b>${K.fmt(e.score)}</b></li>`).join('')}</ol>` : '<div class="k-dim">Aucun score pour l\'instant : à toi de jouer !</div>';
   K.publishHtml = () => `<div class="k-pub"><input maxlength="16" placeholder="Ton nom" value="${K.esc(K.name())}"><button>🏆 Publier</button></div><div class="k-out"></div>`;
   K.bindPublish = (root, board, score, day) => {
+    if (day && window.Plus) Plus.daily(day, score);
     const b = root.querySelector('.k-pub button'), out = root.querySelector('.k-out'); if (!b) return;
     b.onclick = async () => {
       const name = root.querySelector('.k-pub input').value.trim().slice(0, 16) || 'Joueur'; K.store.set('name', name); b.disabled = true; out.textContent = 'Envoi…';

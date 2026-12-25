@@ -24,9 +24,10 @@
 <div class="hud" id="pos"></div><div class="hud" id="time"></div><div class="hud" id="big"></div><div class="hud" id="spd"></div><button id="boost">BOOST</button>
 <div class="k-tool" id="tool" style="display:none"><button class="k-mute" title="Son (N)">🔊</button><button data-a="menu" title="Pause (P)">☰</button></div>
 <script src="kit.js"></script>
+<script src="plus.js"></script>
 <script type="module">
 import * as THREE from './vendor/three/three.module.min.js';
-const GAME_VERSION = '2026.12.001';
+const GAME_VERSION = '2026.12.002';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S, esc } = Kit, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const tm = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(Math.floor(ms) % 1000).padStart(3, '0')}`;
 let mode = 'menu';   // menu | count | race | done | pause
@@ -156,10 +157,11 @@ function step(dt) {
   if (race.kind === 'multi' && run) { race.na = (race.na || 0) - dt; if (race.na <= 0) { race.na = .08; const f = v => Math.round(v * 100) / 100; MP.send({ k: 'p', p: [f(me.p.x), f(me.p.y), f(me.p.z), f(me.yaw), f(me.pitch), f(me.roll), f(me.v), f(me.vel ? me.vel.y : 0), f(me.prog)] }); } }
 }
 function hud() {
-  if (!me || mode === 'menu') return; const o = order(), i = o.indexOf(me) + 1; $('#pos').innerHTML = (racers.length > 1 ? `${i}<span style="font-size:.5em">${i === 1 ? 'er' : 'e'}</span>` : '') + `<small>Tour ${clamp(me.lap, 1, LAPS)}/${LAPS}</small>`; const b = store.get('t_' + (race.day || race.id), 0); $('#time').innerHTML = tm((me.done || race.t) * 1000) + (race.kind === 'chrono' && b ? `<small>Record ${tm(b)}</small>` : ''); $('#spd').innerHTML = `${Math.round(me.v * 4)} <small>km/h</small><div id="nrg"><i style="width:${me.nrg * 100}%"></i></div>`;
+  if (!me || mode === 'menu') return; me.top = Math.max(me.top || 0, me.v); const o = order(), i = o.indexOf(me) + 1; $('#pos').innerHTML = (racers.length > 1 ? `${i}<span style="font-size:.5em">${i === 1 ? 'er' : 'e'}</span>` : '') + `<small>Tour ${clamp(me.lap, 1, LAPS)}/${LAPS}</small>`; const b = store.get('t_' + (race.day || race.id), 0); $('#time').innerHTML = tm((me.done || race.t) * 1000) + (race.kind === 'chrono' && b ? `<small>Record ${tm(b)}</small>` : ''); $('#spd').innerHTML = `${Math.round(me.v * 4)} <small>km/h</small><div id="nrg"><i style="width:${me.nrg * 100}%"></i></div>`;
 }
 function results() {
   if (mode !== 'done') return; const r = race, ms = Math.round(me.done * 1000), key = 't_' + (r.day || r.id), old = store.get(key, 0), rec = r.kind !== 'multi' && (!old || ms < old); if (rec) { store.set(key, ms); if (r.kind === 'chrono') store.set('g_' + (r.day || r.id), r.rec); } const o = order(), pl = o.indexOf(me) + 1;
+  Plus.add('race'); Plus.max('speed', (me.top || 0) * 4); if (!r.day) Plus.mark('tracks', r.id); if (old && rec) Plus.add('record'); if (r.kind === 'multi') { Plus.add('multi'); if (pl === 1 && racers.length > 1) Plus.add('multiwin'); } if (r.kind === 'solo') { if (pl <= 3) Plus.add('podium'); if (pl === 1) { Plus.add('win'); if (r.lvl === 2) Plus.add('hard'); } }
   const p = Kit.panel(`<h2>${racers.length > 1 ? ['🥇 Victoire !', '🥈 Deuxième', '🥉 Troisième'][pl - 1] || `${pl}e place` : '🏁 Arrivée'}</h2><p>${T.def.name} · ${tm(ms)}${rec ? ' · 🏆 record !' : old ? ` (record ${tm(Math.min(old, ms))})` : ''}${r.best ? ` · meilleur tour ${tm(r.best * 1000)}` : ''}</p>
     ${racers.length > 1 ? `<table>${o.map((q, i) => `<tr class="${q === me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(q.name)}</td><td>${q.done ? tm(q.done * 1000) : 'en course'}</td></tr>`).join('')}</table>` : ''}${r.kind === 'multi' ? '' : Kit.publishHtml()}
     <div class="k-btns">${r.kind === 'multi' ? (MP.id === MP.host ? '<button class="main" data-a="lobby">👥 Retour au salon</button>' : '<span class="k-dim">L\'hôte relance quand tout le monde est arrivé.</span>') : '<button class="main" data-a="again">↻ Rejouer</button>'}<button data-a="menu">☰ Menu</button></div>`);
@@ -241,6 +243,7 @@ function showMenu() {
 }
 function tops(b) { const p = Kit.panel(`<h2>🏆 Meilleurs temps</h2><div class="k-btns" style="margin:0 0 8px">${[['defi', '📅 Jour'], ...Object.entries(TRACKS).map(([k, t]) => [k, t.name])].map(([k, n]) => `<button data-b="${k}" class="${k === b ? 'main' : ''}">${n}</button>`).join('')}</div><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`); p.querySelectorAll('[data-b]').forEach(q => { q.onclick = () => tops(q.dataset.b); }); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }
 $('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+Plus.init({ id: 'drones', pad: { menu: ['#k-over.show'], a: ' ', start: 'p' }, daily: () => start('chrono', 'jour', { day: Kit.day() }) });
 showMenu(); if (new URLSearchParams(location.search).get('join')) multi();
 window.__drones = { start, step, TRACKS, MP, dailyTrack, get T() { return T; }, get me() { return me; }, get racers() { return racers; }, get race() { return race; }, get mode() { return mode; }, set stick(v) { stick = v; }, keys: () => keys, groundAt };
 </script>

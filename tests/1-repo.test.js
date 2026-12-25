@@ -5,6 +5,7 @@ const GAMES = ['catadventure', 'drones', 'firefighter', 'floodcity', 'frogger', 
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 exports.tests = {
   'every game has the same copies of the shared files'() { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'shared/sync.js'), '--check']); },
+  'the offline file list is up to date'() { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'shared/offline.js'), '--check']); },
   'each game shows the same version everywhere'() {
     for (const g of GAMES) {
       const v = read(`${g}/VERSION`).trim();

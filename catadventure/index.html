@@ -115,6 +115,7 @@ canvas {
 </style>
 
 <script src="codes.js"></script>
+<script src="plus.js"></script>
 <script>
 // ============================================================
 //  CatAdventure - Jeu de plateforme 2D
@@ -1295,6 +1296,7 @@ const theme = () => THEMES[cityIndex % THEMES.length];
 const BOSSES = [{ type: 'chien', name: 'Rex le bouledogue', w: 78, h: 50 }, { type: 'fourgon', name: 'Le fourgon de la fourrière', w: 124, h: 62 }, { type: 'rat', name: 'Le roi des rats', w: 66, h: 64 }];
 let boss = null, arena = null, nets = [], district = 0, power = null, powerT = 0, goldFish = 0, bossesBeaten = 0;
 function startBoss() {
+  touched = false;
   const B = BOSSES[district % 3], x0 = worldWidth - 760; arena = { x0, x1: x0 + 960 }; if (player.inSewer) { player.inSewer = false; player.y = GROUND_Y - player.height; } player.x = Math.max(player.x, x0 + 40);
   npcs = npcs.filter(n => n.x < x0 - 60 || n.x > x0 + 1020); hazards = hazards.filter(h => h.x < x0 - 60 || h.x > x0 + 1020); nets = [];
   const hp = Math.min(6, 3 + Math.floor(district / 3)); boss = { ...B, x: x0 + 960 - B.w - 60, y: GROUND_Y - B.h, vx: 0, vy: 0, hp, max: hp, st: 'guette', t: 0, dir: -1, hurt: 0, pow: 1 + district * 0.09 };
@@ -1326,9 +1328,9 @@ function updateBoss() {
     } else if (player.invulnTimer <= 0 && power !== 'turbo') hitPlayer(1, b.x + b.w / 2);
   }
 }
-function hitPlayer(n, fromX) { player.health -= n; sfxDamage(); player.invulnTimer = 80; screenShake = 9; spawnParticles(player.x + 15, player.y, 7, '#FF4444', 5, 16); player.vx = (player.x + 15 > fromX ? 1 : -1) * 6; player.vy = -6; }
+function hitPlayer(n, fromX) { touched = true; player.health -= n; sfxDamage(); player.invulnTimer = 80; screenShake = 9; spawnParticles(player.x + 15, player.y, 7, '#FF4444', 5, 16); player.vx = (player.x + 15 > fromX ? 1 : -1) * 6; player.vy = -6; }
 function bossDown() {
-  bossesBeaten++; district++; score += 1000 + 250 * district; player.health = player.maxHealth; player.xp += 60; cityIndex = Math.min(CITY_NAMES.length - 1, district % CITY_NAMES.length); cityName = CITY_NAMES[cityIndex] + (district >= CITY_NAMES.length ? ' ' + (1 + Math.floor(district / CITY_NAMES.length)) : ''); difficulty = Math.min(8, 1 + district);
+  bossesBeaten++; district++; Plus.add('boss'); Plus.max('district', district + 1); if (!touched) Plus.add('clean'); score += 1000 + 250 * district; player.health = player.maxHealth; player.xp += 60; cityIndex = Math.min(CITY_NAMES.length - 1, district % CITY_NAMES.length); cityName = CITY_NAMES[cityIndex] + (district >= CITY_NAMES.length ? ' ' + (1 + Math.floor(district / CITY_NAMES.length)) : ''); difficulty = Math.min(8, 1 + district);
   for (let i = 0; i < 12; i++) items.push({ x: player.x + 60 + i * 34, y: GROUND_Y - 60 - Math.abs(Math.sin(i)) * 70, type: 'fish', collected: false });
   worldWidth += 4600 + district * 400; boss = null; arena = null; lastCode = Codes.save('CA', { district, level: player.level, xp: player.xp, score, gold: goldFish }); showMessage('🏁 Bienvenue : ' + cityName + ' !', 3000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playSound(f, 'triangle', 0.25, 0.14), i * 120));
 }
@@ -1449,7 +1451,7 @@ function updatePlayer() {
             player.y + player.height >= GROUND_Y - 5 &&
             player.y + player.height <= GROUND_Y + 10) {
           // Enter sewer
-          player.inSewer = true;
+          player.inSewer = true; Plus.add('sewer');
           player.y = GROUND_Y + 60;
           player.vy = 0;
           player.jumpsLeft = player.maxJumps;
@@ -1564,7 +1566,7 @@ function updatePlayer() {
     levelUpTimer = 120; // 2 seconds
 
     // New abilities
-    if (player.level >= 3) player.maxJumps = 2;
+    Plus.max('level', player.level); if (player.level >= 3) player.maxJumps = 2;
     if (player.level >= 6) player.maxJumps = 3;
 
     spawnParticles(player.x, player.y - 10, 30, '#FFD700', 6, 40);
@@ -1764,11 +1766,12 @@ function updateCollisions() {
       sfxCollect();
       switch (item.type) {
         case 'fish':
+          Plus.add('fish');
           score += 100;
           fishesCollected++;
           spawnParticles(item.x, item.y, 5, '#FF8C00', 3, 15);
           break;
-        case 'or': score += 500; goldFish++; spawnParticles(item.x, item.y, 14, '#FFD700', 6, 24); showMessage('🐠 Poisson d\'or ! +500', 1100); break;
+        case 'or': score += 500; goldFish++; Plus.add('gold'); spawnParticles(item.x, item.y, 14, '#FFD700', 6, 24); showMessage('🐠 Poisson d\'or ! +500', 1100); break;
         case 'turbo': case 'aimant': case 'plume': power = item.type; powerT = POWERS[item.type][2]; spawnParticles(item.x, item.y, 14, '#8affc1', 5, 24); showMessage(POWERS[item.type][0] + ' ' + POWERS[item.type][1], 1800); break;
         case 'yarn':
           player.xp += 15 + difficulty * 3;
@@ -2297,6 +2300,8 @@ function drawTitleScreen() {
 //  GAME LOOP
 // ============================================================
 
+let touched = false;   // blessé pendant le combat contre le gardien
+Plus.init({ id: 'catadventure', pad: { a: ' ', b: 'ArrowDown', start: () => state === 'PLAYING' || state === 'PAUSED' ? 'p' : 'Enter' } });
 // ─── Codes de reprise : un code à l'entrée de chaque quartier ───
 let lastCode = '';
 function setDistrict(n) { district = bossesBeaten = n; cityIndex = n % CITY_NAMES.length; cityName = CITY_NAMES[cityIndex] + (n >= CITY_NAMES.length ? ' ' + (1 + Math.floor(n / CITY_NAMES.length)) : ''); difficulty = Math.min(8, 1 + n); worldWidth = 4200 + n * 400; }
@@ -2372,6 +2377,7 @@ let lastFrame = performance.now();
 const codeBtn = document.getElementById('code-btn'), codeOut = document.getElementById('score-code');
 function gameLoop(now) {
   const idle = state === 'TITLE' || state === 'GAMEOVER' || state === 'PAUSED'; if (codeBtn.hidden === idle) codeBtn.hidden = !idle;
+  if (state === 'GAMEOVER') { if (!codeBtn.dataset.end) { codeBtn.dataset.end = 1; Plus.max('score', score); } } else delete codeBtn.dataset.end;
   if (codeOut.dataset.c !== lastCode) { codeOut.dataset.c = lastCode; codeOut.innerHTML = lastCode ? Codes.chip(lastCode) : ''; }
   // Input handling — process once per frame, not per physics step
   handleInput();
@@ -2525,7 +2531,7 @@ fitScreen();
   const CACHE_TTL = 60 * 60 * 1000; // 1 heure (~ aligné sur le check horaire)
   const AUTO_UPDATE_KEY = 'catadv_auto_update';
 
-  const APP_VERSION = '2026.12.002'; // version de CETTE page ; identique à version.json au déploiement
+  const APP_VERSION = '2026.12.003'; // version de CETTE page ; identique à version.json au déploiement
   let servedVersion = null;              // version installée sur le serveur (version.json)
   let latestRelease = null;
   let newerReleases = [];

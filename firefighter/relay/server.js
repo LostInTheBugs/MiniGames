@@ -91,7 +91,7 @@ const DAY_OK = /^\d{4}-\d\d-\d\d$/;
 // Jour courant à Paris (les défis changent à minuit, heure française), décalé de n jours
 const day = n => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + (n || 0) * 864e5));
 // Autres jeux du dépôt : tableaux libres « jeu|<jeu>|<tableau>[|jour] », une ligne par nom
-const GAMES_OK = /^(tour|floodcity|panne|neige|drones|frogger|catadventure)$/, BOARD_OK = /^[a-z0-9_-]{1,24}$/;
+const GAMES_OK = /^(tour|floodcity|panne|neige|drones|frogger|catadventure|serveurs|potager|aiguilleur|illuminations)$/, BOARD_OK = /^[a-z0-9_-]{1,24}$/;
 let scores = {};
 try { scores = JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')) || {}; } catch (_) { scores = {}; }
 let saveT = null;
@@ -106,11 +106,25 @@ function writeScores() {
 }
 // Arrêt du conteneur : on écrit les scores en attente avant de sortir
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { if (saveT) writeScores(); process.exit(0); });
+// Classement commun des défis du jour : des points selon la place dans chaque jeu, additionnés sur la journée et sur sept jours
+const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2];
+function week() {
+  const days = Array.from({ length: 7 }, (_, i) => day(-i)), sum = { day: new Map(), week: new Map() }, games = {};
+  const add = (m, name, p) => { const k = name.toLowerCase(), e = m.get(k) || { name, points: 0, played: 0 }; e.points += p; e.played++; m.set(k, e); };
+  for (const [k, list] of Object.entries(scores)) {
+    const p = k.split('|'), d = p[0] === 'jour' ? p[1] : p[0] === 'jeu' && p[2] === 'defi' ? p[3] : null; if (!d || !days.includes(d)) continue;
+    list.forEach((e, i) => { add(sum.week, e.name, POINTS[i] || 1); if (d === days[0]) add(sum.day, e.name, POINTS[i] || 1); });
+    if (d === days[0] && list[0]) games[p[0] === 'jour' ? 'firefighter' : p[1]] = { name: list[0].name, players: list.length };
+  }
+  const top = m => [...m.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)).slice(0, 20);
+  return { today: days[0], from: days[6], day: top(sum.day), week: top(sum.week), games };
+}
 const lastPost = new Map();   // anti-spam : un envoi toutes les 15 s par adresse
 function json(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }); res.end(JSON.stringify(obj)); }
 function handleScores(req, res, q) {
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (req.method === 'GET') {
+    if (q.has('week')) return json(res, 200, week());
     if (q.has('game')) {
       const g = String(q.get('game')), b = String(q.get('board')), d = q.get('day');
       if (!GAMES_OK.test(g) || !BOARD_OK.test(b) || (d && !DAY_OK.test(d))) return json(res, 400, { error: 'paramètres invalides' });

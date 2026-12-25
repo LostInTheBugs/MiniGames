@@ -2,6 +2,14 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.12.005] — 2026-12-25
+
+### Added
+- **Trophies**: 20 per game, kept in the browser and shown on the home page
+- Works **offline** once opened (or downloaded from the home page)
+- The home page links straight to the daily challenge (`#defi`)
+- Relay: `GET /scores?week=1`, ranking of the daily challenges of all games over the day and seven days
+
 ## [2026.12.004] — 2026-12-25
 
 ### Added

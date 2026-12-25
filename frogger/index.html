@@ -163,6 +163,7 @@
 </div></div>
 
 <script src="codes.js"></script>
+<script src="plus.js"></script>
 <script>
 "use strict";
 
@@ -233,6 +234,7 @@ function setLevel(n) {
 }
 function levelUp() {
   const bonus = 200 * level + (boss ? 1000 : 0); score += bonus; state = "next"; sfx("win");
+  Plus.max("level", level + 1); if (diffIdx === 2) Plus.max("hard", level + 1); if (!lost) Plus.add("clean"); if (boss) Plus.add("heron"); Plus.max("score", score); lost = false;
   if (level % 3 === 0 && lives < 4) lives++;
   startEndAnim("win", 100, () => { setLevel(level + 1); state = "play"; lastCode = Codes.save("FG", { d: diffIdx, level, score, lives }); popups.push({ x: 130, y: 150, t: 110, text: "NIVEAU " + level + " · " + theme.name }); });
   endAnim.msg = (boss ? "LE HÉRON EST PARTI ! " : "NIVEAU " + level + " RÉUSSI ") + "+" + bonus;
@@ -258,6 +260,8 @@ function hurt(reason) {   // le bouclier absorbe un coup (sauf la noyade et le t
   die(reason);
 }
 
+let lost = false;   // une vie perdue pendant ce niveau
+Plus.init({ id: "frogger", pad: { menu: ["#ver-box.show", "#overlay.show"] } });
 // ---------- Codes de reprise ----------
 let lastCode = "";   // code du dernier niveau commencé
 Codes.init({ key: "frog_codes", hint: "Rien pour l'instant : un code arrive à chaque niveau franchi.", kinds: { FG: {
@@ -267,7 +271,7 @@ Codes.init({ key: "frog_codes", hint: "Rien pour l'instant : un code arrive à c
   apply: s => { diffIdx = s.d; reset(); score = s.score; lives = s.lives; setLevel(s.level); lastCode = Codes.code("FG", s); },
 } } });
 function reset() {
-  lastCode = "";
+  lastCode = ""; lost = false;
   score = 0; lives = 4; crossings = 0;
   usedHouses = [];
   popups = [];
@@ -755,7 +759,7 @@ function drawEndAnim() {
 function die(reason) {
   state = "dead";
   deadReason = reason;
-  lives--;
+  lives--; lost = true;
   sfx("death");
   const type = reason === "time" ? "time" : "dead";
   startEndAnim(type, type === "time" ? 90 : 75, function () {
@@ -780,6 +784,7 @@ async function showTop() {
 }
 
 function gameOver() {
+  Plus.max("score", score);
   const rec = score > best(); if (rec) try { localStorage.setItem(bestKey(), score); } catch (e) {}
   state = "over";
   sfx("over");
@@ -810,7 +815,7 @@ function tryMove(dx, dy) {
     if (HOUSE_COLS.includes(col) && !usedHouses.includes(col)) {
       score += 100;
       crossings++;
-      usedHouses.push(col);
+      usedHouses.push(col); Plus.add("home"); if (fly && fly.col === col) Plus.add("fly");
       sfx("home");
       popups.push({ x: col * CELL - 10, y: -14, t: 60, text: "+100" });
       if (fly && fly.col === col) { score += 200; popups.push({ x: col * CELL - 14, y: 8, t: 70, text: "MIAM +200" }); fly = null; }
@@ -1089,7 +1094,7 @@ requestAnimationFrame(tick);
 // ---------- Mises à jour ----------
 // GitHub Releases (tags frogger-*) dit ce qui est publié ; version.json dit ce qui est installé ici.
 // On ne recharge que si le serveur a vraiment une version plus récente : jamais de boucle.
-const GAME_VERSION = "2026.12.003";
+const GAME_VERSION = "2026.12.004";
 (function () {
   const API = "https://api.github.com/repos/LostInTheBugs/MiniGames/releases?per_page=50", TAG = "frogger-";
   const HOUR = 3600 * 1000;
