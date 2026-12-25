@@ -2,7 +2,7 @@
 
 Air traffic control game: draw the route of each aircraft down to its runway, without a collision.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=tour&expanded=true). Play: https://games.cloudfr.net/tour/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=tour&expanded=true). Play: https://games.cloudfr.net/tour/
 
 ![preview](preview.png)
 
@@ -36,3 +36,8 @@ The leaderboard uses the Firefighter relay at `/firefighter/ws/scores` on the sa
 ## Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+## Resume codes
+
+The game gives a code after each game (for example `XX-7K2M-9QRA`). Typed in later, here or on another device, it brings back the best landing count of every airport, which opens the next ones. The « 🔑 Code » button also lists the codes already obtained on this device and copies a link holding the code. The code itself contains the progress: no account, nothing sent to a server. `codes.js` is a copy of [`shared/codes.js`](../shared/codes.js).
+

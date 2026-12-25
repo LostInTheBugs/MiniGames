@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), { ROOT, check } = require('./l
 const GAMES = ['catadventure', 'drones', 'firefighter', 'floodcity', 'frogger', 'neige', 'panne', 'tour'];
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 exports.tests = {
-  'every game has the same copy of shared/kit.js'() { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'shared/sync.js'), '--check']); },
+  'every game has the same copies of the shared files'() { require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'shared/sync.js'), '--check']); },
   'each game shows the same version everywhere'() {
     for (const g of GAMES) {
       const v = read(`${g}/VERSION`).trim();

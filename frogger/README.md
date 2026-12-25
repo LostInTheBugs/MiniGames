@@ -2,7 +2,7 @@
 
 A self-contained remake of the classic Frogger arcade game — pure HTML5 Canvas, no framework, no dependencies, no build step. The whole game lives in a single `index.html` file.
 
-**Current version: 2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `frogger-`)
+**Current version: 2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `frogger-`)
 
 ## Gameplay
 
@@ -19,6 +19,10 @@ Levels are endless, faster and busier each time, over five settings: countryside
 - **WebAudio music and sound effects** with a mute toggle (🔊, preference persisted in `localStorage`)
 - **Touch D-pad** shown automatically on coarse pointers / small screens
 - Keyboard: arrow keys to move; in the menu `1` / `2` / `3` (or ←/→ + Enter) to pick a difficulty
+
+## Resume codes
+
+The game gives a code after each level reached (for example `XX-7K2M-9QRA`). Typed in later, here or on another device, it brings back level, difficulty, score and lives. The « 🔑 Code » button also lists the codes already obtained on this device and copies a link holding the code. The code itself contains the progress: no account, nothing sent to a server. `codes.js` is a copy of [`shared/codes.js`](../shared/codes.js).
 
 ## Updates
 
@@ -40,6 +44,7 @@ No installation, no build step, no server-side code.
 ```
 frogger/
 ├── index.html    # the whole game (HTML + CSS + JS)
+├── codes.js     # resume codes (copy of shared/codes.js)
 ├── preview.png   # tile image used by the games hub
 ├── version.json  # deployed version, read by the update client
 ├── CHANGELOG.md

@@ -2,6 +2,12 @@
 
 All notable changes to Firefighter are documented in this file.
 
+## [2026.12.004] — 2026-12-25
+
+### Added
+- **Resume codes**: a code after each mission; one for the career (year, mission, money, vehicles, crew, medals), one for the maps (levels, credits, upgrades), on this device or another one
+- History of the codes on the device, copy button, link that opens the game with its code; no account, nothing sent to a server
+
 ## [2026.12.003] — 2026-12-24
 
 ### Added

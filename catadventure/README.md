@@ -4,11 +4,15 @@
 
 ## Version
 
-Current version: **2026.12.001**
+Current version: **2026.12.002**
 
 This game lives in the [MiniGames](../README.md) repository, in the `catadventure/` folder.
 
 [See all releases on GitHub](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `catadventure-`)
+
+## Resume codes
+
+The game gives a code after each district reached (for example `XX-7K2M-9QRA`). Typed in later, here or on another device, it brings back district, score, cat level and golden fish. The « 🔑 Code » button also lists the codes already obtained on this device and copies a link holding the code. The code itself contains the progress: no account, nothing sent to a server. `codes.js` is a copy of [`shared/codes.js`](../shared/codes.js).
 
 ## Run and deploy
 

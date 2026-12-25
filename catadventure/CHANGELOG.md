@@ -5,6 +5,12 @@ Tous les changements notables de ce projet sont documentés ici.
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 et le versionnement suit le schéma ANNEE.MM.NNN.
 
+## [2026.12.002] — 2026-12-25
+
+### Added
+- **Resume codes**: a code after each district reached; it brings back district, score, cat level and golden fish, on this device or another one
+- History of the codes on the device, copy button, link that opens the game with its code; no account, nothing sent to a server
+
 ## [2026.12.001] — 2026-12-24
 
 ### Added

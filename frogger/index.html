@@ -61,7 +61,7 @@
   #overlay {
     position: absolute; inset: 0;
     display: none;
-    align-items: center; justify-content: center;
+    align-items: center; justify-content: safe center;
     text-align: center;
     background: rgba(5,8,5,.78);
     flex-direction: column;
@@ -111,6 +111,7 @@
     font-family: inherit; font-size: 15px;
     cursor: pointer;
   }
+  .menu-btn.half { display: inline-block; width: 121px; margin: 4px; }
   .menu-btn:hover { background: #1f3324; border-color: #3a4a3a; }
   .menu-btn b { color: #7be87b; letter-spacing: 1px; }
   .menu-btn small { color: #7a8a7a; }
@@ -161,6 +162,7 @@
   <button id="ver-now">Vérifier</button><button id="ver-go">Mettre à jour</button><button id="ver-close">Fermer</button>
 </div></div>
 
+<script src="codes.js"></script>
 <script>
 "use strict";
 
@@ -232,7 +234,7 @@ function setLevel(n) {
 function levelUp() {
   const bonus = 200 * level + (boss ? 1000 : 0); score += bonus; state = "next"; sfx("win");
   if (level % 3 === 0 && lives < 4) lives++;
-  startEndAnim("win", 100, () => { setLevel(level + 1); state = "play"; popups.push({ x: 130, y: 150, t: 110, text: "NIVEAU " + level + " · " + theme.name }); });
+  startEndAnim("win", 100, () => { setLevel(level + 1); state = "play"; lastCode = Codes.save("FG", { d: diffIdx, level, score, lives }); popups.push({ x: 130, y: 150, t: 110, text: "NIVEAU " + level + " · " + theme.name }); });
   endAnim.msg = (boss ? "LE HÉRON EST PARTI ! " : "NIVEAU " + level + " RÉUSSI ") + "+" + bonus;
 }
 // Bonus : apparaissent sur la médiane ou la route, moucherons sur les nénuphars
@@ -256,7 +258,16 @@ function hurt(reason) {   // le bouclier absorbe un coup (sauf la noyade et le t
   die(reason);
 }
 
+// ---------- Codes de reprise ----------
+let lastCode = "";   // code du dernier niveau commencé
+Codes.init({ key: "frog_codes", hint: "Rien pour l'instant : un code arrive à chaque niveau franchi.", kinds: { FG: {
+  enc: s => [[s.d, 3], [s.level, 1000], [s.lives, 5], [s.score, 10000001]],
+  dec: r => ({ d: r(3), level: Math.max(1, r(1000)), lives: Math.max(1, r(5)), score: r(10000001) }),
+  label: s => "Niveau " + s.level + " (" + DIFFS[s.d].name.toLowerCase() + "), " + s.score + " pts, " + s.lives + (s.lives > 1 ? " vies" : " vie"),
+  apply: s => { diffIdx = s.d; reset(); score = s.score; lives = s.lives; setLevel(s.level); lastCode = Codes.code("FG", s); },
+} } });
 function reset() {
+  lastCode = "";
   score = 0; lives = 4; crossings = 0;
   usedHouses = [];
   popups = [];
@@ -773,7 +784,7 @@ function gameOver() {
   state = "over";
   sfx("over");
   showOverlay("PARTIE TERMINÉE",
-    "Score final : <b>" + score + "</b> · niveau " + level + (rec ? " · 🏆 record !" : "") + publishHtml());
+    "Score final : <b>" + score + "</b> · niveau " + level + (rec ? " · 🏆 record !" : "") + publishHtml() + (lastCode ? Codes.chip(lastCode) : ""));
   ovButtons.innerHTML = '<button class="menu-btn" id="again"><b>↻ Rejouer</b></button><button class="menu-btn" id="back"><b>☰ Menu</b></button>';
   document.getElementById("again").onclick = e => { e.stopPropagation(); reset(); }; document.getElementById("back").onclick = e => { e.stopPropagation(); showMenu(); };
   bindPublish(); restartOnKey = false;
@@ -1000,7 +1011,8 @@ function showMenu() {
     });
     ovButtons.appendChild(b);
   });
-  const t = document.createElement("button"); t.className = "menu-btn"; t.innerHTML = "<b>🏆 CLASSEMENT</b>"; t.onclick = e => { e.stopPropagation(); showTop(); }; ovButtons.appendChild(t);
+  const t = document.createElement("button"); t.className = "menu-btn"; t.innerHTML = "<b>🏆 SCORES</b>"; t.onclick = e => { e.stopPropagation(); showTop(); }; ovButtons.appendChild(t);
+  const c = document.createElement("button"); c.className = "menu-btn"; c.dataset.cdOpen = ""; c.innerHTML = "<b>🔑 CODE</b>"; ovButtons.appendChild(c); t.className = c.className = "menu-btn half";
   overlay.classList.add("show");
 }
 
@@ -1077,7 +1089,7 @@ requestAnimationFrame(tick);
 // ---------- Mises à jour ----------
 // GitHub Releases (tags frogger-*) dit ce qui est publié ; version.json dit ce qui est installé ici.
 // On ne recharge que si le serveur a vraiment une version plus récente : jamais de boucle.
-const GAME_VERSION = "2026.12.002";
+const GAME_VERSION = "2026.12.003";
 (function () {
   const API = "https://api.github.com/repos/LostInTheBugs/MiniGames/releases?per_page=50", TAG = "frogger-";
   const HOUR = 3600 * 1000;

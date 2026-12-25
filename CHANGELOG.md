@@ -4,6 +4,12 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.005] — 2026-12-25
+
+### Added
+- `shared/codes.js`: resume codes without account nor server, used by every game that has a progress to keep (all but Course de drones, where every track is open)
+- `tests/6-codes.test.js`
+
 ## [2026.12.004] — 2026-12-24
 
 ### Added

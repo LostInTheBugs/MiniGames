@@ -212,7 +212,7 @@ The seed controls the layout of the city, buildings, street furniture and beach.
 
 ## 📋 Release notes
 
-### 2026.12.002
+### 2026.12.003
 - Mobile dike, basin, pump, evacuation; daily challenge and online leaderboard; new water; restart fixed
 
 ### 2026.12.001
@@ -377,3 +377,8 @@ Full breakdown: [TOKENS.md](TOKENS.md).
 ## 📝 Repo
 
 This game lives in the [MiniGames](../README.md) repository, in the `floodcity/` folder — [Releases](https://github.com/LostInTheBugs/MiniGames/releases) (tags prefixed `floodcity-`)
+
+## Resume codes
+
+The game gives a code after each level won (for example `XX-7K2M-9QRA`). Typed in later, here or on another device, it brings back the level reached on every map. The « 🔑 Code » button also lists the codes already obtained on this device and copies a link holding the code. The code itself contains the progress: no account, nothing sent to a server. `codes.js` is a copy of [`shared/codes.js`](../shared/codes.js).
+

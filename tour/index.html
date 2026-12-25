@@ -19,9 +19,10 @@
 <div id="hud" class="k-glass"></div>
 <div class="k-tool" id="tool" style="display:none"><button data-a="fast" title="Accélérer (F)">⏩</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
 <script src="kit.js"></script>
+<script src="codes.js"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.001';
+const GAME_VERSION = '2026.12.002';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
 let mode = 'menu';   // menu | play | pause | over
 Kit.init({ id: 'tour', name: 'Tour de contrôle', version: GAME_VERSION, safe: () => mode === 'menu' || mode === 'over', menu: () => showMenu() });
@@ -41,6 +42,15 @@ const MAPS = {
 };
 const STARS = [15, 35, 70];
 const best = id => store.get('best_' + id, 0), open = id => !MAPS[id].need || best(MAPS[id].need[0]) >= MAPS[id].need[1];
+
+// ─── Codes de reprise : le record de chaque aéroport ouvre les suivants ───
+const CODE_MAPS = ['campagne', 'ile', 'montagne', 'nuit'];   // ordre figé : ajouter seulement à la fin
+const codeNow = () => { const l = CODE_MAPS.map(best); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'tour_codes', hint: 'Rien pour l\'instant : un code arrive après ta première partie.', kinds: { TR: {
+  enc: l => l.map(n => [n, 1000]), dec: r => CODE_MAPS.map(() => r(1000)), now: codeNow,
+  label: l => l.map((n, i) => n ? `${MAPS[CODE_MAPS[i]].name} ${n}` : '').filter(Boolean).join(', ') + ' (appareils posés)',
+  apply: l => { l.forEach((n, i) => { const id = CODE_MAPS[i]; if (n !== best(id)) { store.set('best_' + id, n); store.set('score_' + id, 0); } }); for (const id of CODE_MAPS) store.set('open_' + id, open(id)); showMenu(); },
+} } });
 
 // ─── Vue ───
 let W = 1600, H = 1000, sc = 1, ox = 0, oy = 0, dpr = 1, port = false, bg = null;
@@ -207,7 +217,7 @@ function crash(a, b, why) {
   const ids = Object.keys(MAPS), nx = ids.find(k => MAPS[k].need && MAPS[k].need[0] === map), fresh = !day && nx && lands >= MAPS[nx].need[1] && !store.get('open_' + nx, false); if (fresh) store.set('open_' + nx, true);
   const d = day, id = map; setTimeout(() => { if (mode !== 'over') return;
     const p = Kit.panel(`<h2>${why}</h2><p>${d ? '📅 Défi du jour · ' : ''}${MAPS[id].name}</p><p style="font-size:1.15em;color:#fff"><b>${lands}</b> appareils posés · <b>${score}</b> points ${rec && score ? '· 🏆 record !' : ''}</p>${d ? '' : `<div class="stars">${starHtml(lands)}</div>`}${fresh ? `<p style="color:#ffd166">🔓 Nouvel aéroport : ${MAPS[nx].name}</p>` : ''}
-      ${score ? Kit.publishHtml() : ''}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+      ${score ? Kit.publishHtml() : ''}${!d && codeNow() ? Codes.chip(Codes.save('TR', codeNow(), true)) : ''}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
     p.querySelector('[data-a=again]').onclick = () => start(id, d ? Kit.day() : null); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, d ? 'defi' : id, score, d);
   }, 1500);
 }
@@ -275,7 +285,7 @@ function showMenu() {
   const p = Kit.panel(`<h1>🗼 Tour de contrôle</h1><p>Attrape chaque appareil et trace sa route jusqu'au début de sa piste, dans le sens des flèches. Aucun ne doit se toucher.</p>
     <div class="leg">${Object.values(KIND).map(k => `<span><i style="background:${k.col}"></i>${k.name} → ${k.where}</span>`).join('')}</div>
     <div class="k-cards">${Object.entries(MAPS).map(([id, m]) => `<button class="k-card" data-map="${id}" ${open(id) ? '' : 'disabled'}><span><b>${open(id) ? '' : '🔒 '}${m.name}</b><small>${open(id) ? m.desc : `Pose ${m.need[1]} appareils sur « ${MAPS[m.need[0]].name} »`}</small><div class="stars">${starHtml(best(id))}</div><small>${best(id) ? `Record : ${best(id)} posés, ${store.get('score_' + id, 0)} pts` : ' '}</small></span></button>`).join('')}</div>
-    <div class="k-btns"><button class="main" data-a="daily">📅 Défi du jour : ${MAPS[dm].name}${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button></div>${Kit.foot()}`, 'wide');
+    <div class="k-btns"><button class="main" data-a="daily">📅 Défi du jour : ${MAPS[dm].name}${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>${Kit.foot()}`, 'wide');
   p.querySelectorAll('[data-map]').forEach(b => { b.prepend(thumb(b.dataset.map)); b.onclick = () => start(b.dataset.map); });
   p.querySelector('[data-a=daily]').onclick = () => start(dailyMap(Kit.day()), Kit.day()); p.querySelector('[data-a=top]').onclick = () => showTops('defi'); Kit.bindFoot(p);
   load(Object.keys(MAPS).filter(open).pop());

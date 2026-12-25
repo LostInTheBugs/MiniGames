@@ -2,6 +2,12 @@
 
 All notable changes to Flood City are documented in this file.
 
+## [2026.12.003] — 2026-12-25
+
+### Added
+- **Resume codes**: a code after each level won; it brings back the level reached on every map, on this device or another one
+- History of the codes on the device, copy button, link that opens the game with its code; no account, nothing sent to a server
+
 ## [2026.12.002] — 2026-12-24
 
 ### Added

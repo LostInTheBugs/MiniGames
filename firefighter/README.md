@@ -2,7 +2,7 @@
 
 3D fire and rescue dispatch game — send canadairs, water-bombing helicopters and fire engines to forest fires, burning houses and towers, and road accidents.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.004** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
 
 ## 🗺️ Maps
 
@@ -139,7 +139,7 @@ The co-op mode needs the small WebSocket relay in [`relay/`](relay/) (Node 22 + 
 cd firefighter/relay
 docker compose up -d --build        # listens on 127.0.0.1:8008
 FF_RELAY_PORT=8010 docker compose up -d --build   # other host port
-curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.003","rooms":0}
+curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.004","rooms":0}
 ```
 
 | Variable | Default | Meaning |
@@ -179,7 +179,7 @@ The game checks this repository's `firefighter-` releases every hour (GitHub API
 
 See [CHANGELOG.md](CHANGELOG.md).
 
-### 2026.12.003
+### 2026.12.004
 - Career mode, seasons, new fire, smoke and night graphics, cars and passers-by
 
 ### 2026.12.002
@@ -202,3 +202,8 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ### 2026.10.001
 - First release: four maps, six vehicle types, forest/building/road incidents, 10 levels per map
+
+## Resume codes
+
+The game gives a code after each mission (for example `XX-7K2M-9QRA`). Typed in later, here or on another device, it brings the progress back. There are two codes: one for the career (year, mission, money, vehicles, crew, medals), one for the maps (levels, credits, upgrades). The « 🔑 Code » button also lists the codes already obtained on this device and copies a link holding the code. The code itself contains the progress: no account, nothing sent to a server. `codes.js` is a copy of [`shared/codes.js`](../shared/codes.js).
+

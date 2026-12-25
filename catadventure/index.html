@@ -88,8 +88,9 @@ canvas {
   <div id="score-form" style="display:none;position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:300;text-align:center;font-family:'Segoe UI',sans-serif;">
     <input id="score-name" type="text" maxlength="12" placeholder="Ton nom" style="padding:8px 14px;font-size:16px;border-radius:8px;border:2px solid #ffd700;background:#1a1a2e;color:#fff;text-align:center;width:180px;">
     <button id="score-save-btn" style="margin-left:8px;padding:8px 18px;font-size:16px;border-radius:8px;border:none;background:#ffd700;color:#000;font-weight:bold;cursor:pointer;">💾 Sauver</button>
-    <div id="score-online" style="margin-top:8px;color:#8affc1;font-size:14px;text-shadow:1px 1px 2px #000;"></div><div id="score-list" style="margin-top:8px;color:#ffd700;font-size:13px;text-shadow:1px 1px 2px #000;"></div>
+    <div id="score-online" style="margin-top:8px;color:#8affc1;font-size:14px;text-shadow:1px 1px 2px #000;"></div><div id="score-code" style="color:#eee"></div><div id="score-list" style="margin-top:8px;color:#ffd700;font-size:13px;text-shadow:1px 1px 2px #000;"></div>
   </div>
+  <button id="code-btn" data-cd-open style="position:absolute;left:14px;bottom:14px;z-index:310;padding:9px 14px;border-radius:10px;border:2px solid #ffd700;background:#1a1a2e;color:#ffd700;font:bold 14px 'Segoe UI',sans-serif;cursor:pointer;">🔑 Reprendre avec un code</button>
   <div class="touch-controls">
     <button class="touch-btn" id="btn-left"  style="left:10px;bottom:90px;">◀</button>
     <button class="touch-btn" id="btn-right" style="left:80px;bottom:90px;">▶</button>
@@ -113,6 +114,7 @@ canvas {
 }
 </style>
 
+<script src="codes.js"></script>
 <script>
 // ============================================================
 //  CatAdventure - Jeu de plateforme 2D
@@ -1328,7 +1330,7 @@ function hitPlayer(n, fromX) { player.health -= n; sfxDamage(); player.invulnTim
 function bossDown() {
   bossesBeaten++; district++; score += 1000 + 250 * district; player.health = player.maxHealth; player.xp += 60; cityIndex = Math.min(CITY_NAMES.length - 1, district % CITY_NAMES.length); cityName = CITY_NAMES[cityIndex] + (district >= CITY_NAMES.length ? ' ' + (1 + Math.floor(district / CITY_NAMES.length)) : ''); difficulty = Math.min(8, 1 + district);
   for (let i = 0; i < 12; i++) items.push({ x: player.x + 60 + i * 34, y: GROUND_Y - 60 - Math.abs(Math.sin(i)) * 70, type: 'fish', collected: false });
-  worldWidth += 4600 + district * 400; boss = null; arena = null; showMessage('🏁 Bienvenue : ' + cityName + ' !', 3000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playSound(f, 'triangle', 0.25, 0.14), i * 120));
+  worldWidth += 4600 + district * 400; boss = null; arena = null; lastCode = Codes.save('CA', { district, level: player.level, xp: player.xp, score, gold: goldFish }); showMessage('🏁 Bienvenue : ' + cityName + ' !', 3000); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playSound(f, 'triangle', 0.25, 0.14), i * 120));
 }
 // Pouvoirs : 8 à 12 secondes chacun
 const POWERS = { turbo: ['🌿', 'Herbe à chat : invincible et rapide !', 480], aimant: ['🧲', 'Aimant : les poissons viennent à toi', 720], plume: ['🪶', 'Plume : maintiens saut pour planer', 720] };
@@ -2295,7 +2297,21 @@ function drawTitleScreen() {
 //  GAME LOOP
 // ============================================================
 
+// ─── Codes de reprise : un code à l'entrée de chaque quartier ───
+let lastCode = '';
+function setDistrict(n) { district = bossesBeaten = n; cityIndex = n % CITY_NAMES.length; cityName = CITY_NAMES[cityIndex] + (n >= CITY_NAMES.length ? ' ' + (1 + Math.floor(n / CITY_NAMES.length)) : ''); difficulty = Math.min(8, 1 + n); worldWidth = 4200 + n * 400; }
+Codes.init({ key: 'catadv_codes', hint: 'Rien pour l\'instant : un code arrive à chaque gardien battu.', kinds: { CA: {
+  enc: s => [[s.district, 500], [s.level - 1, 60], [Math.floor(s.xp / 10), 5000], [s.score, 10000001], [s.gold, 200]],
+  dec: r => ({ district: r(500), level: r(60) + 1, xp: r(5000) * 10, score: r(10000001), gold: r(200) }),
+  label: s => `Quartier ${s.district + 1} (${CITY_NAMES[s.district % CITY_NAMES.length]}), chat niveau ${s.level}, ${s.score} pts`,
+  apply: s => {
+    resetGame(); document.getElementById('pause-screen').style.display = 'none'; setDistrict(s.district); score = s.score; goldFish = s.gold; player.level = s.level;
+    for (let i = 1; i < s.level; i++) player.xpToNext = Math.floor(player.xpToNext * 1.4);
+    player.xp = Math.min(s.xp, player.xpToNext - 1); player.maxHealth = Math.min(8, 4 + s.level); player.health = player.maxHealth; player.maxJumps = s.level >= 6 ? 3 : s.level >= 3 ? 2 : 1; lastCode = Codes.code('CA', s); updateHUD();
+  },
+} } });
 function resetGame() {
+  lastCode = '';
   player.x = 200;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -2353,7 +2369,10 @@ const PHYSICS_STEP = 1000 / 60;
 let acc = 0;
 let lastFrame = performance.now();
 
+const codeBtn = document.getElementById('code-btn'), codeOut = document.getElementById('score-code');
 function gameLoop(now) {
+  const idle = state === 'TITLE' || state === 'GAMEOVER' || state === 'PAUSED'; if (codeBtn.hidden === idle) codeBtn.hidden = !idle;
+  if (codeOut.dataset.c !== lastCode) { codeOut.dataset.c = lastCode; codeOut.innerHTML = lastCode ? Codes.chip(lastCode) : ''; }
   // Input handling — process once per frame, not per physics step
   handleInput();
 
@@ -2410,7 +2429,7 @@ function handleInput() {
   }
 }
 
-window.__cat = { resetGame, step: update, skip: () => { player.x = worldWidth - 540; }, keys, pressed, get s() { return { state, player, boss, district, cityName, power, score, platforms, items, worldWidth }; }, power: k => { power = k; powerT = 400; }, setDistrict: n => { district = n; cityIndex = n % 8; cityName = CITY_NAMES[cityIndex]; difficulty = Math.min(8, n + 1); } };   // pour les tests
+window.__cat = { resetGame, step: update, skip: () => { player.x = worldWidth - 540; }, keys, pressed, get s() { return { state, player, boss, district, cityName, power, score, platforms, items, worldWidth }; }, power: k => { power = k; powerT = 400; }, setDistrict };   // pour les tests
 // Start
 updateHUD();
 requestAnimationFrame(gameLoop);
@@ -2506,7 +2525,7 @@ fitScreen();
   const CACHE_TTL = 60 * 60 * 1000; // 1 heure (~ aligné sur le check horaire)
   const AUTO_UPDATE_KEY = 'catadv_auto_update';
 
-  const APP_VERSION = '2026.12.001'; // version de CETTE page ; identique à version.json au déploiement
+  const APP_VERSION = '2026.12.002'; // version de CETTE page ; identique à version.json au déploiement
   let servedVersion = null;              // version installée sur le serveur (version.json)
   let latestRelease = null;
   let newerReleases = [];

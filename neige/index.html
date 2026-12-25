@@ -22,9 +22,10 @@
 <div id="hud" class="k-glass"></div><canvas id="map" width="150" height="120"></canvas><button id="salt">🧂<br>SEL</button>
 <div class="k-tool" id="tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
 <script src="kit.js"></script>
+<script src="codes.js"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.001';
+const GAME_VERSION = '2026.12.002';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let mode = 'menu';   // menu | play | pause | over
 Kit.init({ id: 'neige', name: 'Chasse-neige', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
@@ -151,7 +152,7 @@ function traffic(c, dt) {
 function finish(ok) {
   mode = 'over'; for (const q in L) L[q].gain(0); const g0 = game, left = Math.max(0, g0.t), score = Math.max(0, Math.round((ok ? 1000 + left * 20 : 0) + g0.pct * 1000 + g0.bonus - g0.dmg * 100)), stars = !ok ? 0 : left > g0.lim * .25 && !g0.dmg ? 3 : left > g0.lim * .1 ? 2 : 1; (ok ? S.win : S.lose)();
   const rec = g0.day ? 'd_' + g0.day : 'b' + g0.n, best = score > store.get(rec, 0); if (best) store.set(rec, score); if (!g0.day && stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); const next = ok && !g0.day && g0.n + 1 < LEVELS.length;
-  const p = Kit.panel(`<h2>${ok ? '☀️ La ville peut se réveiller !' : '🕗 8 heures : trop tard, tout est bloqué'}</h2><p>${Math.floor(g0.pct * 100)} % des rues dégagées${ok ? `, ${Math.ceil(left)} s d'avance` : ` (il en fallait ${Math.round(g0.cfg.goal * 100)} %${G.poi.some(q => !q.ok) ? ' et tous les accès prioritaires' : ''})`}${g0.dmg ? `, ${g0.dmg} accrochage${g0.dmg > 1 ? 's' : ''}` : ''}.</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${score}</b> points ${best && score ? '· 🏆 record !' : ''}</p>${score ? Kit.publishHtml() : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Ville suivante</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+  const p = Kit.panel(`<h2>${ok ? '☀️ La ville peut se réveiller !' : '🕗 8 heures : trop tard, tout est bloqué'}</h2><p>${Math.floor(g0.pct * 100)} % des rues dégagées${ok ? `, ${Math.ceil(left)} s d'avance` : ` (il en fallait ${Math.round(g0.cfg.goal * 100)} %${G.poi.some(q => !q.ok) ? ' et tous les accès prioritaires' : ''})`}${g0.dmg ? `, ${g0.dmg} accrochage${g0.dmg > 1 ? 's' : ''}` : ''}.</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${score}</b> points ${best && score ? '· 🏆 record !' : ''}</p>${score ? Kit.publishHtml() : ''}${ok && !g0.day ? Codes.chip(Codes.save('NG', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Ville suivante</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
   if (next) p.querySelector('[data-a=next]').onclick = () => start(g0.n + 1); p.querySelector('[data-a=again]').onclick = () => start(g0.n, g0.day); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, g0.day ? 'defi' : 'ville' + (g0.n + 1), score, g0.day);
 }
 const starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
@@ -213,11 +214,19 @@ cv.addEventListener('pointermove', move); for (const ev of ['pointerup', 'pointe
 $('#salt').addEventListener('pointerdown', e => { e.preventDefault(); salting = !salting; $('#salt').classList.toggle('on', salting); });
 $('#salt').addEventListener('contextmenu', e => e.preventDefault());
 
+// ─── Codes de reprise : les étoiles de chaque ville (ajouter seulement à la fin) ───
+const codeNow = () => { const l = Array.from({ length: LEVELS.length }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'neige_codes', kinds: { NG: {
+  enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS.length }, () => r(4)), now: codeNow,
+  label: l => { const n = l.filter(Boolean).length; return `${n} ville${n > 1 ? 's' : ''} sur ${LEVELS.length}, ${l.reduce((a, b) => a + b, 0)} ★`; },
+  apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+} } });
+
 // ─── Menus ───
 function showMenu() {
   mode = 'menu'; for (const q of ['#hud', '#tool', '#map', '#salt']) $(q).style.display = 'none'; $('#salt').classList.remove('on'); const s = n => store.get('s' + n, 0); let next = 0; while (next < LEVELS.length - 1 && s(next)) next++; const today = Kit.day(), db = store.get('d_' + today, 0);
   const p = Kit.panel(`<h1>🚜 Chasse-neige</h1><p>Il est 5 h 30 et la ville est sous la neige. Dégage les rues avant 8 h, les accès prioritaires 🏥 🏫 en tête. Le sel empêche la neige de revenir ; carburant et sel se rechargent au dépôt ⛽.</p>
-    <div class="k-btns"><button class="main" data-a="play">▶ ${LEVELS[next].name}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button></div>
+    <div class="k-btns"><button class="main" data-a="play">▶ ${LEVELS[next].name}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>
     <div class="lv">${LEVELS.map((l, i) => `<button data-n="${i}" class="${i === next ? 'next' : ''}" ${i > next ? 'disabled' : ''}>${i + 1}. ${l.name}<small><span class="stars">${starHtml(s(i))}</span> ${store.get('b' + i, 0) || ''}</small></button>`).join('')}</div>${Kit.foot()}`, 'wide');
   p.querySelector('[data-a=play]').onclick = () => start(next); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n); }); Kit.bindFoot(p);
   truck = null; build(LEVELS[7], Kit.dayNo()); for (const e of G.edges) if (Math.random() < .45) for (const k of e.cells) { const o = e.v ? k % G.nx * C - e.x0 : Math.floor(k / G.nx) * C - e.y0; if (o < 26) G.snow[k] = 0; } cam.x = G.W / 2; cam.y = G.H / 2;

@@ -576,6 +576,7 @@
 </div>
 
 
+<script src="codes.js"></script>
 <script>
 // Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
 // le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
@@ -594,7 +595,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.003";
+const GAME_VERSION = "2026.12.004";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Firefighter v" + GAME_VERSION);
@@ -3266,6 +3267,7 @@ function endGame(win, why) {
   if (score > best) { if (DAILY) store.set('daily_best', { day: DAILY.day, score }); else store.set(bestKey, score); }
   const more = win && currentLevel < 10 && !DAILY;
   if (more) store.set('unlocked_' + currentMap, Math.max(unlocked(currentMap), currentLevel + 1));
+  const resume = more && !MP.active ? Codes.chip(Codes.save('FM', mapsNow(), true)) : '';
   const p = $('#end-panel');
   p.innerHTML = `
     <h2>${win ? '🏆 Mission accomplie' : '💀 Mission échouée'}</h2>
@@ -3281,7 +3283,7 @@ function endGame(win, why) {
       ⭐ Score : <b>${score}</b>${nightMode ? ' (🌙 ×1,3)' : ''}${score > best ? ' — nouveau record !' : ''}${earned ? `<br>💰 +${earned} crédits pour la caserne (${credits()} au total)` : ''}
     </div>
     ${MP.active ? `<div class="sub">👥 Équipe : ${MP.players.map(q => q.name.replace(/[<>&]/g, '')).join(', ')}</div>${mpReportHtml()}` : ''}
-    ${publishBlock()}
+    ${publishBlock()}${resume}
     <div class="btns">
       ${MP.isClient ? '<div class="mp-wait">⏳ L\'hôte choisit la suite…</div><button data-a="menu">Quitter le salon</button>' : `
       ${more ? '<button class="primary" data-a="next">▶ Niveau suivant</button>' : ''}
@@ -5587,7 +5589,7 @@ function careerEnd(win, why) {
   const p = $('#end-panel'), S = SEASONS[m[0]];
   p.innerHTML = `<h2>${win ? '🎖️ Mission réussie' : '💀 Mission échouée'}</h2><div class="sub">${S.icon} ${m[4]}${why ? ' — ' + why : ''}</div>
     <div class="stats">${'🏅'.repeat(medals)}${'<span style="opacity:.25">🏅</span>'.repeat(3 - medals)}<br>${win ? '✅' : '❌'} Tenir jusqu'au bout<br>${[m[6], m[7]].map(([g, n], q) => `${met[q] ? '✅' : '❌'} ${GOALS[g].t(n)}`).join('<br>')}<br><br>🚨 Interventions réussies : <b>${stats.resolved}</b> · bâtiments perdus : <b>${stats.lost}</b> · victimes : <b>${stats.victims}</b><br>💶 Budget : <b>+${pay}</b> (${c.money} au total)${ups.length ? '<br>' + ups.join('<br>') : ''}</div>
-    ${yearEnd ? `<div class="sub" style="color:#ffd54f">🎉 Une année de service ! ${Object.entries(c.medals).filter(([k]) => k.startsWith(c.year - 1 + '-')).reduce((a, [, v]) => a + v, 0)} médailles sur ${MISSIONS.length * 3}. L'année ${c.year} sera plus dure.</div>` : ''}
+    ${yearEnd ? `<div class="sub" style="color:#ffd54f">🎉 Une année de service ! ${Object.entries(c.medals).filter(([k]) => k.startsWith(c.year - 1 + '-')).reduce((a, [, v]) => a + v, 0)} médailles sur ${MISSIONS.length * 3}. L'année ${c.year} sera plus dure.</div>` : ''}${Codes.chip(Codes.save('FC', codeCareer(c), true))}
     <div class="btns"><button class="primary" data-a="menu">🏠 Retour à la caserne</button>${win ? '' : '<button data-a="again">↻ Recommencer</button>'}</div>`;
   p.querySelector('[data-a=menu]').onclick = () => { menu.sel = 'career'; goToMenu(); }; const ag = p.querySelector('[data-a=again]'); if (ag) ag.onclick = () => startCareer(i);
   (win ? SND.win : SND.lose)(); $('#end-overlay').classList.add('show'); _checkDeferredAutoReload();
@@ -5635,6 +5637,7 @@ function buildHome() {
     </div>
     <div class="ht-tools">
       <button data-t="garage" title="Améliorations de la caserne (solo) : ${nUp} sur ${UPGRADES.length}">🔧 Caserne <b>💰 ${credits()}</b></button>
+      <button data-cd-open title="Reprendre une partie avec un code">🔑 Code</button>
       <button data-t="lb" title="Classement en ligne">🏆 Classement</button>
       <button data-t="q" title="Qualité graphique (touche Q en partie)">⚙️ ${Q().label}</button>
       <button data-t="snd" title="Son (touche S en partie)">${SFX.muted ? '🔇' : '🔊'}</button>
@@ -5739,6 +5742,29 @@ addEventListener('keydown', e => {
   const p = $('.md-play'); if (p) p.click();
 });
 
+
+// ─── Codes de reprise : un pour la carrière, un pour les cartes et la caserne ───
+// Listes figées : un ajout (carte, véhicule, amélioration, mission) demande un nouveau préfixe (voir codes.js)
+const CODE_MAPS = ['village', 'ville', 'port', 'montagne', 'massif', 'cote'], CODE_UP = ['fpt', 'ccf', 'helico', 'tank', 'engine', 'armor', 'refill'], CODE_VEH = [['fpt', 6], ['epa', 4], ['vl', 4], ['ccf', 6], ['dozer', 2], ['helico', 3], ['canadair', 3]];
+const mapsNow = () => { const s = { lv: CODE_MAPS.map(unlocked), cr: credits(), up: CODE_UP.map(u => ownedUp()[u] ? 1 : 0) }; return s.cr || s.lv.some(n => n > 1) || s.up.some(Boolean) ? s : null; };
+const codeCareer = c => ({ year: c.year, i: c.i, money: c.money, veh: CODE_VEH.map(([t]) => c.veh[t] || 0), xp: CODE_VEH.map(([t]) => c.crew.find(p => p.t === t).xp), out: CODE_VEH.map(([t]) => c.crew.find(p => p.t === t).out ? 1 : 0), med: MISSIONS.map((_, i) => c.medals[c.year + '-' + i] || 0).slice(0, c.i) });
+Codes.init({ key: 'firefighter_codes', hint: 'Rien pour l\'instant : un code arrive à chaque mission réussie.', kinds: {
+  FC: {
+    enc: s => [[s.i, 16], [s.year - 1, 60], [Math.ceil(s.money / 10), 10000], ...s.veh.map((n, q) => [n, CODE_VEH[q][1]]), ...s.xp.map(x => [Math.min(700, x) / 20, 36]), ...s.out.map(o => [o, 2]), ...s.med.map(m => [m, 4])],
+    dec: r => { const i = r(16), year = r(60) + 1, money = r(10000) * 10; return { i, year, money, veh: CODE_VEH.map(([, n]) => r(n)), xp: CODE_VEH.map(() => r(36) * 20), out: CODE_VEH.map(() => r(2)), med: Array.from({ length: i }, () => r(4)) }; },
+    label: s => `Carrière : année ${s.year}, mission ${s.i + 1} sur ${MISSIONS.length}, ${s.money} €`, now: () => { const c = store.get('career', null); return c && c.v === 1 ? codeCareer(c) : null; },
+    apply: s => {
+      const c = { v: 1, year: s.year, i: s.i, money: s.money, veh: {}, crew: CREW0.map(([n, f, t]) => { const q = CODE_VEH.findIndex(v => v[0] === t); return { n, f, t, xp: s.xp[q], out: s.out[q] }; }), medals: {}, missions: (s.year - 1) * MISSIONS.length + s.i };
+      CODE_VEH.forEach(([t], q) => { if (s.veh[q]) c.veh[t] = s.veh[q]; }); s.med.forEach((m, i) => { if (m) c.medals[s.year + '-' + i] = m; }); careerSet(c); menu.tab = 'solo'; menu.sel = 'career'; menu.career = null; codeHome();
+    },
+  },
+  FM: {
+    enc: s => [...s.lv.map(n => [n - 1, 10]), ...s.up.map(u => [u, 2]), [s.cr, 1000000]], dec: r => ({ lv: CODE_MAPS.map(() => r(10) + 1), up: CODE_UP.map(() => r(2)), cr: r(1000000) }), now: mapsNow,
+    label: s => `Cartes : ${s.lv.map((n, i) => n > 1 ? MAPS[CODE_MAPS[i]].name + ' niv. ' + n : '').filter(Boolean).join(', ') || 'niveau 1'} · ${s.up.filter(Boolean).length} amélioration(s), ${s.cr} crédits`,
+    apply: s => { s.lv.forEach((n, i) => store.set('unlocked_' + CODE_MAPS[i], n)); store.set('credits', s.cr); store.set('upgrades', Object.fromEntries(CODE_UP.filter((_, i) => s.up[i]).map(u => [u, true]))); menu.level = {}; codeHome(); },
+  },
+} });
+function codeHome() { if (currentMap) goToMenu(); else buildHome(); }
 
 // ─── Démarrage ─────────────────────────────────────────────────
 applyQuality(false);

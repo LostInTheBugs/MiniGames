@@ -2,7 +2,7 @@
 
 Network repair puzzle: turn the cables to connect every workstation to the server before the phone rings.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.001** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=panne&expanded=true). Play: https://games.cloudfr.net/panne/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.002** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=panne&expanded=true). Play: https://games.cloudfr.net/panne/
 
 ![preview](preview.png)
 
@@ -29,3 +29,8 @@ The leaderboard uses the Firefighter relay at `/firefighter/ws/scores` on the sa
 ## Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+## Resume codes
+
+The game gives a code after each level solved (for example `XX-7K2M-9QRA`). Typed in later, here or on another device, it brings back the stars of all levels. The « 🔑 Code » button also lists the codes already obtained on this device and copies a link holding the code. The code itself contains the progress: no account, nothing sent to a server. `codes.js` is a copy of [`shared/codes.js`](../shared/codes.js).
+

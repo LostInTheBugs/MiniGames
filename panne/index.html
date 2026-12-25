@@ -18,9 +18,10 @@
 <div id="hud" class="k-glass"></div>
 <div class="k-tool" id="tool" style="display:none"><button data-a="again" title="Recommencer (R)">↻</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
 <script src="kit.js"></script>
+<script src="codes.js"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.001';
+const GAME_VERSION = '2026.12.002';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
 let mode = 'menu';   // menu | play | pause | won | over
 Kit.init({ id: 'panne', name: 'Panne réseau', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
@@ -118,7 +119,7 @@ function win() {
   if (gm.type === 'level') { if (s > store.get('s' + gm.n, 0)) store.set('s' + gm.n, s); }
   else { score = Math.max(100, Math.round(10000 - gm.t * 35 - Math.max(0, gm.moves - gm.opt) * 40)); if (score > store.get('d_' + gm.day, 0)) store.set('d_' + gm.day, score); }
   setTimeout(() => { if (mode !== 'won' || game !== gm) return;
-    const next = gm.type === 'level' && gm.n + 1 < LEVELS, p = Kit.panel(`<h2>✅ Tout le monde est en ligne !</h2><p>${gm.moves} gestes (minimum ${gm.opt}) en ${Math.round(gm.t)} s</p>${gm.type === 'level' ? `<div class="stars" style="font-size:2em">${starHtml(s)}</div>` : `<p style="color:#fff;font-size:1.2em"><b>${score}</b> points</p>${Kit.publishHtml()}`}
+    const next = gm.type === 'level' && gm.n + 1 < LEVELS, p = Kit.panel(`<h2>✅ Tout le monde est en ligne !</h2><p>${gm.moves} gestes (minimum ${gm.opt}) en ${Math.round(gm.t)} s</p>${gm.type === 'level' ? `<div class="stars" style="font-size:2em">${starHtml(s)}</div>` : `<p style="color:#fff;font-size:1.2em"><b>${score}</b> points</p>${Kit.publishHtml()}`}${gm.type === 'level' ? Codes.chip(Codes.save('PN', codeNow(), true)) : ''}
       <div class="k-btns">${next ? '<button class="main" data-a="next">▶ Niveau suivant</button>' : ''}<button data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
     if (next) p.querySelector('[data-a=next]').onclick = () => startLevel(gm.n + 1); p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; if (score) Kit.bindPublish(p, 'defi', score, gm.day);
   }, 1300);
@@ -176,12 +177,20 @@ let last = performance.now();
 requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; step(dt); draw(dt); });
 document.querySelector('canvas').addEventListener('pointerdown', e => { const x = Math.floor((e.clientX - ox) / sz), y = Math.floor((e.clientY - oy) / sz); if (x >= 0 && y >= 0 && x < w && y < h && cell.length) tap(cell[y * w + x]); });
 
+// ─── Codes de reprise : les étoiles de chaque niveau (ajouter seulement à la fin) ───
+const codeNow = () => { const l = Array.from({ length: LEVELS }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'panne_codes', kinds: { PN: {
+  enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS }, () => r(4)), now: codeNow,
+  label: l => { const n = l.filter(Boolean).length; return `${n} niveau${n > 1 ? 'x' : ''} sur ${LEVELS}, ${l.reduce((a, b) => a + b, 0)} ★`; },
+  apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+} } });
+
 // ─── Menus ───
 function showMenu() {
   mode = 'menu'; game = null; $('#hud').style.display = $('#tool').style.display = 'none'; const done = n => store.get('s' + n, 0); let next = 0; while (next < LEVELS - 1 && done(next)) next++;
   const today = Kit.day(), db = store.get('d_' + today, 0), tot = Array.from({ length: LEVELS }, (_, i) => done(i)).reduce((a, b) => a + b, 0);
   const p = Kit.panel(`<h1>🔌 Panne réseau</h1><p>Le réseau est en vrac. Fais tourner les câbles pour relier tous les postes au serveur, avant que le téléphone ne sonne.</p>
-    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${next + 1}</button><button data-a="duty">📟 Astreinte${store.get('duty', 0) ? ` · ${store.get('duty', 0)} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button></div>
+    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${next + 1}</button><button data-a="duty">📟 Astreinte${store.get('duty', 0) ? ` · ${store.get('duty', 0)} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>
     <h3>Niveaux <span class="stars">★ ${tot} / ${LEVELS * 3}</span></h3><div class="lv">${Array.from({ length: LEVELS }, (_, i) => `<button data-n="${i}" class="${i === next ? 'next' : ''}" ${i > next ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(done(i))}</span></button>`).join('')}</div>${Kit.foot()}`, 'wide');
   p.querySelector('[data-a=play]').onclick = () => startLevel(next); p.querySelector('[data-a=duty]').onclick = startDuty; p.querySelector('[data-a=day]').onclick = () => startLevel(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi');
   p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => startLevel(+b.dataset.n); }); Kit.bindFoot(p);

@@ -2,6 +2,15 @@
 
 All notable changes to Frogger are documented in this file.
 
+## [2026.12.003] — 2026-12-25
+
+### Added
+- **Resume codes**: a code after each level reached; it brings back level, difficulty, score and lives, on this device or another one
+- History of the codes on the device, copy button, link that opens the game with its code; no account, nothing sent to a server
+
+### Fixed
+- The menu no longer loses its top on small screens
+
 ## [2026.12.002] — 2026-12-24
 
 ### Added
