@@ -1190,9 +1190,10 @@
   </div>
 </div>
 
-<script src="codes.js?v=2026.12.005"></script>
-<script src="plus.js?v=2026.12.005"></script>
-<script src="net.js?v=2026.12.005"></script>
+<script src="codes.js?v=2026.12.006"></script>
+<script src="plus.js?v=2026.12.006"></script>
+<script src="replay.js?v=2026.12.006"></script>
+<script src="net.js?v=2026.12.006"></script>
 <script>
 // Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
 // le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
@@ -1212,7 +1213,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.005";
+const GAME_VERSION = "2026.12.006";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Flood City v" + GAME_VERSION);
@@ -7732,6 +7733,7 @@ function gameLoop() {
     }
   }
 
+  if (currentMap) replayShot(performance.now() / 1000);
   renderer.render(scene, camera);
 }
 
@@ -7927,7 +7929,7 @@ function startGame(mapId, level, daily) {
   $victoryPanel = document.getElementById('victory-panel');
   if ($victoryPanel) $victoryPanel.classList.remove('visible');
   $message.classList.remove('show');
-  gameOver = false;
+  gameOver = false; Replay.start('Flood City ' + map.name + ' niveau ' + currentLevel);
 
   resources = levelCfgGlobal.startRes;
 
@@ -8163,6 +8165,7 @@ let helpOpen = false;
 
 // ─── End card (victory / defeat) ─────────────────────────────
 function showEndCard(kind) {
+  { const q = document.getElementById(kind === 'victory' ? 'victory-panel' : 'gameover-panel'); let r = q.querySelector('.fc-replay'); if (!r) { r = document.createElement('div'); r.className = 'fc-replay'; q.insertBefore(r, q.querySelector('.go-actions')); } r.innerHTML = Replay.chip(); }
   sfxEnd(kind === 'victory');
   const $goOverlay = document.getElementById('gameover-overlay');
   const $goPanel = document.getElementById('gameover-panel');
@@ -8212,6 +8215,12 @@ function victoryNextLevel() {
 
 window.victoryNextLevel = victoryNextLevel; // appelées depuis les onclick du HTML (le script est un module)
 
+// Photo de la vue d'ensemble pour la rediffusion : trois par seconde quand l'eau arrive, une toutes les deux secondes sinon
+const replayCam = new THREE.PerspectiveCamera(55, 1, 0.5, 150);
+function replayShot(t) {
+  const c = currentMap.cameraPos || { x: 22, y: 18, z: 28 }; Replay.frame(t, waves.length ? 0.35 : 1.8, () => { const a = Math.sin(t / 41) * 0.18, x = c.x * Math.cos(a) - c.z * Math.sin(a), z = c.x * Math.sin(a) + c.z * Math.cos(a); replayCam.aspect = camera.aspect; replayCam.updateProjectionMatrix(); replayCam.position.set(x, c.y, z); replayCam.lookAt(0, 1, 0); renderer.render(scene, replayCam); }, renderer.domElement, `${currentMap.name} · vague ${waveNumber} · ${buildings.reduce((n, b) => n + (b.alive ? 1 : 0), 0)} bâtiments`);
+  if (gameOver) Replay.stop();
+}
 function victoryRestart() {
   if (DUO) return duoAgain();
   document.getElementById('victory-panel').classList.remove('visible');

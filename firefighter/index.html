@@ -576,8 +576,9 @@
 </div>
 
 
-<script src="codes.js?v=2026.12.006"></script>
-<script src="plus.js?v=2026.12.006"></script>
+<script src="codes.js?v=2026.12.007"></script>
+<script src="plus.js?v=2026.12.007"></script>
+<script src="replay.js?v=2026.12.007"></script>
 <script>
 // Three.js r160 est servi avec le jeu (dossier vendor/three). Ouvert directement depuis le disque (file://),
 // le navigateur refuse les modules locaux : dans ce cas seulement, on passe par unpkg.
@@ -596,7 +597,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // ─── Version ──────────────────────────────────────────────────
-const GAME_VERSION = "2026.12.006";
+const GAME_VERSION = "2026.12.007";
 document.querySelector("meta[name=version]").setAttribute("content", GAME_VERSION);
 document.getElementById('home-version').textContent = 'v' + GAME_VERSION;
 console.log("Firefighter v" + GAME_VERSION);
@@ -2352,7 +2353,7 @@ function startGame(mapId, level, mode) {
   currentMap = mapId; currentLevel = level; gameOver = false; paused = false;
   L = levelCfg(mapId, level); if (CAREER) careerRules();
   hideAim();
-  if (!DAILY && !TUTO && !CAREER) store.set('last_map', mapId);
+  if (!DAILY && !TUTO && !CAREER) store.set('last_map', mapId); Replay.start('Firefighter ' + MAPS[mapId].name + ' niveau ' + level);
   // nettoyage
   disposeTree(mapGroup); scene.remove(mapGroup);
   mapGroup = new THREE.Group(); scene.add(mapGroup);
@@ -3289,7 +3290,7 @@ function endGame(win, why) {
       ⭐ Score : <b>${score}</b>${nightMode ? ' (🌙 ×1,3)' : ''}${score > best ? ' — nouveau record !' : ''}${earned ? `<br>💰 +${earned} crédits pour la caserne (${credits()} au total)` : ''}
     </div>
     ${MP.active ? `<div class="sub">👥 Équipe : ${MP.players.map(q => q.name.replace(/[<>&]/g, '')).join(', ')}</div>${mpReportHtml()}` : ''}
-    ${publishBlock()}${resume}
+    ${publishBlock()}${resume}${Replay.chip()}
     <div class="btns">
       ${MP.isClient ? '<div class="mp-wait">⏳ L\'hôte choisit la suite…</div><button data-a="menu">Quitter le salon</button>' : `
       ${more ? '<button class="primary" data-a="next">▶ Niveau suivant</button>' : ''}
@@ -3575,7 +3576,14 @@ function frame(now) {
     }
   }
   controls.update();
+  if (currentMap && world && !paused && !TUTO) replayShot(t);
   renderer.render(scene, camera);
+}
+// Photo de la vue d'ensemble pour la rediffusion : souvent quand ça brûle, moins souvent sinon
+const replayCam = new THREE.PerspectiveCamera(50, 1, 0.3, 400);
+function replayShot(t) {
+  Replay.frame(t, quality === 'basse' ? 2.4 : 1.1, () => { const s = N / 48, a = Math.sin(t / 47) * 0.22, d = 42 * s; replayCam.aspect = camera.aspect; replayCam.updateProjectionMatrix(); replayCam.position.set(Math.sin(a) * d, 38 * s, Math.cos(a) * d); replayCam.lookAt(0, 0, 2); renderer.render(scene, replayCam); }, renderer.domElement, `${MAPS[currentMap].name} · ${fmt(elapsed)}`);
+  if (gameOver) Replay.stop();
 }
 // Une étape de simulation (aussi utilisée par les tests pour avancer vite)
 function simStep(sdt) {
@@ -5596,7 +5604,7 @@ function careerEnd(win, why) {
   const p = $('#end-panel'), S = SEASONS[m[0]];
   p.innerHTML = `<h2>${win ? '🎖️ Mission réussie' : '💀 Mission échouée'}</h2><div class="sub">${S.icon} ${m[4]}${why ? ' — ' + why : ''}</div>
     <div class="stats">${'🏅'.repeat(medals)}${'<span style="opacity:.25">🏅</span>'.repeat(3 - medals)}<br>${win ? '✅' : '❌'} Tenir jusqu'au bout<br>${[m[6], m[7]].map(([g, n], q) => `${met[q] ? '✅' : '❌'} ${GOALS[g].t(n)}`).join('<br>')}<br><br>🚨 Interventions réussies : <b>${stats.resolved}</b> · bâtiments perdus : <b>${stats.lost}</b> · victimes : <b>${stats.victims}</b><br>💶 Budget : <b>+${pay}</b> (${c.money} au total)${ups.length ? '<br>' + ups.join('<br>') : ''}</div>
-    ${yearEnd ? `<div class="sub" style="color:#ffd54f">🎉 Une année de service ! ${Object.entries(c.medals).filter(([k]) => k.startsWith(c.year - 1 + '-')).reduce((a, [, v]) => a + v, 0)} médailles sur ${MISSIONS.length * 3}. L'année ${c.year} sera plus dure.</div>` : ''}${Codes.chip(Codes.save('FC', codeCareer(c), true))}
+    ${yearEnd ? `<div class="sub" style="color:#ffd54f">🎉 Une année de service ! ${Object.entries(c.medals).filter(([k]) => k.startsWith(c.year - 1 + '-')).reduce((a, [, v]) => a + v, 0)} médailles sur ${MISSIONS.length * 3}. L'année ${c.year} sera plus dure.</div>` : ''}${Codes.chip(Codes.save('FC', codeCareer(c), true))}${Replay.chip()}
     <div class="btns"><button class="primary" data-a="menu">🏠 Retour à la caserne</button>${win ? '' : '<button data-a="again">↻ Recommencer</button>'}</div>`;
   p.querySelector('[data-a=menu]').onclick = () => { menu.sel = 'career'; goToMenu(); }; const ag = p.querySelector('[data-a=again]'); if (ag) ag.onclick = () => startCareer(i);
   (win ? SND.win : SND.lose)(); $('#end-overlay').classList.add('show'); _checkDeferredAutoReload();
@@ -5790,7 +5798,7 @@ requestAnimationFrame(frame);
 })();
 window.__ffProject = (x, z) => { const v = new THREE.Vector3(x, groundAt(x, z), z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
 window.__ff = { get world() { return world; }, get vehicles() { return vehicles; }, get stats() { return stats; }, get incidents() { return incidents; }, get accidents() { return accidents; },
-  startGame, dispatch, goHome, igniteBuilding, meteo, run(sec, ai) { paused = true; const n = Math.round(sec / 0.1); for (let q = 0; q < n && !gameOver; q++) { if (ai) ai(); simStep(0.1); } paused = false; }, spawnIncident, makeIncident, sendTo, get burning() { return burning; }, setElapsed: v => { elapsed = v; }, get elapsed() { return elapsed; }, setSpeed: s => { gameSpeed = s; },
+  startGame, endGame, dispatch, goHome, igniteBuilding, meteo, run(sec, ai) { paused = true; const n = Math.round(sec / 0.1); for (let q = 0; q < n && !gameOver; q++) { if (ai) ai(); simStep(0.1); } paused = false; }, spawnIncident, makeIncident, sendTo, get burning() { return burning; }, setElapsed: v => { elapsed = v; }, get elapsed() { return elapsed; }, setSpeed: s => { gameSpeed = s; },
   startDaily, startTuto, tutoGo, startCareer, MISSIONS, get career() { return CAREER; }, get L() { return L; }, dailyOf, SFX, TUTO_STEPS, wind, get tuto() { return TUTO; }, get daily() { return DAILY; }, get map() { return currentMap; }, get level() { return currentLevel; }, get nextIncident() { return nextIncident; },
   setNight: b => { nightMode = b; }, evacOrder, majorFactory, majorPileup, majorCamp, explodeFactory, get camps() { return camps; }, openGarage, credits, get major() { return major; }, get quality() { return quality; }, camera, controls, cycleQuality, scoresUrl, MP, mpPing, mpHostStart, mpHelp, mpReserve, mpChat, mpSimHook, setGenPlayers: n => { GEN_PLAYERS = n; }, gridPath, costFn, get N() { return N; }, get paused() { return paused; }, get gameOver() { return gameOver; } };
 

@@ -2,7 +2,7 @@
 
 3D fire and rescue dispatch game — send canadairs, water-bombing helicopters and fire engines to forest fires, burning houses and towers, and road accidents.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.006** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.007** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=firefighter&expanded=true).
 
 ## 🗺️ Maps
 
@@ -139,7 +139,7 @@ The co-op mode needs the small WebSocket relay in [`relay/`](relay/) (Node 22 + 
 cd firefighter/relay
 docker compose up -d --build        # listens on 127.0.0.1:8008
 FF_RELAY_PORT=8010 docker compose up -d --build   # other host port
-curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.006","rooms":0}
+curl http://127.0.0.1:8008/health   # {"ok":true,"version":"2026.12.007","rooms":0}
 ```
 
 | Variable | Default | Meaning |
@@ -179,7 +179,7 @@ The game checks this repository's `firefighter-` releases every hour (GitHub API
 
 See [CHANGELOG.md](CHANGELOG.md).
 
-### 2026.12.006
+### 2026.12.007
 - Career mode, seasons, new fire, smoke and night graphics, cars and passers-by
 
 ### 2026.12.002

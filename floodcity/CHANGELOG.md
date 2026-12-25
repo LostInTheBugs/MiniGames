@@ -2,6 +2,11 @@
 
 All notable changes to Flood City are documented in this file.
 
+## [2026.12.006] — 2026-12-25
+
+### Added
+- **Time-lapse** (« Revoir la partie en accéléré ») at the end of a game: overview of the whole map, position bar, savable as a video; the pictures stay in the page and are never sent
+
 ## [2026.12.005] — 2026-12-25
 
 ### Added

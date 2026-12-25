@@ -4,6 +4,11 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.010] — 2026-12-25
+
+### Added
+- `shared/replay.js`: time-lapse of a game, used by Firefighter and Flood City; `tests/11-replay.test.js`
+
 ## [2026.12.009] — 2026-12-25
 
 ### Added

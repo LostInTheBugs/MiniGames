@@ -212,7 +212,7 @@ The seed controls the layout of the city, buildings, street furniture and beach.
 
 ## 📋 Release notes
 
-### 2026.12.005
+### 2026.12.006
 - Mobile dike, basin, pump, evacuation; daily challenge and online leaderboard; new water; restart fixed
 
 ### 2026.12.001
