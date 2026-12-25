@@ -55,6 +55,19 @@ const Kit = (() => {
   K.close = () => $('#k-over').classList.remove('show');
   K.isOpen = () => $('#k-over').classList.contains('show');
 
+  // ─── Éditeur de niveau : un dessin SVG, des réglages, un lien à envoyer ───
+  // o : { title, help, w, h, state, opts: [[clé, libellé, [valeurs affichées]]], svg(state), down(p), move(p), up(p), error(state) → texte ou '', change(state), play(state), code(state), random() }
+  K.editor = o => {
+    const p = K.panel(`<h2>${o.title}</h2><p>${o.help}</p><svg class="k-ed" viewBox="0 0 ${o.w} ${o.h}"></svg><div class="k-dim k-err"></div><div class="k-btns k-opts"></div><div class="k-btns"><button class="main" data-e="play">▶ Jouer</button><button data-e="link">🔗 Copier le lien</button>${o.random ? '<button data-e="rnd">🎲 Au hasard</button>' : ''}<button data-e="back">Retour</button></div>`, 'wide'), svg = p.querySelector('svg'), q = s => p.querySelector(s), S0 = o.state;
+    const draw = () => {
+      const e = o.error(S0); store.set('edit', S0); svg.innerHTML = o.svg(S0); q('.k-err').textContent = e ? '⚠️ ' + e : ' '; q('[data-e=play]').disabled = q('[data-e=link]').disabled = !!e;
+      q('.k-opts').innerHTML = o.opts.map(([k, l, v]) => `<button data-o="${k}">${l} : <b>${v[S0[k]]}</b></button>`).join(''); p.querySelectorAll('[data-o]').forEach(b => { b.onclick = () => { const v = o.opts.find(z => z[0] === b.dataset.o)[2]; S0[b.dataset.o] = (S0[b.dataset.o] + 1) % v.length; if (o.change) o.change(S0, b.dataset.o); draw(); q(`[data-o="${b.dataset.o}"]`).focus(); }; });
+    };
+    const store = K.store, at = e => { const m = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: m.x, y: m.y }; }; let on = false;
+    svg.onpointerdown = e => { e.preventDefault(); on = true; try { svg.setPointerCapture(e.pointerId); } catch (_) { /* déjà levé */ } o.down(at(e), S0); draw(); }; svg.onpointermove = e => { if (on && o.move) { o.move(at(e), S0); draw(); } }; svg.onpointerup = svg.onpointercancel = e => { if (on) { on = false; if (o.up) o.up(at(e), S0); draw(); } };
+    q('[data-e=play]').onclick = () => o.play(S0); q('[data-e=back]').onclick = cfg.menu; q('[data-e=link]').onclick = e => { const c = o.code(S0), b = e.currentTarget; b.dataset.cdCopy = Codes.link(c); b.click(); delete b.dataset.cdCopy; }; if (o.random) q('[data-e=rnd]').onclick = () => { o.random(S0); draw(); }; draw(); return p;
+  };
+
   // ─── Classement en ligne (relais de Firefighter) ───
   const relay = () => { const q = new URLSearchParams(location.search).get('relay'); return q ? q.replace(/\/+$/, '') : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/firefighter/ws'; };
   K.relay = relay;
@@ -131,6 +144,7 @@ const Kit = (() => {
   .k-ver{border:none!important;background:none!important;color:#8fa0ba;font-size:.82em;padding:4px!important}.k-ver.new{color:#ffd166}
   .k-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:14px 0}.k-card{text-align:left;padding:0!important;overflow:hidden;display:flex;flex-direction:column}.k-card canvas,.k-card .art{width:100%;height:96px;object-fit:cover}.k-card span{padding:9px 12px 11px;display:block}.k-card b{display:block}.k-card small{color:#9fb0c8;font-weight:400;display:block;line-height:1.35}
   .k-card.on{outline:2px solid var(--a,#ff9a3d)}.k-foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:8px}
+  .k-ed{display:block;width:100%;max-height:56vh;border-radius:12px;background:#0a1322;touch-action:none;cursor:pointer}.k-opts button{font-weight:400!important}.k-err{min-height:1.5em;color:#ffb4a4;margin-top:6px}
   @media(max-width:560px){#k-panel{padding:16px 14px}.k-cards{grid-template-columns:1fr 1fr;gap:8px}.k-card canvas,.k-card .art{height:70px}}`;
   K.init = c => {
     Object.assign(cfg, c); K.cfg = cfg;

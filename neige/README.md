@@ -2,7 +2,7 @@
 
 Snow plough game: clear the streets before the 8 a.m. rush.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=neige&expanded=true). Play: https://games.cloudfr.net/neige/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.004** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=neige&expanded=true). Play: https://games.cloudfr.net/neige/
 
 ![preview](preview.png)
 
@@ -29,6 +29,10 @@ The leaderboard uses the Firefighter relay at `/firefighter/ws/scores` on the sa
 ## Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+## Level editor
+
+The « ✏️ Créer » button opens an editor. A made level is a code (or a link holding it) that contains the whole level and the record to beat; it is stored nowhere else.
 
 ## Resume codes
 

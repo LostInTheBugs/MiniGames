@@ -2,6 +2,13 @@
 
 All notable changes to this game are documented in this file.
 
+## [2026.12.004] — 2026-12-25
+
+### Added
+- **Town editor** (« Créer »): size, streets, priority buildings, snowfall, cars, black ice
+- The link holds the level and your record: whoever opens it tries to beat it. No server involved
+- New trophy: clear a town you made
+
 ## [2026.12.003] — 2026-12-25
 
 ### Added

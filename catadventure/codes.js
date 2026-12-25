@@ -6,7 +6,7 @@
 'use strict';
 window.Codes = (() => {
   const C = {}, ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', MAX = 30;
-  const GAMES = { FG: 'Frogger', CA: 'CatAdventure', FD: 'Flood City', TR: 'Tour de contrôle', PN: 'Panne réseau', NG: 'Chasse-neige', FC: 'Firefighter (carrière)', FM: 'Firefighter (cartes)' };
+  const GAMES = { FG: 'Frogger', CA: 'CatAdventure', FD: 'Flood City', TR: 'Tour de contrôle', PN: 'Panne réseau', NG: 'Chasse-neige', FC: 'Firefighter (carrière)', FM: 'Firefighter (cartes)', PE: 'Panne réseau (niveau créé)', TE: 'Tour de contrôle (aéroport créé)', NE: 'Chasse-neige (ville créée)' };
   let kinds = {}, key = 'codes', root = null;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const check = s => { let h = 0x811c9dc5; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; h ^= h >>> 15; return ABC[h & 31] + ABC[h >>> 5 & 31]; };
@@ -39,6 +39,9 @@ window.Codes = (() => {
     if (!quiet) toast('🔑 Code pour reprendre ici : <b>' + c + '</b>'); return c;
   };
   C.chip = c => `<span class="cd-chip"><span>🔑 Code pour reprendre ici</span><button type="button" data-cd-copy="${c}" title="Copier le code"><b>${c}</b> 📋</button></span>`;
+  // a created level: link to send, or code to type in
+  C.link = c => location.href.split('#')[0] + '#code=' + c;
+  C.share = (c, text) => `<span class="cd-chip"><span>${text || '✏️ Défie quelqu\'un sur ce niveau'}</span><button type="button" data-cd-copy="${esc(C.link(c))}">🔗 Copier le lien</button> <button type="button" data-cd-copy="${c}" title="Copier le code">Copier le code</button></span>`;
   C.hist = hist;
 
   let tt = 0;

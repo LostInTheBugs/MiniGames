@@ -4,6 +4,15 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.007] — 2026-12-25
+
+### Added
+- `K.editor` in `shared/kit.js` and shareable level codes in `shared/codes.js`, used by the editors of Panne réseau, Tour de contrôle and Chasse-neige
+- `tests/8-editors.test.js`
+
+### Changed
+- Shared scripts are loaded with the version of the game in their address, so a browser never mixes two versions
+
 ## [2026.12.006] — 2026-12-25
 
 ### Added

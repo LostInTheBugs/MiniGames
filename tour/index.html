@@ -18,12 +18,12 @@
 <body>
 <div id="hud" class="k-glass"></div>
 <div class="k-tool" id="tool" style="display:none"><button data-a="fast" title="Accélérer (F)">⏩</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
-<script src="kit.js"></script>
-<script src="codes.js"></script>
-<script src="plus.js"></script>
+<script src="kit.js?v=2026.12.004"></script>
+<script src="codes.js?v=2026.12.004"></script>
+<script src="plus.js?v=2026.12.004"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.003';
+const GAME_VERSION = '2026.12.004';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
 let mode = 'menu';   // menu | play | pause | over
 Kit.init({ id: 'tour', name: 'Tour de contrôle', version: GAME_VERSION, safe: () => mode === 'menu' || mode === 'over', menu: () => showMenu() });
@@ -53,7 +53,35 @@ Codes.init({ key: 'tour_codes', hint: 'Rien pour l\'instant : un code arrive apr
   enc: l => l.map(n => [n, 1000]), dec: r => CODE_MAPS.map(() => r(1000)), now: codeNow,
   label: l => l.map((n, i) => n ? `${MAPS[CODE_MAPS[i]].name} ${n}` : '').filter(Boolean).join(', ') + ' (appareils posés)',
   apply: l => { l.forEach((n, i) => { const id = CODE_MAPS[i]; if (n !== best(id)) { store.set('best_' + id, n); store.set('score_' + id, 0); } }); for (const id of CODE_MAPS) store.set('open_' + id, open(id)); showMenu(); },
+}, TE: {   // aéroport créé
+  enc: s => [[s.look, 3], ...pos(s.jet), [s.jet[2], 16], [s.prop ? 1 : 0, 2], ...(s.prop ? [...pos(s.prop), [s.prop[2], 16]] : []), [s.heli ? 1 : 0, 2], ...(s.heli ? pos(s.heli) : []), [s.peaks.length, 5], ...s.peaks.flatMap(p => [...pos(p), [p[2], 3]]), [s.wind, 3], [s.storms, 4], [s.pace, 3], [s.best || 0, 1000]],
+  dec: r => { const P = () => [r(29), r(17)], s = { look: r(3) }; s.jet = [...P(), r(16)]; s.prop = r(2) ? [...P(), r(16)] : null; s.heli = r(2) ? P() : null; s.peaks = Array.from({ length: r(5) }, () => [...P(), r(3)]); s.wind = r(3); s.storms = r(4); s.pace = r(3); s.best = r(1000); return s; },
+  label: s => `Aéroport créé, ${1 + (s.prop ? 1 : 0) + (s.heli ? 1 : 0)} terrain(s)${s.best ? `, record ${s.best} appareils` : ''}`, apply: s => { if (madeError(s)) { Kit.toast('Cet aéroport n\'est pas jouable'); showMenu(); } else playMade(s); },
 } } });
+
+// ─── Créer un aéroport : positions sur une grille de 40 unités, orientation par seizièmes de tour ───
+const pos = p => [[p[0], 29], [p[1], 17]], xy = p => [240 + p[0] * 40, 180 + p[1] * 40], runway = (p, l) => { const [x, y] = xy(p), a = p[2] * Math.PI / 8, c = Math.cos(a) * l / 2, s = Math.sin(a) * l / 2; return [x - c, y - s, x + c, y + s].map(Math.round); }, JL = 430, PL = 240, PK = [70, 95, 120];
+function madeMap(s) { return { name: 'Aéroport créé', desc: '', need: null, made: s, look: ['campagne', 'montagne', 'nuit'][s.look], night: s.look === 2, jet: runway(s.jet, JL), prop: s.prop ? runway(s.prop, PL) : undefined, heli: s.heli ? xy(s.heli) : undefined, mix: { jet: 3, ...(s.prop ? { prop: 3 } : {}), ...(s.heli ? { heli: 2 } : {}) }, pace: [1.15, .95, .78][s.pace], peaks: s.peaks.map(p => [...xy(p), PK[p[2]]]), wind: [0, 60, 35][s.wind], storms: s.storms }; }
+function madeError(s) {
+  const m = madeMap(s), line = (q, w) => Array.from({ length: 13 }, (_, i) => [q[0] + (q[2] - q[0]) * (i - 1) / 10, q[1] + (q[3] - q[1]) * (i - 1) / 10, w]), a = s.jet[2] * Math.PI / 8, [jx, jy] = xy(s.jet);
+  const L = [['La grande piste', line(m.jet, 32).concat([-90, -30, 30, 90].map(d => [jx + Math.cos(a) * d + Math.sin(a) * 100, jy + Math.sin(a) * d - Math.cos(a) * 100, 50]))]]; if (m.prop) L.push(['La petite piste', line(m.prop, 26)]); if (m.heli) L.push(['L\'héliport', [[...m.heli, 36]]]); m.peaks.forEach(p => L.push(['Une montagne', [[p[0], p[1], p[2] * 1.05]]]));
+  for (const [n, l] of L) if (n !== 'Une montagne' && l.some(([x, y]) => x < 90 || y < 70 || x > 1510 || y > 930)) return n + ' sort de la carte.';
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (!(L[i][0] === 'Une montagne' && L[j][0] === 'Une montagne') && L[i][1].some(p => L[j][1].some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] + q[2]))) return `${L[i][0]} est trop près : ${L[j][0].toLowerCase()} gêne.`;
+  return '';
+}
+function playMade(s) { Object.defineProperty(MAPS, 'perso', { value: madeMap(s), configurable: true, enumerable: false }); bg = null; start('perso'); Kit.toast(s.best ? `✏️ Record à battre : ${s.best} appareils` : '✏️ Ton aéroport', 2600); }
+function editor() {
+  const s = store.get('edit', null) || { look: 0, jet: [14, 7, 0], prop: [8, 12, 14], heli: [21, 12], peaks: [], wind: 0, storms: 0, pace: 1, best: 0 }; let sel = null, moved = false, off = [0, 0]; const items = () => [['jet', s.jet], ['prop', s.prop], ['heli', s.heli], ...s.peaks.map(p => ['peak', p])].filter(i => i[1]);
+  Object.assign(s, { oprop: s.prop ? 1 : 0, oheli: s.heli ? 1 : 0, opeak: s.peaks.length });
+  Kit.editor({ title: '✏️ Créer un aéroport', help: 'Fais glisser les pistes, l\'héliport et les montagnes. Touche une piste pour la tourner, une montagne pour changer sa taille. Les avions se posent dans le sens de la flèche.', w: 1600, h: 1000, state: s,
+    opts: [['look', 'Paysage', ['campagne', 'montagne', 'ville de nuit']], ['oprop', 'Petite piste', ['non', 'oui']], ['oheli', 'Héliport', ['non', 'oui']], ['opeak', '⛰️ Montagnes', [0, 1, 2, 3, 4]], ['wind', '💨 Vent tournant', ['non', 'parfois', 'souvent']], ['storms', '⛈️ Orages', [0, 1, 2, 3]], ['pace', 'Rythme', ['calme', 'normal', 'intense']]],
+    svg: () => { const m = madeMap(s), strip = (q, w, c) => { const a = Math.atan2(q[3] - q[1], q[2] - q[0]) * 180 / Math.PI, l = Math.hypot(q[2] - q[0], q[3] - q[1]); return `<g transform="translate(${q[0]} ${q[1]}) rotate(${a})">${w > 35 ? `<rect x="${l * .3}" y="-128" width="${l * .42}" height="65" fill="#7b8087"/>` : ''}<rect x="-24" y="${-w / 2}" width="${l + 48}" height="${w}" rx="4" fill="#4b5058" stroke="${c}" stroke-width="6"/><path d="M${l * .15} 0H${l * .8}m-26 -12l26 12l-26 12" fill="none" stroke="#fff" stroke-width="6"/></g>`; }; return `<rect width="1600" height="1000" fill="${['#7fae5b', '#6d8f58', '#141d31'][s.look]}"/>${m.peaks.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2]}" fill="#8d8a80"/><circle cx="${p[0] - 6}" cy="${p[1] - 10}" r="${p[2] * .45}" fill="#fff"/>`).join('')}${strip(m.jet, 40, KIND.jet.col)}${m.prop ? strip(m.prop, 31, KIND.prop.col) : ''}${m.heli ? `<circle cx="${m.heli[0]}" cy="${m.heli[1]}" r="32" fill="#5a6068" stroke="${KIND.heli.col}" stroke-width="6"/><text x="${m.heli[0]}" y="${m.heli[1] + 13}" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">H</text>` : ''}`; },
+    down: p => { let b = 130; sel = null; moved = false; for (const i of items()) { let d; const q = i[0] === 'jet' ? runway(i[1], JL) : i[0] === 'prop' ? runway(i[1], PL) : null, c = xy(i[1]); if (q) { d = 1e9; for (let t = 0; t <= 1; t += .1) d = Math.min(d, Math.hypot(q[0] + (q[2] - q[0]) * t - p.x, q[1] + (q[3] - q[1]) * t - p.y)); } else d = Math.hypot(c[0] - p.x, c[1] - p.y); if (d < b) { b = d; sel = i; off = [c[0] - p.x, c[1] - p.y]; } } },
+    move: p => { if (!sel) return; const x = Math.max(0, Math.min(28, Math.round((p.x + off[0] - 240) / 40))), y = Math.max(0, Math.min(16, Math.round((p.y + off[1] - 180) / 40))); if (x !== sel[1][0] || y !== sel[1][1]) { sel[1][0] = x; sel[1][1] = y; moved = true; s.best = 0; } },
+    up: () => { if (sel && !moved && sel[0] !== 'heli') { sel[1][2] = (sel[1][2] + 1) % (sel[0] === 'peak' ? 3 : 16); s.best = 0; } sel = null; },
+    change: () => { s.best = 0; if (!!s.prop !== !!s.oprop) s.prop = s.oprop ? [8, 12, 14] : null; if (!!s.heli !== !!s.oheli) s.heli = s.oheli ? [21, 12] : null; while (s.peaks.length > s.opeak) s.peaks.pop(); while (s.peaks.length < s.opeak) s.peaks.push([[2, 2, 1], [26, 14, 1], [26, 1, 0], [2, 15, 0]][s.peaks.length].slice()); },
+    error: madeError, play: playMade, code: q => Codes.save('TE', q, true) });
+}
 
 // ─── Vue ───
 let W = 1600, H = 1000, sc = 1, ox = 0, oy = 0, dpr = 1, port = false, bg = null;
@@ -92,7 +120,7 @@ function paint(id, flip) {
     for (const [a, b, n, q] of [[480, 640, 60, 60], [1130, 400, 45, 45], [800, 760, 55, 50], [620, 300, 30, 34], [1090, 690, 40, 40]]) wood(a, b, n, q, ['#2f7d43', '#3b8c4b', '#28703a']);
     for (let i = 0; i < 9; i++) { const a = R(-200, 1800), b = r() < .5 ? R(-150, 120) : R(920, 1200); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(a, b, 13, 5, R(0, 3), 0, TAU); x.fill(); line([[a + 14, b + 3], [a + 60, b + 9]], 3, 'rgba(255,255,255,.25)'); }
   } else {
-    const alt = id === 'montagne';
+    const alt = (m.look || id) === 'montagne';
     rect(X0, X0, X1 - X0, X1 - X0, alt ? '#6d8f58' : '#7fae5b');
     const cols = alt ? ['#668a52', '#739760', '#5e8149', '#7c9c67'] : ['#8dbb62', '#a9c566', '#d3c069', '#79a655', '#c3a95c', '#6d9c50'];
     x.save(); x.rotate(-.13);
@@ -215,13 +243,14 @@ function touch(p, w) {
 function crash(a, b, why) {
   mode = 'over'; boom = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0, bits: Array.from({ length: 34 }, () => [Math.random() * TAU, 30 + Math.random() * 130, 3 + Math.random() * 8]) }; drag = null;
   S.hiss(0, 1.8, 1, 'lowpass', 1100, 60); S.tone(90, 0, 1.2, .7, 'sine', 30);
-  const key = day ? 'daily_' + day : null, old = day ? store.get(key, 0) : store.get('score_' + map, 0), rec = score > old;
-  if (rec) store.set(day ? key : 'score_' + map, score); if (!day && lands > best(map)) store.set('best_' + map, lands);
+  const made = map === 'perso' ? M.m.made : null; if (made) Plus.add('create');
+  const key = day ? 'daily_' + day : null, old = day ? store.get(key, 0) : store.get('score_' + map, 0), rec = !made && score > old;
+  if (rec) store.set(day ? key : 'score_' + map, score); if (!day && !made && lands > best(map)) store.set('best_' + map, lands);
   Plus.max('best', lands); Plus.max('score', score); Plus.max('open', Object.keys(MAPS).filter(open).length);
   const ids = Object.keys(MAPS), nx = ids.find(k => MAPS[k].need && MAPS[k].need[0] === map), fresh = !day && nx && lands >= MAPS[nx].need[1] && !store.get('open_' + nx, false); if (fresh) store.set('open_' + nx, true);
   const d = day, id = map; setTimeout(() => { if (mode !== 'over') return;
-    const p = Kit.panel(`<h2>${why}</h2><p>${d ? '📅 Défi du jour · ' : ''}${MAPS[id].name}</p><p style="font-size:1.15em;color:#fff"><b>${lands}</b> appareils posés · <b>${score}</b> points ${rec && score ? '· 🏆 record !' : ''}</p>${d ? '' : `<div class="stars">${starHtml(lands)}</div>`}${fresh ? `<p style="color:#ffd166">🔓 Nouvel aéroport : ${MAPS[nx].name}</p>` : ''}
-      ${score ? Kit.publishHtml() : ''}${!d && codeNow() ? Codes.chip(Codes.save('TR', codeNow(), true)) : ''}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+    const p = Kit.panel(`<h2>${why}</h2><p>${d ? '📅 Défi du jour · ' : ''}${MAPS[id].name}</p><p style="font-size:1.15em;color:#fff"><b>${lands}</b> appareils posés · <b>${score}</b> points ${rec && score ? '· 🏆 record !' : ''}</p>${d ? '' : made ? `<p style="color:#fff">${made.best ? lands > made.best ? `🏆 Record battu : il était de ${made.best} !` : `Le record à battre est de ${made.best} appareils.` : ''}</p>${Codes.share(Codes.code('TE', { ...made, best: Math.max(lands, made.best) }), '✏️ Défie quelqu\'un sur cet aéroport')}` : `<div class="stars">${starHtml(lands)}</div>`}${fresh ? `<p style="color:#ffd166">🔓 Nouvel aéroport : ${MAPS[nx].name}</p>` : ''}
+      ${score && !made ? Kit.publishHtml() : ''}${!d && !made && codeNow() ? Codes.chip(Codes.save('TR', codeNow(), true)) : ''}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
     p.querySelector('[data-a=again]').onclick = () => start(id, d ? Kit.day() : null); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, d ? 'defi' : id, score, d);
   }, 1500);
 }
@@ -289,9 +318,9 @@ function showMenu() {
   const p = Kit.panel(`<h1>🗼 Tour de contrôle</h1><p>Attrape chaque appareil et trace sa route jusqu'au début de sa piste, dans le sens des flèches. Aucun ne doit se toucher.</p>
     <div class="leg">${Object.values(KIND).map(k => `<span><i style="background:${k.col}"></i>${k.name} → ${k.where}</span>`).join('')}</div>
     <div class="k-cards">${Object.entries(MAPS).map(([id, m]) => `<button class="k-card" data-map="${id}" ${open(id) ? '' : 'disabled'}><span><b>${open(id) ? '' : '🔒 '}${m.name}</b><small>${open(id) ? m.desc : `Pose ${m.need[1]} appareils sur « ${MAPS[m.need[0]].name} »`}</small><div class="stars">${starHtml(best(id))}</div><small>${best(id) ? `Record : ${best(id)} posés, ${store.get('score_' + id, 0)} pts` : ' '}</small></span></button>`).join('')}</div>
-    <div class="k-btns"><button class="main" data-a="daily">📅 Défi du jour : ${MAPS[dm].name}${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>${Kit.foot()}`, 'wide');
+    <div class="k-btns"><button class="main" data-a="daily">📅 Défi du jour : ${MAPS[dm].name}${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button><button data-a="edit">✏️ Créer</button></div>${Kit.foot()}`, 'wide');
   p.querySelectorAll('[data-map]').forEach(b => { b.prepend(thumb(b.dataset.map)); b.onclick = () => start(b.dataset.map); });
-  p.querySelector('[data-a=daily]').onclick = () => start(dailyMap(Kit.day()), Kit.day()); p.querySelector('[data-a=top]').onclick = () => showTops('defi'); Kit.bindFoot(p);
+  p.querySelector('[data-a=daily]').onclick = () => start(dailyMap(Kit.day()), Kit.day()); p.querySelector('[data-a=top]').onclick = () => showTops('defi'); p.querySelector('[data-a=edit]').onclick = editor; Kit.bindFoot(p);
   load(Object.keys(MAPS).filter(open).pop());
 }
 function showTops(b) {

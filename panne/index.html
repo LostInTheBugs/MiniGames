@@ -17,12 +17,12 @@
 <body>
 <div id="hud" class="k-glass"></div>
 <div class="k-tool" id="tool" style="display:none"><button data-a="again" title="Recommencer (R)">↻</button><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
-<script src="kit.js"></script>
-<script src="codes.js"></script>
-<script src="plus.js"></script>
+<script src="kit.js?v=2026.12.004"></script>
+<script src="codes.js?v=2026.12.004"></script>
+<script src="plus.js?v=2026.12.004"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.003';
+const GAME_VERSION = '2026.12.004';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit;
 let mode = 'menu';   // menu | play | pause | won | over
 Kit.init({ id: 'panne', name: 'Panne réseau', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
@@ -44,9 +44,11 @@ function generate(cfg, seed) {
     if (!opt.length || bits(m[k]) >= 3) { edge.splice(q, 1); if (!edge.length) for (const z of seen) if (bits(m[z]) < 4) edge.push(z); if (bits(m[k]) >= 3 && opt.length && r() < .05) edge.push(k); continue; }
     const [dx, dy, a, b] = opt[Math.floor(r() * opt.length)], n = (y + dy) * A + x + dx; m[k] |= a; m[n] |= b; seen.add(n); edge.push(n);
   }
-  w = A; h = B; cell = m.map((v, i) => ({ sol: v, m: v, i, kind: i === root ? 'srv' : bits(v) === 1 ? 'pc' : bits(v) > 2 ? 'sw' : 'cab', turn: 0, fix: false, burnt: false, repair: 0, on: false, anger: 0, virus: 0, look: Math.floor(r() * 97) }));
+  lay(m, A, B, r); return r;
+}
+function lay(m, A, B, r) {
+  w = A; h = B; cell = m.map((v, i) => ({ sol: v, m: v, i, kind: i === root ? 'srv' : !v ? 'vide' : bits(v) === 1 ? 'pc' : bits(v) > 2 ? 'sw' : 'cab', turn: 0, fix: false, burnt: false, repair: 0, on: false, anger: 0, virus: 0, look: Math.floor(r() * 97) }));
   if (port) { const t = []; for (let y = 0; y < A; y++) for (let x = 0; x < B; x++) { const c = cell[x * A + y]; c.sol = c.m = flip(c.m); t.push(c); } cell = t; w = B; h = A; root = cell.findIndex(c => c.kind === 'srv'); }
-  return r;
 }
 function light() {   // qui est relié au serveur ?
   const was = cell.map(c => c.on); for (const c of cell) c.on = false; const st = [root]; cell[root].on = true; cell[root].d = 0;
@@ -57,15 +59,18 @@ const pcs = () => cell.filter(c => c.kind === 'pc'), online = () => pcs().filter
 
 function startLevel(n, day) {
   port = innerHeight > innerWidth * 1.05; const cfg = day ? { w: 9, h: 7, fixed: .07, burnt: 2, loose: 0 } : levelCfg(n), r = generate(cfg, day ? Kit.dayNo(day) * 53 + 1 : 7000 + n * 131);
+  shuffle(cfg, r, { type: day ? 'day' : 'level', n, day });
+  if (day) Kit.toast('📅 Défi du jour : relie tous les postes, vite', 2600);
+  else if (n === 0) Kit.toast('Touche une case pour la faire tourner : tous les postes doivent être reliés', 5500);
+  else if (n === 8) Kit.toast('🔩 Les cases vissées sont déjà bien posées', 3500); else if (n === 14) Kit.toast('🔥 Un switch a grillé : touche-le pour le remplacer', 3500); else if (n === 24) Kit.toast('🧦 Un collègue se prend les pieds dans les câbles…', 3500);
+}
+function shuffle(cfg, r, g0) {
   let opt = 0;
   // mélange dans l'ordre du dessin d'origine, pour que le défi soit le même à la verticale
   const order = cell.slice().sort((a, b) => a.i - b.i);
   for (const c of order) { const f = r(), t = 1 + Math.floor(r() * 3); if (f < cfg.fixed && c.kind !== 'srv') { c.fix = true; continue; } for (let i = 0; i < t; i++) c.m = rot(c.m); let k = 0, v = c.m; while (v !== c.sol) { v = rot(v); k++; } opt += k; }
   const sw = order.filter(c => c.kind === 'sw' && !c.fix); for (let i = 0; i < cfg.burnt && sw.length; i++) { const c = sw.splice(Math.floor(r() * sw.length), 1)[0]; c.burnt = true; opt++; }
-  begin({ type: day ? 'day' : 'level', n, day, opt, moves: 0, t: 0, loose: cfg.loose, looseT: cfg.loose });
-  if (day) Kit.toast('📅 Défi du jour : relie tous les postes, vite', 2600);
-  else if (n === 0) Kit.toast('Touche une case pour la faire tourner : tous les postes doivent être reliés', 5500);
-  else if (n === 8) Kit.toast('🔩 Les cases vissées sont déjà bien posées', 3500); else if (n === 14) Kit.toast('🔥 Un switch a grillé : touche-le pour le remplacer', 3500); else if (n === 24) Kit.toast('🧦 Un collègue se prend les pieds dans les câbles…', 3500);
+  begin({ ...g0, opt, moves: 0, t: 0, loose: cfg.loose, looseT: cfg.loose });
 }
 function startDuty() {
   port = innerHeight > innerWidth * 1.05; generate({ w: 9, h: 6 }, Math.floor(Math.random() * 1e9));
@@ -75,10 +80,10 @@ function begin(g0) { game = g0; mode = 'play'; view(); light(); Kit.close(); $('
 function hud() {
   if (!game) return; const n = pcs().length;
   $('#hud').innerHTML = (game.type === 'duty' ? `<div><small>Points</small> <b>${Math.floor(game.score)}</b></div><div><small>Appels manqués</small> ${'📞'.repeat(game.calls)}${'·'.repeat(5 - game.calls)}</div>`
-    : `<div><small>${game.type === 'day' ? '📅 Défi' : 'Niveau'}</small> <b>${game.type === 'day' ? '' : game.n + 1}</b></div><div><small>Gestes</small> ${game.moves}<small> / ${game.opt}</small></div><div><small>Temps</small> ${Math.floor(game.t)} s</div>`) + `<div><small>En ligne</small> <b>${online()}</b><small>/${n}</small></div>`;
+    : `<div><small>${game.type === 'day' ? '📅 Défi' : game.type === 'made' ? '✏️ Niveau créé' : 'Niveau'}</small> <b>${game.type === 'level' ? game.n + 1 : ''}</b></div><div><small>Gestes</small> ${game.moves}<small> / ${game.opt}</small></div><div><small>Temps</small> ${Math.floor(game.t)} s</div>`) + `<div><small>En ligne</small> <b>${online()}</b><small>/${n}</small></div>`;
 }
 function tap(c) {
-  if (mode !== 'play' || c.repair > 0) return;
+  if (mode !== 'play' || c.repair > 0 || c.kind === 'vide') return;
   if (c.burnt) { c.repair = 1.6; if (game.type !== 'duty') game.moves++; S.hiss(0, .25, .25, 'bandpass', 1800, 700); S.tone(240, .1, .1, .15, 'square'); return hud(); }
   if (c.virus) { c.virus = 0; S.tone(900, 0, .1, .15, 'square', 400); spark(c, '#7dff9a'); light(); return hud(); }
   if (c.fix) { S.tone(160, 0, .1, .15, 'square'); c.nope = .3; return; }
@@ -118,10 +123,10 @@ const starsOf = () => game.moves <= game.opt * 1.12 + 1 ? 3 : game.moves <= game
 function win() {
   mode = 'won'; S.win(); wave = 0; const s = starsOf(), gm = game; let score = 0;
   if (gm.type === 'level') { if (s > store.get('s' + gm.n, 0)) store.set('s' + gm.n, s); }
-  else { score = Math.max(100, Math.round(10000 - gm.t * 35 - Math.max(0, gm.moves - gm.opt) * 40)); if (score > store.get('d_' + gm.day, 0)) store.set('d_' + gm.day, score); }
+  else if (gm.type === 'made') Plus.add('create'); else { score = Math.max(100, Math.round(10000 - gm.t * 35 - Math.max(0, gm.moves - gm.opt) * 40)); if (score > store.get('d_' + gm.day, 0)) store.set('d_' + gm.day, score); }
   if (gm.type === 'level') { const l = Array.from({ length: LEVELS }, (_, i) => store.get('s' + i, 0)); Plus.max('done', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); } if (gm.moves <= gm.opt) Plus.add('perfect'); if (gm.t < 15) Plus.add('fast');
   setTimeout(() => { if (mode !== 'won' || game !== gm) return;
-    const next = gm.type === 'level' && gm.n + 1 < LEVELS, p = Kit.panel(`<h2>✅ Tout le monde est en ligne !</h2><p>${gm.moves} gestes (minimum ${gm.opt}) en ${Math.round(gm.t)} s</p>${gm.type === 'level' ? `<div class="stars" style="font-size:2em">${starHtml(s)}</div>` : `<p style="color:#fff;font-size:1.2em"><b>${score}</b> points</p>${Kit.publishHtml()}`}${gm.type === 'level' ? Codes.chip(Codes.save('PN', codeNow(), true)) : ''}
+    const next = gm.type === 'level' && gm.n + 1 < LEVELS, p = Kit.panel(`<h2>✅ Tout le monde est en ligne !</h2><p>${gm.moves} gestes (minimum ${gm.opt}) en ${Math.round(gm.t)} s</p>${gm.type === 'made' ? `<p style="color:#fff">${gm.made.best ? gm.moves < gm.made.best ? `🏆 Record battu : il était de ${gm.made.best} gestes !` : gm.moves === gm.made.best ? '🤝 Record égalé !' : `Le record à battre est de ${gm.made.best} gestes.` : ''}</p>${Codes.share(Codes.code('PE', { ...gm.made, best: Math.min(gm.moves, gm.made.best || 999) }))}` : gm.type === 'level' ? `<div class="stars" style="font-size:2em">${starHtml(s)}</div>` : `<p style="color:#fff;font-size:1.2em"><b>${score}</b> points</p>${Kit.publishHtml()}`}${gm.type === 'level' ? Codes.chip(Codes.save('PN', codeNow(), true)) : ''}
       <div class="k-btns">${next ? '<button class="main" data-a="next">▶ Niveau suivant</button>' : ''}<button data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
     if (next) p.querySelector('[data-a=next]').onclick = () => startLevel(gm.n + 1); p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; if (score) Kit.bindPublish(p, 'defi', score, gm.day);
   }, 1300);
@@ -131,7 +136,7 @@ function lose() {
   const p = Kit.panel(`<h2>📟 Fin de l'astreinte</h2><p>Cinq appels manqués en ${Math.floor(game.t / 60)} min ${Math.floor(game.t % 60)} s.</p><p style="color:#fff;font-size:1.2em"><b>${sc}</b> points ${rec && sc ? '· 🏆 record !' : ''}</p>${Kit.publishHtml()}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
   p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, 'astreinte', sc);
 }
-const again = () => game.type === 'duty' ? startDuty() : startLevel(game.n, game.day);
+const again = () => game.type === 'made' ? playMade(game.made) : game.type === 'duty' ? startDuty() : startLevel(game.n, game.day);
 
 // ─── Dessin ───
 let sz = 60, ox = 0, oy = 0, dpr = 1, parts = [], wave = 9;
@@ -187,16 +192,41 @@ Codes.init({ key: 'panne_codes', kinds: { PN: {
   enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS }, () => r(4)), now: codeNow,
   label: l => { const n = l.filter(Boolean).length; return `${n} niveau${n > 1 ? 'x' : ''} sur ${LEVELS}, ${l.reduce((a, b) => a + b, 0)} ★`; },
   apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+}, PE: {   // niveau créé : taille, serveur, réglages, record, puis deux bits par case (câble vers la droite, vers le bas)
+  enc: s => [[s.w - 4, 6], [s.h - 3, 5], [s.srv, 63], [s.fix, 4], [s.burnt, 4], [s.seed, 256], [s.best || 0, 1000], ...s.right.map(v => [v, 2]), ...s.down.map(v => [v, 2])],
+  dec: r => { const w = r(6) + 4, h = r(5) + 3, s = { w, h, srv: Math.min(r(63), w * h - 1), fix: r(4), burnt: r(4), seed: r(256), best: r(1000) }, l = () => Array.from({ length: w * h }, () => r(2)); s.right = l(); s.down = l(); return s; },
+  label: s => `Niveau créé, ${s.w} × ${s.h}${s.best ? `, record ${s.best} gestes` : ''}`, apply: s => { if (madeError(s)) { Kit.toast('Ce niveau n\'est pas jouable'); showMenu(); } else playMade(s); },
 } } });
+
+// ─── Créer un niveau ───
+function madeGrid(s) { const m = new Array(s.w * s.h).fill(0); s.right.forEach((v, i) => { if (v && i % s.w < s.w - 1) { m[i] |= 2; m[i + 1] |= 8; } }); s.down.forEach((v, i) => { if (v && i + s.w < m.length) { m[i] |= 4; m[i + s.w] |= 1; } }); return m; }
+function madeError(s) {
+  const m = madeGrid(s), seen = new Set([s.srv]), st = [s.srv]; while (st.length) { const k = st.pop(); for (const [dx, dy, a] of DIR) { const n = k + dx + dy * s.w; if (m[k] & a && !seen.has(n)) { seen.add(n); st.push(n); } } }
+  if (!m[s.srv]) return 'Tire un câble depuis le serveur.'; if (m.some((v, i) => v && !seen.has(i))) return 'Des câbles ne sont pas reliés au serveur.'; if (m.filter((v, i) => i !== s.srv && bits(v) === 1).length < 2) return 'Il faut au moins deux postes (un poste apparaît à chaque bout de câble).'; return '';
+}
+function playMade(s) { port = innerHeight > innerWidth * 1.05; const r = Kit.rng(s.seed * 97 + 11); root = s.srv; lay(madeGrid(s), s.w, s.h, r); shuffle({ fixed: s.fix * .1, burnt: s.burnt, loose: 0 }, r, { type: 'made', made: s }); Kit.toast(s.best ? `✏️ Record à battre : ${s.best} gestes` : '✏️ Ton niveau', 2600); }
+const newMade = (w, h) => ({ w, h, srv: Math.floor(h / 2) * w + Math.floor(w / 2), fix: 0, burnt: 0, seed: Math.floor(Math.random() * 256), best: 0, right: new Array(w * h).fill(0), down: new Array(w * h).fill(0) });
+function randomMade(s) { generate({ w: s.w, h: s.h }, Math.floor(Math.random() * 1e9)); const g = cell.slice().sort((a, b) => a.i - b.i); s.srv = g.findIndex(c => c.kind === 'srv'); const v = g.map(c => port ? flip(c.sol) : c.sol); s.right = v.map(q => q & 2 ? 1 : 0); s.down = v.map(q => q & 4 ? 1 : 0); s.best = 0; port = innerHeight > innerWidth; generate({ w: 12, h: 7 }, Kit.dayNo()); view(); light(); }
+function editor() {
+  const s = store.get('edit', null) || newMade(6, 5); s.sw = s.w - 4; s.sh = s.h - 3; let from = null, moved = false;
+  const at = p => { const x = Math.floor(p.x / 100), y = Math.floor(p.y / 100); return x >= 0 && y >= 0 && x < s.w && y < s.h ? y * s.w + x : null; }, ok = p => Math.abs(p.x % 100 - 50) < 38 && Math.abs(p.y % 100 - 50) < 38;
+  const open = () => Kit.editor({ title: '✏️ Créer un niveau', help: 'Glisse d\'une case à l\'autre pour tirer un câble, repasse dessus pour l\'enlever. Touche une case pour y poser le serveur. Un poste apparaît à chaque bout de câble.', w: s.w * 100, h: s.h * 100, state: s,
+    opts: [['sw', 'Largeur', [4, 5, 6, 7, 8, 9]], ['sh', 'Hauteur', [3, 4, 5, 6, 7]], ['fix', '🔩 Cases vissées', ['aucune', 'peu', 'moyen', 'beaucoup']], ['burnt', '🔥 Switchs grillés', [0, 1, 2, 3]]],
+    svg: () => { const m = madeGrid(s); let o = ''; m.forEach((v, i) => { const x = i % s.w * 100 + 50, y = Math.floor(i / s.w) * 100 + 50; o += `<rect x="${x - 47}" y="${y - 47}" width="94" height="94" rx="12" fill="#17304a"/>`; for (const [dx, dy, a] of DIR) if (v & a) o += `<line x1="${x}" y1="${y}" x2="${x + dx * 50}" y2="${y + dy * 50}" stroke="#3df0d4" stroke-width="11" stroke-linecap="round"/>`; o += i === s.srv ? `<text x="${x}" y="${y + 17}" font-size="50" text-anchor="middle">🗄️</text>` : bits(v) === 1 ? `<text x="${x}" y="${y + 15}" font-size="44" text-anchor="middle">🖥️</text>` : bits(v) > 2 ? `<rect x="${x - 21}" y="${y - 13}" width="42" height="26" rx="5" fill="#2f7f9c" stroke="#8bdcf2" stroke-width="3"/>` : ''; }); return o; },
+    down: p => { from = at(p); moved = false; }, move: p => { const n = at(p); if (from === null || n === null || n === from || !ok(p)) return; const d = Math.abs(n - from), k = Math.min(n, from); if (d === 1 && Math.floor(n / s.w) === Math.floor(from / s.w)) s.right[k] ^= 1; else if (d === s.w) s.down[k] ^= 1; else { from = n; return; } moved = true; from = n; s.best = 0; }, up: () => { if (!moved && from !== null) { s.srv = from; s.best = 0; } from = null; },
+    change: (_, k) => { s.best = 0; if (k === 'sw' || k === 'sh') { const w = s.sw + 4, h = s.sh + 3, r = new Array(w * h).fill(0), d = r.slice(); for (let y = 0; y < Math.min(h, s.h); y++) for (let x = 0; x < Math.min(w, s.w); x++) { r[y * w + x] = x < w - 1 ? s.right[y * s.w + x] : 0; d[y * w + x] = y < h - 1 ? s.down[y * s.w + x] : 0; } const X = Math.min(w - 1, s.srv % s.w), Y = Math.min(h - 1, Math.floor(s.srv / s.w)); Object.assign(s, { w, h, right: r, down: d, srv: Y * w + X }); setTimeout(open); } },
+    error: madeError, play: playMade, code: q => Codes.save('PE', q, true), random: () => randomMade(s) });
+  if (!s.right.some(Boolean)) randomMade(s); open();
+}
 
 // ─── Menus ───
 function showMenu() {
   mode = 'menu'; game = null; $('#hud').style.display = $('#tool').style.display = 'none'; const done = n => store.get('s' + n, 0); let next = 0; while (next < LEVELS - 1 && done(next)) next++;
   const today = Kit.day(), db = store.get('d_' + today, 0), tot = Array.from({ length: LEVELS }, (_, i) => done(i)).reduce((a, b) => a + b, 0);
   const p = Kit.panel(`<h1>🔌 Panne réseau</h1><p>Le réseau est en vrac. Fais tourner les câbles pour relier tous les postes au serveur, avant que le téléphone ne sonne.</p>
-    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${next + 1}</button><button data-a="duty">📟 Astreinte${store.get('duty', 0) ? ` · ${store.get('duty', 0)} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>
+    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${next + 1}</button><button data-a="duty">📟 Astreinte${store.get('duty', 0) ? ` · ${store.get('duty', 0)} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button><button data-a="edit">✏️ Créer</button></div>
     <h3>Niveaux <span class="stars">★ ${tot} / ${LEVELS * 3}</span></h3><div class="lv">${Array.from({ length: LEVELS }, (_, i) => `<button data-n="${i}" class="${i === next ? 'next' : ''}" ${i > next ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(done(i))}</span></button>`).join('')}</div>${Kit.foot()}`, 'wide');
-  p.querySelector('[data-a=play]').onclick = () => startLevel(next); p.querySelector('[data-a=duty]').onclick = startDuty; p.querySelector('[data-a=day]').onclick = () => startLevel(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi');
+  p.querySelector('[data-a=play]').onclick = () => startLevel(next); p.querySelector('[data-a=duty]').onclick = startDuty; p.querySelector('[data-a=day]').onclick = () => startLevel(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelector('[data-a=edit]').onclick = editor;
   p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => startLevel(+b.dataset.n); }); Kit.bindFoot(p);
   port = innerHeight > innerWidth; generate({ w: 12, h: 7 }, Kit.dayNo()); view(); light();
 }

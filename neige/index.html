@@ -21,12 +21,12 @@
 <body>
 <div id="hud" class="k-glass"></div><canvas id="map" width="150" height="120"></canvas><button id="salt">🧂<br>SEL</button>
 <div class="k-tool" id="tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son (S)">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
-<script src="kit.js"></script>
-<script src="codes.js"></script>
-<script src="plus.js"></script>
+<script src="kit.js?v=2026.12.004"></script>
+<script src="codes.js?v=2026.12.004"></script>
+<script src="plus.js?v=2026.12.004"></script>
 <script>
 'use strict';
-const GAME_VERSION = '2026.12.003';
+const GAME_VERSION = '2026.12.004';
 const $ = s => document.querySelector(s), TAU = Math.PI * 2, { store, sound: S } = Kit, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let mode = 'menu';   // menu | play | pause | over
 Kit.init({ id: 'neige', name: 'Chasse-neige', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
@@ -49,8 +49,9 @@ function build(cfg, seed) {
   G = { cfg, xs, ys, W, H, nx, ny, r, edges: [], snow: new Float32Array(nx * ny), salt: new Float32Array(nx * ny), road: new Uint8Array(nx * ny), blocks: [], cars: [], parked: [], poi: [], lamps: [] };
   const id = (i, j) => j * (cfg.c + 1) + i;
   for (let j = 0; j <= cfg.r; j++) for (let i = 0; i <= cfg.c; i++) { if (i < cfg.c) G.edges.push({ a: [i, j], b: [i + 1, j] }); if (j < cfg.r) G.edges.push({ a: [i, j], b: [i, j + 1] }); }
+  G.edges.forEach((e, i) => { e.n = i; });
   // quelques rues en moins (au milieu seulement) : la ville reste d'un seul tenant
-  const inner = G.edges.filter(e => e.a[0] === e.b[0] ? e.a[0] > 0 && e.a[0] < cfg.c : e.a[1] > 0 && e.a[1] < cfg.r), cut = Math.floor(inner.length * .22);
+  const inner = G.edges.filter(e => e.a[0] === e.b[0] ? e.a[0] > 0 && e.a[0] < cfg.c : e.a[1] > 0 && e.a[1] < cfg.r), cut = cfg.cutE ? 0 : Math.floor(inner.length * .22); if (cfg.cutE) for (const e of G.edges) e.cut = cfg.cutE.includes(e.n);
   for (let n = 0; n < cut; n++) { const e = inner.splice(Math.floor(r() * inner.length), 1)[0]; if (!e) break; const deg = p => G.edges.filter(q => !q.cut && (id(...q.a) === p || id(...q.b) === p)).length; if (deg(id(...e.a)) > 2 && deg(id(...e.b)) > 2) e.cut = true; }
   G.edges = G.edges.filter(e => !e.cut);
   for (const e of G.edges) {
@@ -65,8 +66,8 @@ function build(cfg, seed) {
   for (let j = 1; j < cfg.r; j++) for (let i = 0; i < cfg.c; i++) if (!has([i, j], [i + 1, j])) G.blocks.push({ x: xs[i] + RW / 2, y: ys[j] - RW / 2, w: xs[i + 1] - xs[i] - RW, h: RW, link: 1 });
   // dépôt au coin, lieux prioritaires au bord des rues, voitures garées
   G.depot = { x: xs[0], y: ys[cfg.r] }; for (const k of near(G.depot.x, G.depot.y, 60)) G.snow[k] = 0;
-  const cand = G.edges.filter(e => Math.hypot((e.x0 + e.x1) / 2 - G.depot.x, (e.y0 + e.y1) / 2 - G.depot.y) > 330 || G.edges.length < 9);
-  for (let i = 0; i < cfg.poi && cand.length; i++) { const e = cand.splice(Math.floor(r() * cand.length), 1)[0], s = e.v ? (e.a[0] === cfg.c ? -1 : e.a[0] === 0 ? 1 : r() < .5 ? -1 : 1) : (e.a[1] === cfg.r ? -1 : e.a[1] === 0 ? 1 : r() < .5 ? -1 : 1), mx = (e.x0 + e.x1) / 2, my = (e.y0 + e.y1) / 2; G.poi.push({ e, icon: POI[i][0], name: POI[i][1], x: e.v ? mx + s * (RW / 2 + 42) : mx, y: e.v ? my : my + s * (RW / 2 + 42), ok: false }); }
+  const cand = cfg.poiE ? cfg.poiE.map(n => G.edges.find(e => e.n === n)).filter(Boolean).reverse() : G.edges.filter(e => Math.hypot((e.x0 + e.x1) / 2 - G.depot.x, (e.y0 + e.y1) / 2 - G.depot.y) > 330 || G.edges.length < 9);
+  for (let i = 0; i < cfg.poi && cand.length; i++) { const e = cfg.poiE ? cand.pop() : cand.splice(Math.floor(r() * cand.length), 1)[0], s = e.v ? (e.a[0] === cfg.c ? -1 : e.a[0] === 0 ? 1 : r() < .5 ? -1 : 1) : (e.a[1] === cfg.r ? -1 : e.a[1] === 0 ? 1 : r() < .5 ? -1 : 1), mx = (e.x0 + e.x1) / 2, my = (e.y0 + e.y1) / 2; G.poi.push({ e, icon: POI[i][0], name: POI[i][1], x: e.v ? mx + s * (RW / 2 + 42) : mx, y: e.v ? my : my + s * (RW / 2 + 42), ok: false }); }
   for (const e of G.edges) { const n = r() < .45 ? 1 : 0; for (let i = 0; i < n; i++) { const t = R(.3, .7), s = r() < .5 ? -1 : 1; G.parked.push({ x: e.v ? e.x0 + s * 37 : e.x0 + e.len * t, y: e.v ? e.y0 + e.len * t : e.y0 + s * 37, h: e.v ? Math.PI / 2 : 0, col: ['#c0392b', '#2d6fb5', '#e8c547', '#6d7a88', '#3a8f5c'][Math.floor(r() * 5)], hit: 0 }); }
     for (let d = 70; d < e.len - 40; d += 130) G.lamps.push(e.v ? [e.x0 - 56, e.y0 + d] : [e.x0 + d, e.y0 - 56]); }
   for (let i = 0; i < cfg.cars; i++) { const e = G.edges[Math.floor(r() * G.edges.length)], f = r() < .5; G.cars.push({ e, f, t: r() * e.len, v: 0, col: ['#e8eef5', '#b33a3a', '#3f7fc4', '#33404f', '#d9a441'][i % 5], bus: i % 6 === 5, hit: 0, x: 0, y: 0, h: 0 }); }
@@ -96,9 +97,9 @@ function paintCity(r) {
 
 // ─── Partie ───
 function start(n, day) {
-  const cfg = day ? { ...LEVELS[3 + Kit.dayNo(day) % 6], name: 'Défi du jour' } : LEVELS[n]; build(cfg, day ? Kit.dayNo(day) * 41 + 3 : 500 + n * 37);
+  const made = n === 'perso' ? store.get('made', null) : null, cfg = made ? madeCfg(made) : day ? { ...LEVELS[3 + Kit.dayNo(day) % 6], name: 'Défi du jour' } : LEVELS[n]; build(cfg, made ? made.seed * 53 + 9 : day ? Kit.dayNo(day) * 41 + 3 : 500 + n * 37);
   const lim = Math.round(G.total * C * C * cfg.goal / BLADE / 178 * (n > 1 || day ? 1.6 : 1.8) + 28);
-  truck = { x: G.depot.x, y: G.depot.y, h: -Math.PI / 2, v: 0, fuel: 1, salt: 1, turn: 0, tow: 0 }; game = { n, day, cfg, t: lim, lim, pct: 0, bonus: 0, dmg: 0, pc: 0 };
+  truck = { x: G.depot.x, y: G.depot.y, h: -Math.PI / 2, v: 0, fuel: 1, salt: 1, turn: 0, tow: 0 }; game = { n, day, made, cfg, t: lim, lim, pct: 0, bonus: 0, dmg: 0, pc: 0 };
   puffs = []; salting = false; aim = null; keys = {}; mode = 'play'; Kit.close(); for (const q of ['#hud', '#tool', '#map']) $(q).style.display = q === '#tool' ? 'flex' : 'block'; $('#salt').style.display = 'block'; const s = 150 / Math.max(G.W, G.H * 1.2); $('#map').width = G.W * s; $('#map').height = G.H * s; hud();
   Kit.toast(n === 0 && !day ? (matchMedia('(pointer:coarse)').matches ? 'Pose le doigt et glisse pour conduire' : 'Flèches pour conduire, espace pour saler') + '. Dégage les rues avant 8 h !' : `${cfg.name} : dégage ${Math.round(cfg.goal * 100)} % des rues avant 8 h`, 4500);
 }
@@ -152,9 +153,10 @@ function traffic(c, dt) {
 }
 function finish(ok) {
   mode = 'over'; for (const q in L) L[q].gain(0); const g0 = game, left = Math.max(0, g0.t), score = Math.max(0, Math.round((ok ? 1000 + left * 20 : 0) + g0.pct * 1000 + g0.bonus - g0.dmg * 100)), stars = !ok ? 0 : left > g0.lim * .25 && !g0.dmg ? 3 : left > g0.lim * .1 ? 2 : 1; (ok ? S.win : S.lose)();
+  if (g0.made && ok) Plus.add('create');
   const rec = g0.day ? 'd_' + g0.day : 'b' + g0.n, best = score > store.get(rec, 0); if (best) store.set(rec, score); if (!g0.day && stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); const next = ok && !g0.day && g0.n + 1 < LEVELS.length;
   { const l = LEVELS.map((_, i) => store.get('s' + i, 0)); Plus.max('towns', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); Plus.max('score', score); if (ok) { Plus.add('win'); Plus.max('early', left); if (!g0.dmg) Plus.add('clean'); if (!g0.day && g0.n === 9) Plus.add('big'); } else Plus.add('late'); }
-  const p = Kit.panel(`<h2>${ok ? '☀️ La ville peut se réveiller !' : '🕗 8 heures : trop tard, tout est bloqué'}</h2><p>${Math.floor(g0.pct * 100)} % des rues dégagées${ok ? `, ${Math.ceil(left)} s d'avance` : ` (il en fallait ${Math.round(g0.cfg.goal * 100)} %${G.poi.some(q => !q.ok) ? ' et tous les accès prioritaires' : ''})`}${g0.dmg ? `, ${g0.dmg} accrochage${g0.dmg > 1 ? 's' : ''}` : ''}.</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${score}</b> points ${best && score ? '· 🏆 record !' : ''}</p>${score ? Kit.publishHtml() : ''}${ok && !g0.day ? Codes.chip(Codes.save('NG', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Ville suivante</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+  const p = Kit.panel(`<h2>${ok ? '☀️ La ville peut se réveiller !' : '🕗 8 heures : trop tard, tout est bloqué'}</h2><p>${Math.floor(g0.pct * 100)} % des rues dégagées${ok ? `, ${Math.ceil(left)} s d'avance` : ` (il en fallait ${Math.round(g0.cfg.goal * 100)} %${G.poi.some(q => !q.ok) ? ' et tous les accès prioritaires' : ''})`}${g0.dmg ? `, ${g0.dmg} accrochage${g0.dmg > 1 ? 's' : ''}` : ''}.</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${score}</b> points ${best && score && !g0.made ? '· 🏆 record !' : ''}</p>${g0.made ? `<p style="color:#fff">${g0.made.best ? score > g0.made.best ? `🏆 Record battu : il était de ${g0.made.best} points !` : `Le record à battre est de ${g0.made.best} points.` : ''}</p>${ok ? Codes.share(Codes.code('NE', { ...g0.made, best: Math.max(score, g0.made.best) }), '✏️ Défie quelqu\'un dans cette ville') : ''}` : score ? Kit.publishHtml() : ''}${ok && !g0.day && !g0.made ? Codes.chip(Codes.save('NG', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Ville suivante</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
   if (next) p.querySelector('[data-a=next]').onclick = () => start(g0.n + 1); p.querySelector('[data-a=again]').onclick = () => start(g0.n, g0.day); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, g0.day ? 'defi' : 'ville' + (g0.n + 1), score, g0.day);
 }
 const starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
@@ -224,15 +226,39 @@ Codes.init({ key: 'neige_codes', kinds: { NG: {
   enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS.length }, () => r(4)), now: codeNow,
   label: l => { const n = l.filter(Boolean).length; return `${n} ville${n > 1 ? 's' : ''} sur ${LEVELS.length}, ${l.reduce((a, b) => a + b, 0)} ★`; },
   apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+}, NE: {   // ville créée : taille, réglages, record, lieux (numéros de rue), puis un bit par rue supprimée
+  enc: s => [[s.c - 2, 5], [s.r - 2, 3], [s.fall, 4], [s.cars, 4], [s.ice, 2], [s.seed, 256], [s.best || 0, 20000], [s.poi.length, 6], ...s.poi.map(n => [n, 64]), ...streets(s).map((_, i) => [s.cut.includes(i) ? 1 : 0, 2])],
+  dec: r => { const s = { c: r(5) + 2, r: r(3) + 2, fall: r(4), cars: r(4), ice: r(2), seed: r(256), best: r(20000) }; s.poi = Array.from({ length: r(6) }, () => r(64)); s.cut = streets(s).map((_, i) => r(2) ? i : -1).filter(i => i >= 0); return s; },
+  label: s => `Ville créée, ${s.c} × ${s.r} pâtés de maisons${s.best ? `, record ${s.best} points` : ''}`, apply: s => { if (madeError(s)) { Kit.toast('Cette ville n\'est pas jouable'); showMenu(); } else playMade(s); },
 } } });
+
+// ─── Créer une ville ───
+function streets(s) { const l = []; for (let j = 0; j <= s.r; j++) for (let i = 0; i <= s.c; i++) { if (i < s.c) l.push([i, j, i + 1, j]); if (j < s.r) l.push([i, j, i, j + 1]); } return l; }   // même ordre que build()
+const inner = (s, [a, b, c]) => a === c ? a > 0 && a < s.c : b > 0 && b < s.r;
+const madeCfg = s => ({ name: 'Ville créée', c: s.c, r: s.r, goal: .7, poi: s.poi.length, poiE: s.poi, cutE: s.cut, fall: [0, .0016, .0028, .0042][s.fall], cars: [2, 6, 12, 18][s.cars], ice: !!s.ice });
+function madeError(s) {
+  const l = streets(s), k = (a, b) => b * 20 + a, seen = new Set([0]), st = [0]; if (s.cut.some(i => !l[i] || !inner(s, l[i])) || s.poi.some(i => !l[i] || s.cut.includes(i))) return 'Ville impossible.';
+  while (st.length) { const n = st.pop(); l.forEach(([a, b, c, d], i) => { if (s.cut.includes(i)) return; for (const [x, y] of [[k(a, b), k(c, d)], [k(c, d), k(a, b)]]) if (x === n && !seen.has(y)) { seen.add(y); st.push(y); } }); }
+  return seen.size < (s.c + 1) * (s.r + 1) ? 'Un carrefour n\'est plus relié au reste de la ville.' : s.poi.length ? '' : 'Place au moins un lieu prioritaire.';
+}
+function playMade(s) { store.set('made', s); start('perso'); Kit.toast(s.best ? `✏️ Record à battre : ${s.best} points` : '✏️ Ta ville', 2600); }
+function editor() {
+  const s = store.get('edit', null) || { c: 3, r: 3, fall: 1, cars: 1, ice: 0, seed: Math.floor(Math.random() * 256), best: 0, poi: [1, 12], cut: [] }; Object.assign(s, { sc: s.c - 2, sr: s.r - 2, tool: 0 });
+  const X = i => 90 + i * 180, Y = j => 80 + j * 150, open = () => Kit.editor({ title: '✏️ Créer une ville', help: 'Choisis l\'outil, puis touche une rue : pour l\'enlever ou la remettre (sauf le tour de la ville), ou pour y placer un lieu prioritaire, cinq au plus. Le dépôt ⛽ reste en bas à gauche.', w: s.c * 180 + 180, h: s.r * 150 + 160, state: s,
+    opts: [['tool', '🛠️ Outil', ['rues', 'lieux prioritaires']], ['sc', 'Largeur', [2, 3, 4, 5, 6]], ['sr', 'Hauteur', [2, 3, 4]], ['fall', '❄️ Neige qui tombe', ['non', 'un peu', 'beaucoup', 'tempête']], ['cars', '🚗 Voitures', ['rares', 'quelques-unes', 'nombreuses', 'bouchons']], ['ice', 'Verglas', ['non', 'oui']]],
+    svg: () => streets(s).map((e, i) => `<line x1="${X(e[0])}" y1="${Y(e[1])}" x2="${X(e[2])}" y2="${Y(e[3])}" stroke="${s.cut.includes(i) ? '#22344f' : '#dfe8f2'}" stroke-width="${s.cut.includes(i) ? 5 : 26}" stroke-linecap="round" ${s.cut.includes(i) ? 'stroke-dasharray="4 14"' : ''}/>`).join('') + s.poi.map((n, i) => { const e = streets(s)[n]; return `<circle cx="${(X(e[0]) + X(e[2])) / 2}" cy="${(Y(e[1]) + Y(e[3])) / 2}" r="33" fill="#fff" stroke="#e0503a" stroke-width="5"/><text x="${(X(e[0]) + X(e[2])) / 2}" y="${(Y(e[1]) + Y(e[3])) / 2 + 14}" font-size="40" text-anchor="middle">${POI[i][0]}</text>`; }).join('') + `<text x="${X(0)}" y="${Y(s.r) + 16}" font-size="46" text-anchor="middle">⛽</text>`,
+    down: p => { let b = 48, k = -1; streets(s).forEach((e, i) => { const x0 = X(e[0]), y0 = Y(e[1]), x1 = X(e[2]), y1 = Y(e[3]), t = clamp(((p.x - x0) * (x1 - x0) + (p.y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), .15, .85), d = Math.hypot(x0 + (x1 - x0) * t - p.x, y0 + (y1 - y0) * t - p.y); if (d < b) { b = d; k = i; } }); if (k < 0) return; s.best = 0; const flip = l => { const i = l.indexOf(k); if (i >= 0) l.splice(i, 1); else l.push(k); }; if (s.tool) { if (s.cut.includes(k)) return; if (s.poi.includes(k) || s.poi.length < 5) flip(s.poi); } else if (inner(s, streets(s)[k])) { flip(s.cut); s.poi = s.poi.filter(n => n !== k); } },
+    change: (_, k) => { s.best = 0; if (k === 'sc' || k === 'sr') { s.c = s.sc + 2; s.r = s.sr + 2; s.cut = []; s.poi = [1, streets(s).length - 2]; setTimeout(open); } },
+    error: madeError, play: q => playMade({ ...q }), code: q => Codes.save('NE', q, true) }); open();
+}
 
 // ─── Menus ───
 function showMenu() {
   mode = 'menu'; for (const q of ['#hud', '#tool', '#map', '#salt']) $(q).style.display = 'none'; $('#salt').classList.remove('on'); const s = n => store.get('s' + n, 0); let next = 0; while (next < LEVELS.length - 1 && s(next)) next++; const today = Kit.day(), db = store.get('d_' + today, 0);
   const p = Kit.panel(`<h1>🚜 Chasse-neige</h1><p>Il est 5 h 30 et la ville est sous la neige. Dégage les rues avant 8 h, les accès prioritaires 🏥 🏫 en tête. Le sel empêche la neige de revenir ; carburant et sel se rechargent au dépôt ⛽.</p>
-    <div class="k-btns"><button class="main" data-a="play">▶ ${LEVELS[next].name}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>
+    <div class="k-btns"><button class="main" data-a="play">▶ ${LEVELS[next].name}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button><button data-a="edit">✏️ Créer</button></div>
     <div class="lv">${LEVELS.map((l, i) => `<button data-n="${i}" class="${i === next ? 'next' : ''}" ${i > next ? 'disabled' : ''}>${i + 1}. ${l.name}<small><span class="stars">${starHtml(s(i))}</span> ${store.get('b' + i, 0) || ''}</small></button>`).join('')}</div>${Kit.foot()}`, 'wide');
-  p.querySelector('[data-a=play]').onclick = () => start(next); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n); }); Kit.bindFoot(p);
+  p.querySelector('[data-a=play]').onclick = () => start(next); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelector('[data-a=edit]').onclick = editor; p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n); }); Kit.bindFoot(p);
   truck = null; build(LEVELS[7], Kit.dayNo()); for (const e of G.edges) if (Math.random() < .45) for (const k of e.cells) { const o = e.v ? k % G.nx * C - e.x0 : Math.floor(k / G.nx) * C - e.y0; if (o < 26) G.snow[k] = 0; } cam.x = G.W / 2; cam.y = G.H / 2;
 }
 function tops(b) { const p = Kit.panel(`<h2>🏆 Classement</h2><select style="padding:8px;border-radius:9px;background:#1b2740;border:1px solid #3a4a68"><option value="defi">📅 Défi du jour</option>${LEVELS.map((l, i) => `<option value="ville${i + 1}">${i + 1}. ${l.name}</option>`).join('')}</select><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`), s = p.querySelector('select'); s.value = b; s.onchange = () => tops(s.value); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }

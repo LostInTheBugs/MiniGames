@@ -2,7 +2,7 @@
 
 Air traffic control game: draw the route of each aircraft down to its runway, without a collision.
 
-Part of the [MiniGames](../README.md) collection. Current version: **2026.12.003** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=tour&expanded=true). Play: https://games.cloudfr.net/tour/
+Part of the [MiniGames](../README.md) collection. Current version: **2026.12.004** — [releases](https://github.com/LostInTheBugs/MiniGames/releases?q=tour&expanded=true). Play: https://games.cloudfr.net/tour/
 
 ![preview](preview.png)
 
@@ -36,6 +36,10 @@ The leaderboard uses the Firefighter relay at `/firefighter/ws/scores` on the sa
 ## Release notes
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+## Level editor
+
+The « ✏️ Créer » button opens an editor. A made level is a code (or a link holding it) that contains the whole level and the record to beat; it is stored nowhere else.
 
 ## Resume codes
 
