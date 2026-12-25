@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>Salle serveur</title>
+<style>
+  :root { --a: #2f8df5; --b: #19c2a0; }
+  #hud { position: fixed; left: 10px; top: 10px; display: none; gap: 16px; padding: 8px 14px; z-index: 9; pointer-events: none; font-weight: 700; flex-wrap: wrap; max-width: calc(100vw - 170px); } #hud small { font-weight: 400; color: #a9b8cf; }
+  .stars { color: #ffd166; letter-spacing: 1px; } .stars u { color: rgba(255,255,255,.2); text-decoration: none; }
+  .lv { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; margin: 10px 0; } .lv button { padding: 8px 4px !important; } .lv button span { display: block; font-size: .8em; } .lv .next { outline: 2px solid var(--a); }
+</style>
+</head>
+<body>
+<div id="hud" class="k-glass"></div><div id="tool" class="k-tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
+<script src="kit.js?v=2026.12.001"></script>
+<script src="codes.js?v=2026.12.001"></script>
+<script src="plus.js?v=2026.12.001"></script>
+<script>
+'use strict';
+const GAME_VERSION = '2026.12.001';
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), { store, sound: S } = Kit;
+let mode = 'menu';   // menu | play | pause | over
+Kit.init({ id: 'serveurs', name: 'Salle serveur', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
+const starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
+
+// ─── Niveaux ───
+const LEVELS = Array.from({ length: 15 }, (_, n) => ({ racks: Math.min(10, 4 + Math.floor(n / 2)), time: 90 + n * 5, gap: Math.max(2.7, 7.2 - n * .33), kinds: ['cable', 'disk', 'down', 'clim', 'peak', 'hot'].slice(0, n + 1) }));
+const TIPS = ['🔌 Un câble débranché ? Prends un câble en bas, puis touche la baie en panne', '💾 Nouveau : les disques qui lâchent', '⚡ Nouveau : les plantages. Rien à apporter, il suffit de redémarrer', '❄️ Nouveau : la clim peut tomber en panne. Apporte la clé 🔧', '📈 Nouveau : les pics de trafic font chauffer les baies', '🔥 Une baie trop chaude prend feu : extincteur 🧯, et vite'];
+const NEED = { cable: '🔌', disk: '💾', fire: '🧯', clim: '🔧', down: '' }, WORK = { cable: 1, disk: 1.4, fire: 1.2, clim: 1.8, down: 1.9 }, BINS = ['🔌', '💾', '🔧', '🧯'];
+let W = 1200, H = 800, sc = 1, ox = 0, oy = 0, port = false, racks = [], clims = [], bins = [], tech = null, game = null, rnd = Math.random, fx = [], t0 = 0, queue = [];
+function layout(n) {
+  port = innerHeight > innerWidth * 1.05; const cols = port ? 3 : 5, X = i => port ? 140 + i * 240 : 220 + i * 190, rows = port ? 4 : 2; W = port ? 760 : 1200; H = port ? 1260 : 800;
+  racks = Array.from({ length: n }, (_, i) => { const r = Math.floor(i / cols); return { type: 'rack', i, col: i % cols, row: r, x: X(i % cols), y: 300 + r * 235, lane: 340 + r * 235, temp: 40, load: .5 + rnd() * .4, bad: null, age: 0, led: Math.floor(rnd() * 99) }; });
+  clims = [0, 1].map(i => ({ type: 'clim', x: port ? 190 + i * 380 : 330 + i * 540, y: 62, lane: 118, bad: null, age: 0 })); const by = H - 48; bins = BINS.map((b, i) => ({ type: 'bin', item: b, x: port ? 110 + i * 180 : 315 + i * 190, y: by, lane: H - 118 }));
+  tech = { x: bins[1].x, y: H - 118, hand: '', go: null, path: [], work: 0, dir: 1, walk: 0 }; queue = []; fx = [];
+  tech.gaps = port ? [20, 260, 500, 735] : [70, 315, 505, 695, 885, 1140]; void rows;
+}
+function start(n, day) {
+  const cfg = n === 'nuit' ? { racks: 8, time: Infinity, gap: 5.6, kinds: LEVELS[14].kinds } : day ? { ...LEVELS[8], racks: 8 } : LEVELS[n]; rnd = day ? Kit.rng(Kit.dayNo(day) * 71 + 5) : Math.random; layout(cfg.racks);
+  game = { n, day, cfg, t: 0, sla: 100, score: 0, next: 2.5, fixed: 0, peak: 0, fires: 0 }; mode = 'play'; Kit.close(); $('#hud').style.display = $('#tool').style.display = 'flex'; hud(); fit();
+  Kit.toast(day ? '📅 Défi du jour : la même nuit pour tout le monde' : n === 'nuit' ? '🌙 Garde de nuit : tiens le plus longtemps possible' : TIPS[n] || `Niveau ${n + 1} : ${cfg.racks} baies, ${cfg.time} secondes`, 5200);
+}
+const again = () => start(game.n, game.day), all = () => [...racks, ...clims];
+function hud() { const g0 = game, left = g0.cfg.time - g0.t; $('#hud').innerHTML = `<div><small>Disponibilité</small> <b style="color:${g0.sla > 65 ? '#7dffb0' : g0.sla > 35 ? '#ffd166' : '#ff7b6b'}">${Math.ceil(g0.sla)} %</b></div><div><small>${isFinite(left) ? 'Reste' : 'Tenu'}</small> ${Math.ceil(isFinite(left) ? left : g0.t)} s</div><div><small>Points</small> <b>${Math.floor(g0.score)}</b></div>${g0.peak > 0 ? '<div>📈 Pic de trafic</div>' : ''}`; }
+
+// ─── Pannes ───
+function breakIt(o, kind) { o.bad = kind; o.age = 0; S.tone(kind === 'fire' ? 700 : 480, 0, .12, .16, 'square'); S.tone(kind === 'fire' ? 900 : 360, .14, .16, .16, 'square'); }
+function event() {
+  const k = game.cfg.kinds, f = k.filter(q => q !== 'hot'), kind = f[Math.floor(rnd() * f.length)], q = rnd();
+  if (kind === 'peak') { if (game.peak <= 0) { game.peak = 14; Kit.toast('📈 Pic de trafic : ça va chauffer', 1600); } return; }
+  if (kind === 'clim') { const l = clims.filter(c => !c.bad); if (l.length === 2) breakIt(l[Math.floor(q * l.length)], 'clim'); return; }
+  const l = racks.filter(r => !r.bad && !r.dead); if (l.length) breakIt(l[Math.floor(q * l.length)], kind);
+}
+function step(dt) {
+  t0 += dt; for (const f of fx) f.t += dt; fx = fx.filter(f => f.t < 1);
+  if (mode !== 'play') return; const g0 = game; g0.t += dt; if (g0.t >= g0.cfg.time) return finish(true);
+  if ((g0.next -= dt) <= 0) { const k = g0.cfg.time === Infinity || g0.day ? Math.max(.42, 1 - g0.t / 260) : 1; g0.next = g0.cfg.gap * k * (.65 + rnd() * .7); event(); }
+  if (g0.peak > 0) g0.peak -= dt; const cold = clims.filter(c => !c.bad).length; let out = 0;
+  for (const c of clims) if (c.bad) c.age += dt;
+  for (const r of racks) {
+    if (r.dead) { out += 1; r.temp += (30 - r.temp) * dt * .2; continue; } const load = r.load * (g0.peak > 0 ? 1.45 : 1) * (r.bad === 'down' ? .2 : 1), eq = 30 + load * 34 + (2 - cold) * 38; r.temp += (eq - r.temp) * dt * .085;
+    if (g0.cfg.kinds.includes('hot') && r.temp > 96 && r.bad !== 'fire' && rnd() < dt * .3) { breakIt(r, 'fire'); g0.fires++; Kit.toast('🔥 Une baie prend feu !', 1500); }
+    if (!r.bad) { g0.score += dt * 2; continue; } r.age += dt; out += r.bad === 'fire' ? 1.6 : 1; if (r.bad === 'disk' && r.age > 24) { r.bad = 'down'; r.age = 0; Kit.toast('💥 Le disque a fait planter la baie', 1300); }
+    if (r.bad === 'fire') { r.temp = Math.min(150, r.temp + dt * 12); if (r.age > 9 && !r.spread) { r.spread = true; const n = racks.find(q => !q.dead && q.bad !== 'fire' && q.row === r.row && Math.abs(q.col - r.col) === 1); if (n) breakIt(n, 'fire'); } if (r.age > 17) { r.dead = true; r.bad = null; S.hiss(0, 1, .5, 'lowpass', 900, 80); Kit.toast('☠️ Une baie est perdue', 1600); } }
+  }
+  g0.sla = Math.min(100, g0.sla - out * dt * (3.4 / racks.length) * (g0.cfg.time === Infinity ? 1.25 : 1) + (out ? 0 : dt * .8)); if (g0.sla <= 0) return finish(false); move(dt); if (Math.floor(g0.t * 5) !== Math.floor((g0.t - dt) * 5)) hud();
+}
+// ─── Technicien : il marche dans les allées et passe entre les baies ───
+function route(o) { const T = tech, p = [], tx = o.x; if (Math.abs(T.y - o.lane) > 2) { const g = tech.gaps.reduce((a, b) => Math.abs(b - T.x) + Math.abs(b - tx) < Math.abs(a - T.x) + Math.abs(a - tx) ? b : a); p.push([g, T.y], [g, o.lane]); } p.push([tx, o.lane]); T.path = p; }
+function order(o) { if (mode !== 'play' || !o) return; if (tech.go === o || queue.includes(o)) return; if (tech.go && queue.length < 3) queue.push(o); else if (!tech.go) { tech.go = o; route(o); } S.tone(620, 0, .05, .09, 'triangle'); }
+function move(dt) {
+  const T = tech; if (!T.go) { if (queue.length) { T.go = queue.shift(); route(T.go); } else return; }
+  if (T.path.length) { let d = 430 * dt; T.walk += dt * 11; while (d > 0 && T.path.length) { const [x, y] = T.path[0], l = Math.hypot(x - T.x, y - T.y); if (Math.abs(x - T.x) > 1) T.dir = Math.sign(x - T.x); if (l <= d) { T.x = x; T.y = y; T.path.shift(); d -= l; } else { T.x += (x - T.x) / l * d; T.y += (y - T.y) / l * d; d = 0; } } if (T.path.length) return; T.work = 0; }
+  const o = T.go; if (o.type === 'bin') { T.hand = o.item; S.tone(440, 0, .06, .12, 'triangle'); S.tone(660, .06, .08, .12, 'triangle'); T.go = null; return; }
+  if (!o.bad) { T.go = null; return; } if (NEED[o.bad] && NEED[o.bad] !== T.hand) { T.say = { icon: NEED[o.bad], t: 1.5 }; S.tone(170, 0, .16, .16, 'square'); T.go = null; queue = []; return; }
+  T.work += dt / WORK[o.bad]; if (Math.random() < dt * 9) S.hiss(0, .04, .1, 'highpass', 2500); if (T.work < 1) return;
+  const quick = o.age < 6; if (NEED[o.bad]) T.hand = ''; game.fixed++; const pts = quick ? 60 : 30; game.score += pts; fx.push({ x: o.x, y: o.y - 60, t: 0, txt: '+' + pts }); Plus.add('fix'); if (quick) Plus.add('quick'); if (o.bad === 'fire') { Plus.add('fire'); o.spread = false; o.temp = 60; } o.bad = null; o.age = 0; T.work = 0; T.go = null; S.tone(660, 0, .1, .14, 'triangle'); S.tone(990, .08, .16, .14, 'triangle');
+}
+function finish(ok) {
+  mode = 'over'; const g0 = game, night = g0.n === 'nuit'; g0.score += Math.max(0, g0.sla) * (night ? 0 : 5); const sc0 = Math.round(g0.score), stars = !ok ? 0 : g0.sla >= 88 ? 3 : g0.sla >= 60 ? 2 : 1, key = g0.day ? 'd_' + g0.day : 'b' + g0.n, rec = sc0 > store.get(key, 0); if (rec) store.set(key, sc0); (ok ? S.win : S.lose)();
+  if (!g0.day && !night && stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); if (night) { Plus.max('night', g0.t); Plus.add('watch'); } else { const l = LEVELS.map((_, i) => store.get('s' + i, 0)); Plus.max('done', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); if (ok && g0.sla > 99) Plus.add('perfect'); if (ok && !racks.some(r => r.dead) && racks.length >= 8) Plus.add('big'); } Plus.max('score', sc0);
+  const next = ok && !g0.day && !night && g0.n + 1 < LEVELS.length, p = Kit.panel(`<h2>${ok ? '☕ La relève arrive, tout tourne' : night ? '🌅 Fin de la garde' : '📞 Le directeur veut te voir…'}</h2><p>${g0.fixed} pannes réparées${night ? ` en ${Math.floor(g0.t / 60)} min ${Math.floor(g0.t % 60)} s` : `, disponibilité ${Math.max(0, Math.round(g0.sla))} %`}.</p>${g0.day || night ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${sc0}</b> points ${rec && sc0 ? '· 🏆 record !' : ''}</p>${g0.day || night ? Kit.publishHtml() : ''}${ok && !g0.day && !night ? Codes.chip(Codes.save('SV', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Niveau suivant</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+  if (next) p.querySelector('[data-a=next]').onclick = () => start(g0.n + 1); p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; if (g0.day || night) Kit.bindPublish(p, g0.day ? 'defi' : 'nuit', sc0, g0.day);
+}
+
+// ─── Dessin ───
+let dpr = 1; const { cv, g } = Kit.canvas((a, b, d) => { dpr = d; fit(); });
+function fit() { const top = 56; sc = Math.min(innerWidth / W, (innerHeight - top) / H); ox = (innerWidth - W * sc) / 2; oy = top + (innerHeight - top - H * sc) / 2; }
+const rr = (x, y, w, h, r, f) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, txt = (s, x, y, z, f) => { g.font = `${z}px sans-serif`; g.fillStyle = f || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); };
+function rack(r, t) {
+  const { x, y } = r, w = 104, h = 168, hot = clamp((r.temp - 55) / 45, 0, 1); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x + 8, y + 3, w * .6, 14, 0, 0, TAU); g.fill();
+  rr(x - w / 2 + 8, y - h - 10, w, h, 6, '#0d1420'); rr(x - w / 2, y - h, w, h, 6, r.dead ? '#1c1816' : '#263247'); rr(x - w / 2 + 7, y - h + 8, w - 14, h - 26, 4, '#0c131f');
+  for (let i = 0; i < 6; i++) { const b = y - h + 13 + i * 22; rr(x - w / 2 + 11, b, w - 22, 18, 3, r.dead ? '#2a2320' : '#33435c'); if (r.dead) continue; const on = r.bad !== 'down' && !(r.bad === 'cable' && i < 3); for (let q = 0; q < 4; q++) { g.fillStyle = !on ? '#3a2530' : r.bad === 'disk' && i === 2 ? (Math.sin(t * 10) > 0 ? '#ff4d3d' : '#5c1f1c') : Math.sin(t * (4 + q * 1.3) + i * 2 + r.led + q) > -.3 ? (q === 3 ? '#4fc3ff' : '#46ff9a') : '#1d3a37'; g.fillRect(x - w / 2 + 16 + q * 9, b + 7, 5, 4); } g.fillStyle = '#1a2536'; for (let q = 0; q < 5; q++) g.fillRect(x + 6 + q * 7, b + 5, 4, 8); }
+  if (!r.dead) { g.fillStyle = `rgba(255,70,20,${hot * .42})`; g.fillRect(x - w / 2, y - h, w, h); const v = clamp((r.temp - 25) / 75, 0, 1); rr(x - w / 2 + 8, y - 13, w - 16, 7, 3, '#0c131f'); rr(x - w / 2 + 8, y - 13, (w - 16) * v, 7, 3, v > .8 ? '#ff4d3d' : v > .55 ? '#ffb03a' : '#4fc3ff'); }
+  if (r.bad === 'cable') { g.strokeStyle = '#ffb03a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 26, y - h + 30); g.quadraticCurveTo(x - 40, y - 60, x - 22 + Math.sin(t * 3) * 5, y - 26); g.stroke(); }
+  if (r.bad === 'fire') for (let i = 0; i < 9; i++) { const u = (t * 1.3 + i / 9) % 1, a = Math.sin(i * 7 + t * 5) * 12; g.fillStyle = `rgba(255,${170 - u * 130},30,${.85 * (1 - u)})`; g.beginPath(); g.arc(x - 38 + i * 9.5 + a * u, y - h * .55 - u * 105, 19 * (1 - u * .6), 0, TAU); g.fill(); }
+  else if (r.temp > 84 || r.dead) for (let i = 0; i < 4; i++) { const u = (t * .5 + i / 4) % 1; g.fillStyle = `rgba(190,195,205,${.33 * (1 - u)})`; g.beginPath(); g.arc(x - 20 + i * 13 + Math.sin(t + i) * 6, y - h - u * 60, 8 + u * 18, 0, TAU); g.fill(); }
+}
+function bubble(o, t) {   // ce qu'il faut apporter, et depuis quand ça attend
+  if (!o.bad) return; const x = o.x + (o.type === 'clim' ? 100 : 44), y = o.type === 'clim' ? o.y + 6 : o.y - 176 + Math.sin(t * 5) * 3, late = clamp(o.age / 20, 0, 1), i = NEED[o.bad] || '⚡'; g.fillStyle = 'rgba(8,14,26,.92)'; g.beginPath(); g.arc(x, y, 29, 0, TAU); g.fill(); g.strokeStyle = late > .6 ? '#ff4d3d' : '#ffd166'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 29, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - late * .98)); g.stroke(); txt(i, x, y + 1, 29);
+}
+function person(T, t) {
+  const m = T.path.length ? Math.sin(T.walk) : 0, { x, y } = T; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 25, 25, 8, 0, 0, TAU); g.fill(); g.save(); g.translate(x, y); g.scale(T.dir, 1);
+  g.strokeStyle = '#22304a'; g.lineWidth = 11; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 6, -10); g.lineTo(s * 6 + m * s * 10, 20); g.stroke(); } rr(-17, -46, 34, 42, 11, '#2f8df5'); rr(-17, -20, 34, 6, 2, '#1d5fae'); g.strokeStyle = '#2f8df5'; g.lineWidth = 9; g.beginPath(); g.moveTo(-13, -36); g.lineTo(-20 - m * 5, -15); g.moveTo(13, -36); g.lineTo(23, T.work ? -40 + Math.sin(t * 22) * 6 : -20); g.stroke();
+  g.fillStyle = '#f1c7a3'; g.beginPath(); g.arc(1, -60, 15, 0, TAU); g.fill(); g.fillStyle = '#4b2f1d'; g.beginPath(); g.arc(-1, -65, 15, Math.PI * .95, Math.PI * 2.05); g.fill(); g.fillStyle = '#222'; g.beginPath(); g.arc(8, -60, 2, 0, TAU); g.fill(); g.restore(); if (T.hand) { g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(x + 27 * T.dir, y - 24, 19, 0, TAU); g.fill(); txt(T.hand, x + 27 * T.dir, y - 24, 26); }
+  if (T.work > 0 && T.go) { rr(x - 32, y - 98, 64, 10, 5, 'rgba(8,14,26,.9)'); rr(x - 30, y - 96, 60 * Math.min(1, T.work), 6, 3, '#7dffb0'); } if (T.say && T.say.t > 0) { rr(x - 47, y - 122, 94, 38, 12, '#fff'); txt('besoin ' + T.say.icon, x, y - 102, 17, '#222'); }
+}
+function draw(t, dt) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b111d'; g.fillRect(0, 0, innerWidth, innerHeight); if (!racks.length) return; g.save(); g.translate(ox, oy); g.scale(sc, sc);
+  rr(0, 0, W, H, 18, '#1b2536'); g.save(); g.beginPath(); g.roundRect(0, 0, W, H, 18); g.clip(); for (let y = 92, k = 0; y < H; y += 57, k++) for (let x = 0, q = 0; x < W; x += 57, q++) { g.fillStyle = (k + q) % 2 ? '#212d41' : '#1e293b'; g.fillRect(x, y, 57, 57); } g.fillStyle = '#121a28'; g.fillRect(0, 0, W, 92); g.fillStyle = '#2b3950'; g.fillRect(0, 88, W, 5);
+  const cold = clims.filter(c => !c.bad).length; for (const r of new Set(racks.map(q => q.y))) { g.fillStyle = `rgba(79,195,255,${.05 * cold})`; g.fillRect(0, r + 6, W, 62); }
+  for (const c of clims) { rr(c.x - 78, 14, 156, 58, 9, '#dfe7ef'); rr(c.x - 68, 46, 136, 18, 5, '#93a4b8'); for (let i = 0; i < 8; i++) { g.fillStyle = '#56677d'; g.fillRect(c.x - 62 + i * 16, 49, 10, 12); } g.fillStyle = c.bad ? '#ff4d3d' : '#46ff9a'; g.beginPath(); g.arc(c.x + 60, 28, 5, 0, TAU); g.fill(); txt(c.bad ? 'PANNE' : '18 °C', c.x - 20, 30, 17, '#31415a'); if (!c.bad) for (let i = 0; i < 7; i++) { const u = (t * .7 + i / 7) % 1; g.strokeStyle = `rgba(150,220,255,${.4 * (1 - u)})`; g.lineWidth = 3; g.beginPath(); g.moveTo(c.x - 54 + i * 18, 74 + u * 60); g.lineTo(c.x - 54 + i * 18 + Math.sin(t * 3 + i) * 4, 88 + u * 60); g.stroke(); } }
+  rr(bins[0].x - 90, H - 88, bins[3].x - bins[0].x + 180, 78, 12, '#2a2f3b'); for (const b of bins) { rr(b.x - 44, b.y - 32, 88, 62, 10, tech.hand === b.item ? '#3d6b52' : '#3b4458'); txt(b.item, b.x, b.y - 3, 40); }
+  const list = [...racks.map(r => [r.y, () => rack(r, t)]), [tech.y + 24, () => person(tech, t)]].sort((a, b) => a[0] - b[0]); for (const [, f] of list) f(); for (const o of all()) bubble(o, t);
+  [tech.go, ...queue].filter(Boolean).forEach((o, i) => { const y = o.type === 'rack' ? o.y + 20 : o.type === 'bin' ? o.y - 46 : o.y + 34; rr(o.x - 13, y - 13, 26, 26, 13, '#ffd166'); txt(i + 1, o.x, y + 1, 17, '#222'); }); if (tech.say) tech.say.t -= dt; for (const f of fx) { g.globalAlpha = 1 - f.t; txt(f.txt, f.x, f.y - 110 - f.t * 40, 30, '#7dffb0'); g.globalAlpha = 1; } g.restore(); g.restore();
+}
+let last = performance.now(); requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(now / 1000, dt); });
+cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; const x = (e.clientX - ox) / sc, y = (e.clientY - oy) / sc; let b = 1e9, o = null; for (const r of racks) if (!r.dead) { const d = Math.max(Math.abs(x - r.x) - 52, 0) + Math.max(r.y - 175 - y, y - r.y - 12, 0); if (d < b) { b = d; o = r; } } for (const c of [...clims, ...bins]) { const d = Math.max(Math.abs(x - c.x) - 60, 0) + Math.max(Math.abs(y - c.y) - 38, 0); if (d < b) { b = d; o = c; } } if (b < 45) order(o); });
+addEventListener('keydown', e => { if (mode === 'play' && '1234'.includes(e.key)) order(bins[+e.key - 1]); });
+
+// ─── Codes de reprise : les étoiles de chaque niveau (ajouter seulement à la fin) ───
+Plus.init({ id: 'serveurs', daily: () => start(0, Kit.day()) });
+const codeNow = () => { const l = Array.from({ length: LEVELS.length }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'serveurs_codes', kinds: { SV: {
+  enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS.length }, () => r(4)), now: codeNow,
+  label: l => `${l.filter(Boolean).length} niveaux sur ${LEVELS.length}, ${l.reduce((a, b) => a + b, 0)} ★`,
+  apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+} } });
+const nextLevel = () => { let n = 0; while (n < LEVELS.length - 1 && store.get('s' + n, 0)) n++; return n; };
+const levelGrid = () => { const x = nextLevel(); return `<div class="lv">${Array.from({ length: LEVELS.length }, (_, i) => `<button data-n="${i}" class="${i === x ? 'next' : ''}" ${i > x ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(store.get('s' + i, 0))}</span></button>`).join('')}</div>`; };
+const BOARDS = [['defi', '📅 Défi du jour'], ['nuit', '🌙 Garde de nuit']];
+function tops(b) { const p = Kit.panel(`<h2>🏆 Classement</h2><div class="k-btns" style="margin:0 0 8px">${BOARDS.map(([k, n]) => `<button data-b="${k}" class="${k === b ? 'main' : ''}">${n}</button>`).join('')}</div><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`); p.querySelectorAll('[data-b]').forEach(q => { q.onclick = () => tops(q.dataset.b); }); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; const p = Kit.panel('<h2>⏸ Pause</h2><div class="k-btns"><button class="main" data-a="go">▶ Reprendre</button><button data-a="again">↻ Recommencer</button><button data-a="menu">☰ Menu</button></div>'); p.querySelector('[data-a=go]').onclick = resume; p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; }
+function resume() { if (mode === 'pause') { mode = 'play'; Kit.close(); } }
+$('#tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.classList.contains('k-mute')) S.mute(!S.muted); else pause(); };
+addEventListener('keydown', e => { if (/INPUT|SELECT/.test((document.activeElement || {}).tagName)) return; const k = e.key.toLowerCase(); if (k === 'n') S.mute(!S.muted); else if (['p', 'escape', 'm'].includes(k)) mode === 'pause' ? (k === 'm' ? showMenu() : resume()) : pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+
+function showMenu() {
+  mode = 'menu'; $('#hud').style.display = $('#tool').style.display = 'none'; const n = nextLevel(), db = store.get('d_' + Kit.day(), 0), nb = store.get('bnuit', 0), p = Kit.panel(`<h1>🗄️ Salle serveur</h1><p>Câbles, disques, clim, surchauffe : tu es seul de garde. Prends la bonne pièce en bas, cours la poser, et garde les services en ligne.</p>
+    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${n + 1}</button><button data-a="nuit">🌙 Garde de nuit${nb ? ` · ${nb} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>${levelGrid()}${Kit.foot()}`, 'wide');
+  p.querySelector('[data-a=play]').onclick = () => start(n); p.querySelector('[data-a=nuit]').onclick = () => start('nuit'); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n); }); Kit.bindFoot(p); rnd = Kit.rng(4); layout(10); fit();
+}
+showMenu();
+window.__serveurs = { LEVELS, start, step, order, NEED, get racks() { return racks; }, get clims() { return clims; }, get bins() { return bins; }, get tech() { return tech; }, get queue() { return queue; }, get game() { return game; }, get mode() { return mode; } };
+</script>
+</body>
+</html>

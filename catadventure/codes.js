@@ -6,7 +6,7 @@
 'use strict';
 window.Codes = (() => {
   const C = {}, ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', MAX = 30;
-  const GAMES = { FG: 'Frogger', CA: 'CatAdventure', FD: 'Flood City', TR: 'Tour de contrôle', PN: 'Panne réseau', NG: 'Chasse-neige', FC: 'Firefighter (carrière)', FM: 'Firefighter (cartes)', PE: 'Panne réseau (niveau créé)', TE: 'Tour de contrôle (aéroport créé)', NE: 'Chasse-neige (ville créée)' };
+  const GAMES = { FG: 'Frogger', CA: 'CatAdventure', FD: 'Flood City', TR: 'Tour de contrôle', PN: 'Panne réseau', NG: 'Chasse-neige', FC: 'Firefighter (carrière)', FM: 'Firefighter (cartes)', PE: 'Panne réseau (niveau créé)', TE: 'Tour de contrôle (aéroport créé)', NE: 'Chasse-neige (ville créée)', SV: 'Salle serveur', PT: 'Potager', AG: 'Aiguilleur', IL: 'Illuminations', IS: 'Illuminations (spectacle)' };
   let kinds = {}, key = 'codes', root = null;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const check = s => { let h = 0x811c9dc5; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; h ^= h >>> 15; return ABC[h & 31] + ABC[h >>> 5 & 31]; };

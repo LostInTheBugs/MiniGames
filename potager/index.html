@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>Potager</title>
+<style>
+  :root { --a: #7cc04b; --b: #3f9a58; }
+  #hud { position: fixed; left: 10px; top: 10px; display: none; gap: 16px; padding: 8px 14px; z-index: 9; pointer-events: none; font-weight: 700; flex-wrap: wrap; max-width: calc(100vw - 170px); } #hud small { font-weight: 400; color: #a9b8cf; }
+  .stars { color: #ffd166; letter-spacing: 1px; } .stars u { color: rgba(255,255,255,.2); text-decoration: none; }
+  .lv { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; margin: 10px 0; } .lv button { padding: 8px 4px !important; } .lv button span { display: block; font-size: .8em; } .lv .next { outline: 2px solid var(--a); }
+  #bar { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 10px; display: none; gap: 6px; padding: 7px; z-index: 9; max-width: calc(100vw - 12px); flex-wrap: wrap; justify-content: center; } #bar button { position: relative; min-width: 62px; padding: 5px 7px; border-radius: 11px; border: 2px solid transparent; background: rgba(255,255,255,.08); font-size: 25px; line-height: 1.1; } #bar small { display: block; font-size: 11.5px; color: #c9d6bf; } #bar .on { border-color: #ffd166; background: rgba(255,209,102,.2); } #bar .off { opacity: .28; } @media (max-width: 600px) { #bar { gap: 4px; padding: 5px; } #bar button { min-width: 0; width: calc((100vw - 48px) / 5); padding: 4px 2px; font-size: 21px; } #bar small { font-size: 10px; } }
+  #orders { position: fixed; right: 10px; top: 60px; z-index: 8; display: grid; gap: 6px; pointer-events: none; } #orders div { padding: 6px 11px 8px; border-radius: 11px; background: rgba(13,19,33,.82); border: 1px solid rgba(255,255,255,.14); font-weight: 700; } #orders i { display: block; height: 4px; border-radius: 2px; background: #ffd166; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div id="hud" class="k-glass"></div><div id="tool" class="k-tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
+<div id="orders"></div><div id="bar" class="k-glass"></div>
+<script src="kit.js?v=2026.12.001"></script>
+<script src="codes.js?v=2026.12.001"></script>
+<script src="plus.js?v=2026.12.001"></script>
+<script>
+'use strict';
+const GAME_VERSION = '2026.12.001';
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), { store, sound: S } = Kit;
+let mode = 'menu';   // menu | play | pause | over
+Kit.init({ id: 'potager', name: 'Potager', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
+const starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
+
+// ─── Plantes : saisons où elles poussent, durée, prix de la graine, prix de vente, craint le gel, repousse ───
+const SEASON = [['🌸', 'Printemps', '#8fc45c', '#6aa345'], ['☀️', 'Été', '#b9bf54', '#8f9a3b'], ['🍂', 'Automne', '#b59a55', '#93763a'], ['❄️', 'Hiver', '#dfe9f1', '#b9cbd8']], ST = 45;   // secondes par saison
+const CROPS = {
+  salade: { i: '🥬', n: 'Salade', s: [0, 2], t: 13, c: 2, p: 7 }, carotte: { i: '🥕', n: 'Carotte', s: [0, 1, 2], t: 19, c: 4, p: 12 }, oignon: { i: '🧅', n: 'Oignon', s: [0, 2, 3], t: 21, c: 4, p: 13 },
+  fraise: { i: '🍓', n: 'Fraise', s: [0, 1], t: 16, c: 9, p: 9, frost: 1, again: .45 }, tomate: { i: '🍅', n: 'Tomate', s: [1], t: 23, c: 8, p: 25, frost: 1 }, mais: { i: '🌽', n: 'Maïs', s: [1, 2], t: 27, c: 9, p: 29, frost: 1 },
+  brocoli: { i: '🥦', n: 'Brocoli', s: [2, 3], t: 22, c: 7, p: 21 }, courge: { i: '🎃', n: 'Courge', s: [1, 2], t: 32, c: 12, p: 42, frost: 1 }, citron: { i: '🍋', n: 'Citron', s: [0, 1, 2, 3], t: 38, c: 28, p: 26, frost: 1, again: .5 },
+}, IDS = Object.keys(CROPS), GOAL = [150, 230, 300, 360, 400, 440, 500, 560, 620, 680, 740, 800];
+const LEVELS = GOAL.map((goal, n) => ({ goal, crops: IDS.slice(0, Math.min(9, n + 2)), plots: Math.min(24, 8 + n * 2), slug: n >= 1, frost: n >= 2, dry: n >= 3, crow: n >= 4, start: 12 + n * 3 }));
+const TIPS = ['Choisis une graine en bas, puis touche une parcelle. Arrose 💧 et récolte', '🐌 Les limaces arrivent : touche-les avant qu\'elles ne mangent tout', '❄️ Gelée annoncée ? Touche les plantes fragiles pour poser un voile', '🔥 L\'été, la terre sèche deux fois plus vite', '🐦 Les corbeaux volent les graines : touche-les pour les chasser', '🥦 Le brocoli pousse même en hiver', '🎃 Lente, mais bien payée', '🍋 Le citronnier donne toute l\'année, s\'il ne gèle pas'];
+let game = null, plots = [], seed = 'salade', cols = 6, rowsN = 4, sz = 90, ox = 0, oy = 0, rnd = Math.random, fx = [], birds = [], drops = [], stroke = null, T0 = 0;
+function start(n, day) {
+  const cfg = day ? { ...LEVELS[8], plots: 20 } : LEVELS[n]; rnd = day ? Kit.rng(Kit.dayNo(day) * 67 + 29) : Math.random; plots = Array.from({ length: cfg.plots }, (_, i) => ({ i, k: null, g: 0, w: .35, dry: 0, slug: 0, crow: 0, veil: 0, look: Math.floor(Math.random() * 99) }));
+  game = { n, day, cfg, t: 0, money: cfg.start, earned: 0, can: 10, orders: [], nextO: 14, nextE: 9, frost: 0, warn: 0, rain: 0, crops: 0, lost: 0 }; seed = 'salade'; fx = []; birds = []; mode = 'play'; Kit.close(); for (const q of ['#hud', '#tool', '#bar']) $(q).style.display = 'flex'; $('#orders').style.display = 'grid'; bar(); hud(); fit();
+  Kit.toast(day ? '📅 Défi du jour : même météo pour tout le monde' : TIPS[n] || `Année ${n + 1} : gagne ${cfg.goal} €`, 5200);
+}
+const again = () => start(game.n, game.day), sea = () => Math.min(3, Math.floor(game.t / ST));
+function hud() { const g0 = game, s = SEASON[sea()]; $('#hud').innerHTML = `<div>${s[0]} ${s[1]} <small>${Math.ceil(ST - g0.t % ST)} s</small></div><div><small>Bourse</small> <b>${g0.money} €</b></div><div><small>Ventes</small> <b style="color:${g0.earned >= g0.cfg.goal ? '#7dffb0' : '#fff'}">${g0.earned}</b><small> / ${g0.cfg.goal} €</small></div><div>💧 ${g0.can}</div>${g0.warn > 0 ? `<div style="color:#9fe3ff">❄️ Gelée dans ${Math.ceil(g0.warn)} s</div>` : ''}`; $('#orders').innerHTML = g0.orders.map(o => `<div>📦 ${Object.entries(o.need).map(([k, v]) => `${v} ${CROPS[k].i}`).join(' ')} → ${o.pay} €<i style="width:${o.t / o.max * 100}%"></i></div>`).join(''); }
+function bar() { const s = sea(); $('#bar').innerHTML = game.cfg.crops.map((k, i) => { const c = CROPS[k], ok = c.s.includes(s); return `<button data-k="${k}" class="${k === seed ? 'on' : ''} ${ok ? '' : 'off'}" title="${c.n} (${i + 1})">${c.i}<small>${c.c} → ${c.p} €</small></button>`; }).join('') + '<button data-k="puits" title="Remplir l\'arrosoir (Espace)">🚰<small>remplir</small></button>'; }
+$('#bar').onclick = e => { const b = e.target.closest('button'); if (!b || mode !== 'play') return; b.blur(); pick(b.dataset.k); };
+function pick(k) { if (k === 'puits') { game.can = 10; S.hiss(0, .5, .3, 'bandpass', 900, 1700); hud(); return; } if (game.cfg.crops.includes(k)) { seed = k; S.tone(520, 0, .05, .1, 'triangle'); bar(); } }
+
+// ─── Un geste sur une parcelle fait ce qui est le plus utile ───
+function act(p, only) {
+  const g0 = game, c = p.k && CROPS[p.k]; let a = null;
+  if (p.crow) a = 'crow'; else if (p.slug) a = 'slug'; else if (c && p.g >= 1) a = 'recolte'; else if (c && g0.warn > 0 && c.frost && !p.veil) a = 'voile'; else if (!p.k) a = 'plante'; else if (p.w < .85) a = 'eau'; if (!a || (only && a !== only)) return null;
+  if (a === 'crow') { p.crow = 0; S.hiss(0, .15, .3, 'bandpass', 1500, 3000); birds.push({ x: p.i % cols, y: Math.floor(p.i / cols), t: 0 }); }
+  if (a === 'slug') { p.slug = 0; Plus.add('slug'); S.tone(300, 0, .1, .15, 'sine', 700); pop(p, '👋'); }
+  if (a === 'voile') { p.veil = 16; S.hiss(0, .2, .2, 'highpass', 1800); }
+  if (a === 'eau') { if (g0.can <= 0) { if (!only) { pop(p, '🚰 ?'); S.tone(170, 0, .15, .15, 'square'); } return null; } g0.can--; p.w = 1; p.dry = 0; S.hiss(0, .22, .22, 'bandpass', 2400, 1200); for (let i = 0; i < 9; i++) drops.push({ x: p.i % cols + .2 + Math.random() * .6, y: Math.floor(p.i / cols) + Math.random() * .5, t: Math.random() * .2 }); }
+  if (a === 'plante') { const s = CROPS[seed]; if (!s.s.includes(sea())) { if (!only) { pop(p, 'Pas la saison'); S.tone(170, 0, .15, .15, 'square'); } return null; } if (g0.money < s.c) { if (!only) { pop(p, 'Trop cher'); S.tone(170, 0, .15, .15, 'square'); } return null; } g0.money -= s.c; Object.assign(p, { k: seed, g: 0, dry: 0, w: Math.max(p.w, .45), veil: 0 }); S.tone(240, 0, .08, .2, 'sine', 140); }
+  if (a === 'recolte') sell(p); hud(); return a;
+}
+function sell(p) {
+  const g0 = game, k = p.k, c = CROPS[k]; g0.crops++; Plus.add('crop'); Plus.mark('kinds', k); if (k === 'citron') Plus.add('lemon'); let pay = c.p; const o = g0.orders.find(q => q.need[k]);
+  if (o) { if (--o.need[k] === 0) delete o.need[k]; if (!Object.keys(o.need).length) { pay += o.pay; g0.orders.splice(g0.orders.indexOf(o), 1); Plus.add('order'); pop(p, `📦 +${o.pay} €`, .5); S.win(); } }
+  g0.money += pay; g0.earned += pay; pop(p, `+${c.p} €`); S.tone(660, 0, .08, .13, 'triangle'); S.tone(880, .07, .12, .13, 'triangle'); if (c.again) p.g = c.again; else { p.k = null; p.g = 0; }
+}
+const pop = (p, s, d) => fx.push({ x: p.i % cols + .5, y: Math.floor(p.i / cols) + .2, t: -(d || 0), s });
+function lose(p, why) { p.k = null; p.g = 0; p.slug = 0; p.crow = 0; game.lost++; pop(p, why); S.tone(260, 0, .3, .16, 'sawtooth', 110); }
+function step(dt) {
+  T0 += dt; for (const f of fx) f.t += dt; fx = fx.filter(f => f.t < 1.2); for (const d of drops) d.t += dt; drops = drops.filter(d => d.t < .5); for (const b of birds) b.t += dt; birds = birds.filter(b => b.t < 1.5); if (mode !== 'play') return;
+  const g0 = game, s0 = sea(), sec = Math.floor(g0.t); g0.t += dt; if (g0.t >= ST * 4) return finish(); const s = sea(), cfg = g0.cfg; if (s !== s0) { Kit.toast(`${SEASON[s][0]} ${SEASON[s][1]}`, 1800); S.tone(523, 0, .2, .14, 'triangle'); S.tone(659, .15, .3, .14, 'triangle'); if (!CROPS[seed].s.includes(s)) seed = cfg.crops.find(k => CROPS[k].s.includes(s)) || seed; bar(); }
+  const drain = (s === 1 && cfg.dry ? 1 / 11 : s === 3 ? 1 / 30 : 1 / 19); if (g0.rain > 0) g0.rain -= dt;
+  if ((g0.nextE -= dt) <= 0) { g0.nextE = (6.5 - g0.n * .12) * (.7 + rnd() * .7); event(s); }
+  if (g0.warn > 0) { g0.warn -= dt; if (g0.warn <= 0) { g0.frost = 3; S.hiss(0, 1, .25, 'highpass', 4000, 1500); for (const p of plots) if (p.k && CROPS[p.k].frost && !p.veil) lose(p, '🥶'); } } if (g0.frost > 0) g0.frost -= dt;
+  if (g0.orders.length < 3 && (g0.nextO -= dt) <= 0) { g0.nextO = 17 + rnd() * 10; const l = cfg.crops.filter(k => CROPS[k].s.includes(s) || CROPS[k].s.includes((s + 3) % 4)), need = {}; let v = 0; for (let i = 0; i < 2 + Math.floor(rnd() * Math.min(4, 1 + g0.n)); i++) { const k = l[Math.floor(rnd() * l.length)]; need[k] = (need[k] || 0) + 1; v += CROPS[k].p; } g0.orders.push({ need, pay: Math.round(v * .7) + 6, t: 48, max: 48 }); S.tone(740, 0, .1, .12, 'triangle'); }
+  for (const o of g0.orders) o.t -= dt; g0.orders = g0.orders.filter(o => o.t > 0);
+  for (const p of plots) {
+    p.w = g0.rain > 0 ? Math.min(1, p.w + dt * .4) : Math.max(0, p.w - dt * drain); if (p.veil > 0) p.veil -= dt; if (!p.k) { p.slug = p.crow = 0; continue; } const c = CROPS[p.k], ripe = p.g >= 1;
+    if (p.w > 0 && !p.slug) { const v = c.s.includes(s) ? 1 : .2; p.g = Math.min(1, p.g + dt / c.t * v * (p.veil > 0 ? .8 : 1)); p.dry = 0; if (!ripe && p.g >= 1) S.tone(1000, 0, .1, .07, 'sine'); } else if (p.w <= 0 && (p.dry += dt) > 13) { lose(p, '🥀'); continue; }
+    if (p.slug && (p.slug += dt) > 9) { lose(p, '🐌 Miam'); continue; } if (p.crow && (p.crow += dt) > 6) lose(p, '🐦 Croa');
+  }
+  if (sec !== Math.floor(g0.t)) hud();
+}
+function event(s) {
+  const c = game.cfg, q = rnd(), any = f => { const l = plots.filter(f), i = rnd(); return l[Math.floor(i * l.length)]; };
+  if (q < .22 && s !== 1) { game.rain = 5; S.hiss(0, 4, .16, 'highpass', 3000, 2400, .6); if (c.slug && s !== 3) for (let i = 0; i < 2; i++) { const p = any(z => z.k && !z.slug && z.g < 1); if (p) p.slug = .01; } }
+  else if (q < .42 && c.frost && s !== 1 && game.warn <= 0 && plots.some(p => p.k && CROPS[p.k].frost)) { game.warn = 8; Kit.toast('❄️ Gelée annoncée : couvre les plantes fragiles', 2500); S.tone(1200, 0, .2, .12, 'sine'); S.tone(900, .2, .3, .12, 'sine'); }
+  else if (q < .72 && c.slug && s !== 3) { const p = any(z => z.k && !z.slug && z.g < 1 && z.g > .15); if (p) p.slug = .01; }
+  else if (c.crow) { const p = any(z => z.k && !z.crow && z.g < .3); if (p) { p.crow = .01; S.tone(420, 0, .15, .12, 'sawtooth', 300); } }
+}
+function finish() {
+  mode = 'over'; const g0 = game, r = g0.earned / g0.cfg.goal, ok = r >= 1, stars = r >= 1.75 ? 3 : r >= 1.35 ? 2 : ok ? 1 : 0, key = g0.day ? 'd_' + g0.day : 'b' + g0.n, rec = g0.earned > store.get(key, 0); if (rec) store.set(key, g0.earned); (ok ? S.win : S.lose)(); const last = !g0.day && g0.n === LEVELS.length - 1;
+  if (!g0.day) { if (stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); const l = LEVELS.map((_, i) => store.get('s' + i, 0)); Plus.max('done', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); } $('#bar').style.display = $('#orders').style.display = 'none';
+  const next = ok && !g0.day && g0.n + 1 < LEVELS.length, p = Kit.panel(`<h2>${ok ? '🧺 Belle année au potager !' : '🥀 Une année difficile'}</h2><p>${g0.crops} récoltes, ${g0.lost} plante${g0.lost > 1 ? 's' : ''} perdue${g0.lost > 1 ? 's' : ''}. Il fallait ${g0.cfg.goal} € de ventes.</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${g0.earned} €</b> ${rec ? '· 🏆 record !' : ''}</p>${g0.day || last ? Kit.publishHtml() : ''}${ok && !g0.day ? Codes.chip(Codes.save('PT', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Année suivante</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+  if (next) p.querySelector('[data-a=next]').onclick = () => start(g0.n + 1); p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; if (g0.day || last) Kit.bindPublish(p, g0.day ? 'defi' : 'annee', g0.earned, g0.day);
+}
+
+// ─── Dessin ───
+let dpr = 1; const { cv, g } = Kit.canvas((a, b, d) => { dpr = d; fit(); });
+function fit() { const n = plots.length || 20, w = innerWidth, h = innerHeight - 178, port = w < h; cols = port ? 4 : n > 18 ? 6 : n > 12 ? 5 : 4; if (port && n <= 12) cols = 3; rowsN = Math.ceil(n / cols); sz = Math.min((w - 40) / (cols + .5), h / (rowsN + .3), 150); ox = (w - sz * cols) / 2; oy = 78 + (h - sz * rowsN) / 2; }
+const rr = (x, y, w, h, r, f) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, txt = (s, x, y, z, f) => { g.font = `${z}px sans-serif`; g.fillStyle = f || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }, leaf = (x, y, l, a, f) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = f; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .35, -l * .5, 0, -l); g.quadraticCurveTo(-l * .35, -l * .5, 0, 0); g.fill(); g.restore(); };
+const FL = ['#3f8f3a', '#58ab46', '#76c257'];
+function plant(p, x, y, t) {   // x, y : pied de la plante
+  const c = CROPS[p.k], G = p.g, sway = Math.sin(t * 1.6 + p.look) * .05, dry = p.w <= 0, z = sz; g.save(); g.translate(x, y); g.rotate(sway + (dry ? .25 : 0)); const col = dry ? ['#8d8a3c', '#a39d49', '#b5ad58'] : FL;
+  if (G < .12) { g.fillStyle = '#6b4a2c'; g.beginPath(); g.ellipse(0, 0, z * .11, z * .05, 0, 0, TAU); g.fill(); g.restore(); return; }
+  const tall = { mais: 1.7, tomate: 1.35, citron: 1.6 }[p.k] || .9, h = z * (.16 + .34 * G) * tall, n = 4 + Math.floor(G * 5); if (tall > 1.2) { g.strokeStyle = p.k === 'citron' ? '#7a5a38' : col[0]; g.lineWidth = z * .035; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -h * .9); g.stroke(); for (let i = 0; i < n + 2; i++) leaf(0, -h * (.25 + .7 * i / (n + 1)), z * (.13 + .13 * G), (i % 2 ? 1 : -1) * (1.15 - i * .07), col[i % 3]); } else for (let i = 0; i < n; i++) leaf(0, 0, h, (i - (n - 1) / 2) * (1.9 / n), col[i % 3]);
+  if (G > .55) { const s = clamp((G - .55) / .45, .2, 1), ripe = G >= 1, k = z * (.2 + .24 * s) * (ripe ? 1 + Math.sin(t * 5 + p.look) * .05 : 1); g.globalAlpha = ripe ? 1 : .75; if (tall > 1.2 || p.k === 'fraise') for (const [a, b] of [[-.15, .35], [.16, .55], [-.05, .78]]) txt(c.i, a * z, -h * b, k * .62); else txt(c.i, 0, -z * .16, k); g.globalAlpha = 1; } g.restore();
+}
+function draw(t) {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); const S0 = SEASON[game ? sea() : 0], w = innerWidth, h = innerHeight; g.fillStyle = S0[2]; g.fillRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const x = (i * 197.3) % w, y = (i * 131.7) % h; g.fillStyle = S0[3]; g.globalAlpha = .45; g.fillRect(x, y, 3, 8); g.fillRect(x + 5, y + 2, 3, 6); } g.globalAlpha = 1; if (!plots.length) return;
+  rr(ox - 20, oy - 20, sz * cols + 40, sz * rowsN + 40, 16, '#9c7448'); rr(ox - 12, oy - 12, sz * cols + 24, sz * rowsN + 24, 11, '#c9a36c');
+  for (const p of plots) { const x = ox + p.i % cols * sz, y = oy + Math.floor(p.i / cols) * sz, m = sz * .05, wet = p.w; rr(x + m, y + m + 3, sz - 2 * m, sz - 2 * m, sz * .1, 'rgba(0,0,0,.25)'); rr(x + m, y + m, sz - 2 * m, sz - 2 * m, sz * .1, `rgb(${Math.round(140 - 62 * wet)},${Math.round(98 - 46 * wet)},${Math.round(62 - 30 * wet)})`); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 2.5; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(x + m * 2, y + i * sz / 5); g.quadraticCurveTo(x + sz / 2, y + i * sz / 5 - 4, x + sz - m * 2, y + i * sz / 5); g.stroke(); } if (S0[0] === '❄️') { rr(x + m, y + m, sz - 2 * m, sz * .13, sz * .06, 'rgba(255,255,255,.75)'); } }
+  for (const p of plots) {
+    const x = ox + p.i % cols * sz, y = oy + Math.floor(p.i / cols) * sz; if (p.k) { g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x + sz / 2, y + sz * .8, sz * .27 * (.4 + p.g * .6), sz * .07, 0, 0, TAU); g.fill(); plant(p, x + sz / 2, y + sz * .8, t); if (p.g < 1) { rr(x + sz * .18, y + sz * .89, sz * .64, 5, 3, 'rgba(0,0,0,.35)'); rr(x + sz * .18, y + sz * .89, sz * .64 * p.g, 5, 3, '#a8e05f'); } if (p.w <= 0) txt('💧', x + sz * .8, y + sz * .2, sz * (.24 + Math.sin(t * 8) * .03)); else if (p.g >= 1) txt('🧺', x + sz * .8, y + sz * .19, sz * .21); }
+    if (p.veil > 0) { g.fillStyle = 'rgba(255,255,255,.5)'; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + sz * .1, y + sz * .88); g.quadraticCurveTo(x + sz * .12, y + sz * .06, x + sz / 2, y + sz * .06); g.quadraticCurveTo(x + sz * .88, y + sz * .06, x + sz * .9, y + sz * .88); g.fill(); g.stroke(); } else if (game && game.warn > 0 && p.k && CROPS[p.k].frost) { g.strokeStyle = `rgba(120,220,255,${.5 + .5 * Math.sin(t * 9)})`; g.lineWidth = 5; g.beginPath(); g.roundRect(x + 5, y + 5, sz - 10, sz - 10, sz * .1); g.stroke(); }
+    if (p.slug) txt('🐌', x + sz * (.2 + .5 * p.slug / 9), y + sz * .72, sz * .34); if (p.crow) txt('🐦‍⬛', x + sz * .5, y + sz * .5 + Math.abs(Math.sin(t * 7)) * -6, sz * .42);
+  }
+  g.fillStyle = 'rgba(120,190,255,.9)'; for (const d of drops) if (d.t > 0) { g.beginPath(); g.arc(ox + d.x * sz, oy + d.y * sz + d.t * sz * .8, 3.2, 0, TAU); g.fill(); } for (const b of birds) txt('🐦‍⬛', ox + (b.x + .5 + b.t * 3) * sz, oy + (b.y + .4 - b.t * 3.5) * sz, sz * .42);
+  for (const f of fx) if (f.t > 0) { g.globalAlpha = clamp(1.3 - f.t, 0, 1); g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.6)'; g.font = `800 ${sz * .24}px sans-serif`; g.textAlign = 'center'; g.strokeText(f.s, ox + f.x * sz, oy + (f.y - f.t * .5) * sz); g.fillStyle = '#fff'; g.fillText(f.s, ox + f.x * sz, oy + (f.y - f.t * .5) * sz); g.globalAlpha = 1; }
+  if (game && game.rain > 0) { g.strokeStyle = 'rgba(190,220,255,.55)'; g.lineWidth = 1.6; g.beginPath(); for (let i = 0; i < 130; i++) { const x = (i * 83 + t * 90) % w, y = (i * 59 + t * 900) % h; g.moveTo(x, y); g.lineTo(x - 3, y + 17); } g.stroke(); g.fillStyle = 'rgba(40,60,100,.16)'; g.fillRect(0, 0, w, h); }
+  if (S0[0] === '❄️' || (game && game.frost > 0)) { g.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { g.globalAlpha = .8; g.beginPath(); g.arc((i * 97 + Math.sin(t + i) * 22) % w, (i * 61 + t * 55) % h, 1.5 + i % 3, 0, TAU); g.fill(); } g.globalAlpha = 1; } if (game && game.frost > 0) { g.fillStyle = 'rgba(150,215,255,.2)'; g.fillRect(0, 0, w, h); }
+}
+let last = performance.now(); requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(now / 1000); });
+const at = e => { const x = Math.floor((e.clientX - ox) / sz), y = Math.floor((e.clientY - oy) / sz); return x >= 0 && y >= 0 && x < cols ? plots[y * cols + x] : null; };
+cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; const p = at(e); if (p) { const a = act(p); stroke = a ? { a, p } : null; } });   // en glissant, on répète le même geste
+cv.addEventListener('pointermove', e => { if (!stroke || mode !== 'play' || !e.buttons) return; const p = at(e); if (p && p !== stroke.p) { stroke.p = p; act(p, stroke.a); } }); for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { stroke = null; });
+addEventListener('keydown', e => { if (mode !== 'play') return; if (e.key === ' ') { e.preventDefault(); pick('puits'); } else if (e.key >= '1' && e.key <= '9') pick(game.cfg.crops[+e.key - 1]); });
+
+// ─── Codes de reprise : les étoiles de chaque niveau (ajouter seulement à la fin) ───
+Plus.init({ id: 'potager', daily: () => start(0, Kit.day()) });
+const codeNow = () => { const l = Array.from({ length: LEVELS.length }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'potager_codes', kinds: { PT: {
+  enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS.length }, () => r(4)), now: codeNow,
+  label: l => `${l.filter(Boolean).length} années sur ${LEVELS.length}, ${l.reduce((a, b) => a + b, 0)} ★`,
+  apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+} } });
+const nextLevel = () => { let n = 0; while (n < LEVELS.length - 1 && store.get('s' + n, 0)) n++; return n; };
+const levelGrid = () => { const x = nextLevel(); return `<div class="lv">${Array.from({ length: LEVELS.length }, (_, i) => `<button data-n="${i}" class="${i === x ? 'next' : ''}" ${i > x ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(store.get('s' + i, 0))}</span></button>`).join('')}</div>`; };
+const BOARDS = [['defi', '📅 Défi du jour'], ['annee', '🏅 Douzième année']];
+function tops(b) { const p = Kit.panel(`<h2>🏆 Classement</h2><div class="k-btns" style="margin:0 0 8px">${BOARDS.map(([k, n]) => `<button data-b="${k}" class="${k === b ? 'main' : ''}">${n}</button>`).join('')}</div><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`); p.querySelectorAll('[data-b]').forEach(q => { q.onclick = () => tops(q.dataset.b); }); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; const p = Kit.panel('<h2>⏸ Pause</h2><div class="k-btns"><button class="main" data-a="go">▶ Reprendre</button><button data-a="again">↻ Recommencer</button><button data-a="menu">☰ Menu</button></div>'); p.querySelector('[data-a=go]').onclick = resume; p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; }
+function resume() { if (mode === 'pause') { mode = 'play'; Kit.close(); } }
+$('#tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.classList.contains('k-mute')) S.mute(!S.muted); else pause(); };
+addEventListener('keydown', e => { if (/INPUT|SELECT/.test((document.activeElement || {}).tagName)) return; const k = e.key.toLowerCase(); if (k === 'n') S.mute(!S.muted); else if (['p', 'escape', 'm'].includes(k)) mode === 'pause' ? (k === 'm' ? showMenu() : resume()) : pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+
+function showMenu() {
+  mode = 'menu'; game = null; for (const q of ['#hud', '#tool', '#bar', '#orders']) $(q).style.display = 'none'; const n = nextLevel(), db = store.get('d_' + Kit.day(), 0), p = Kit.panel(`<h1>🥕 Potager</h1><p>Une année, quatre saisons, trois minutes. Sème ce qui pousse en ce moment, arrose, protège du gel et des limaces, livre les commandes 📦 et vends tes récoltes.</p>
+    <div class="k-btns"><button class="main" data-a="play">▶ Année ${n + 1}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} €` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>${levelGrid()}${Kit.foot()}`, 'wide');
+  p.querySelector('[data-a=play]').onclick = () => start(n); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n); }); Kit.bindFoot(p);
+  plots = Array.from({ length: 24 }, (_, i) => ({ i, k: IDS[i * 7 % 9], g: .3 + (i * 5 % 8) / 10, w: .8, dry: 0, slug: 0, crow: 0, veil: 0, look: i * 3 })); fit();
+}
+showMenu();
+window.__potager = { LEVELS, CROPS, start, step, act, pick, sea, get plots() { return plots; }, get game() { return game; }, get seed() { return seed; }, get mode() { return mode; } };
+</script>
+</body>
+</html>

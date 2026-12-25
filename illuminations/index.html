@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>Illuminations</title>
+<style>
+  :root { --a: #ff5a7a; --b: #ffb03a; }
+  #hud { position: fixed; left: 10px; top: 10px; display: none; gap: 16px; padding: 8px 14px; z-index: 9; pointer-events: none; font-weight: 700; flex-wrap: wrap; max-width: calc(100vw - 170px); } #hud small { font-weight: 400; color: #a9b8cf; }
+  .stars { color: #ffd166; letter-spacing: 1px; } .stars u { color: rgba(255,255,255,.2); text-decoration: none; }
+  .lv { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; margin: 10px 0; } .lv button { padding: 8px 4px !important; } .lv button span { display: block; font-size: .8em; } .lv .next { outline: 2px solid var(--a); }
+  #seq { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: none; padding: 8px 10px 10px; background: rgba(10,14,28,.92); border-top: 1px solid rgba(255,255,255,.14); } #seq .top { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; } #seq .top button { padding: 7px 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); font-weight: 600; } #seq .top .main { background: linear-gradient(90deg, var(--a), var(--b)); border: none; }
+  #grid { overflow-x: auto; touch-action: pan-x; } .rw { display: grid; grid-template-columns: 96px repeat(32, minmax(17px, 1fr)); gap: 3px; margin-bottom: 3px; min-width: 740px; } .rw b { position: sticky; left: 0; background: #0f1526; font-size: 12.5px; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; z-index: 1; } .rw b i { width: 14px; height: 14px; border-radius: 50%; flex: none; } .rw u { height: clamp(15px, 2.5vh, 24px); border-radius: 4px; background: rgba(255,255,255,.08); cursor: pointer; } .rw u:nth-child(4n+2) { background: rgba(255,255,255,.17); } .rw u.now { outline: 2px solid #fff; }
+  .songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 8px; margin: 12px 0; } .songs button { text-align: left; } .songs small { display: block; color: #9fb0c8; font-weight: 400; }
+</style>
+</head>
+<body>
+<div id="hud" class="k-glass"></div><div id="tool" class="k-tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
+<div id="seq"><div class="top"></div><div id="grid"></div></div>
+<script src="kit.js?v=2026.12.001"></script>
+<script src="codes.js?v=2026.12.001"></script>
+<script src="plus.js?v=2026.12.001"></script>
+<script>
+'use strict';
+const GAME_VERSION = '2026.12.001';
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), { store, sound: S } = Kit;
+let mode = 'menu';   // menu | play | pause | over
+Kit.init({ id: 'illuminations', name: 'Illuminations', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
+const starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
+
+// ─── Morceaux : airs traditionnels du domaine public. Note + durée en croches ; « ' » octave au-dessus, « , » en dessous ───
+const SONGS = [
+  { n: 'Vive le vent', bpm: 190, bar: 8, a: 'e2 e2 e4 e2 e2 e4 e2 g2 c3 d1 e8 f2 f2 f3 f1 f2 e2 e2 e1 e1 e2 d2 d2 e2 d4 g4 e2 e2 e4 e2 e2 e4 e2 g2 c3 d1 e8 f2 f2 f3 f1 f2 e2 e2 e1 e1 g2 g2 f2 d2 c8' },
+  { n: 'Douce nuit', bpm: 92, bar: 6, a: "g1.5 a.5 g1 e3 g1.5 a.5 g1 e3 d'2 d'1 b3 c'2 c'1 g3 a2 a1 c'1.5 b.5 a1 g1.5 a.5 g1 e3 a2 a1 c'1.5 b.5 a1 g1.5 a.5 g1 e3 d'2 d'1 f'1.5 d'.5 b1 c'3 e'3 c'1.5 g.5 e1 g1.5 f.5 d1 c6" },
+  { n: 'Mon beau sapin', bpm: 104, bar: 6, up: 1, a: "g1 c'1.5 c'.5 c'3 d'1 e'1.5 e'.5 e'3 e'1 d'1 e'1 f'2 b2 d'2 c'3 g1 c'1.5 c'.5 c'3 d'1 e'1.5 e'.5 e'3 e'1 d'1 e'1 f'2 b2 d'2 c'3 g'1 g'1 e'1 a'3 g'1 g'1 f'1 f'3 f'1 f'1 d'1 g'3 f'1 f'1 e'1 e'3 g1 c'1.5 c'.5 c'3 d'1 e'1.5 e'.5 e'3 e'1 d'1 e'1 f'2 b2 d'2 c'3" },
+  { n: 'Le roi Wenceslas', bpm: 168, bar: 8, a: 'c2 c2 c2 d2 c2 c2 g,4 a,2 g,2 a,2 b,2 c4 c4 c2 c2 c2 d2 c2 c2 g,4 a,2 g,2 a,2 b,2 c4 c4 g2 f2 e2 d2 e2 d2 c4 a,2 g,2 a,2 b,2 c4 c4 g,2 g,2 a,2 b,2 c2 c2 d4 g2 f2 e2 d2 c4 f4 c8' },
+  { n: 'Ce n\'est qu\'un au revoir', bpm: 132, bar: 8, up: 2, a: "g,2 c3 c1 c2 e2 d3 c1 d2 e2 c3 c1 e2 g2 a6 a2 g3 e1 e2 c2 d3 c1 d2 e2 c3 a,1 a,2 g,2 c6 a2 g3 e1 e2 c2 d3 c1 d2 a2 g3 e1 e2 g2 a6 c'2 g3 e1 e2 c2 d3 c1 d2 e2 c3 a,1 a,2 g,2 c6" },
+  { n: 'Décorez la maison', bpm: 200, bar: 8, a: "g3 f1 e2 d2 c2 d2 e2 c2 d1 e1 f1 d1 e3 d1 c2 b,2 c4 g3 f1 e2 d2 c2 d2 e2 c2 d1 e1 f1 d1 e3 d1 c2 b,2 c4 d3 e1 f2 d2 e3 f1 g2 d2 e1 f#1 g2 a1 b1 c'2 b2 a2 g4 g3 f1 e2 d2 c2 d2 e2 c2 a1 a1 a1 a1 g3 f1 e2 d2 c4" },
+  { n: 'Joie sur la terre', bpm: 184, bar: 8, a: "c'4 b3 a1 g6 f2 e4 d4 c6 g2 a6 a2 b6 b2 c'6 c'2 c'2 b2 a2 g2 g3 f1 e2 c'2 c'2 b2 a2 g2 g3 f1 e2 e2 e2 e2 e2 e1 f1 g6 f1 e1 d2 d2 d2 d1 e1 f6 e1 d1 c2 c'4 a2 g3 f1 e2 f2 e4 d4 c8" },
+  { n: 'Bergers, réjouissez-vous', bpm: 216, bar: 8, up: 2, minor: 1, a: "e2 e2 b2 b2 a2 g2 f#2 e2 d2 e2 f#2 g2 a2 b6 e2 e2 b2 b2 a2 g2 f#2 e2 d2 e2 f#2 g2 a2 b6 b2 c'2 a2 b2 c'2 d'2 e'2 b2 a2 g2 e2 f#2 g2 a4 g2 a2 b4 c'2 b2 b2 a2 g2 f#2 e4 g1 f#1 e2 a4 g2 a2 b2 c'2 d'2 e'2 b2 a2 g2 f#2 e6" },
+];
+const SEMI = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, hz = m => 440 * 2 ** ((m - 69) / 12), DIF = ['Facile', 'Moyen', 'Difficile'];
+const chordsOf = minor => minor ? [[4, 7, 11], [9, 0, 4], [11, 3, 6], [7, 11, 2]] : [[0, 4, 7], [5, 9, 0], [7, 11, 2], [9, 0, 4]];
+for (const s of SONGS) {   // notes : { t (croches), d, m (hauteur) } ; un accord par demi-mesure, celui qui va le mieux avec l'air
+  let t = 0; s.notes = s.a.split(' ').map(q => { const [, l, sh, o, d] = /^([a-g])(#?)([',]?)([\d.]+)$/.exec(q), n = { t, d: +d, m: 60 + SEMI[l] + (sh ? 1 : 0) + (o === "'" ? 12 : o === ',' ? -12 : 0) }; t += n.d; return n; }); const up = s.up || 0; s.len = Math.ceil((t - up) / s.bar) * s.bar; s.up = up; s.eighth = 30 / s.bpm; s.chords = []; const C = chordsOf(s.minor), h = s.bar / 2;
+  for (let b = 0; b < s.len; b += h) { const sc = C.map((c, i) => s.notes.reduce((a, n) => { const o = Math.min(n.t - up + n.d, b + h) - Math.max(n.t - up, b); return a + (o > 0 ? o * (c.includes(n.m % 12) ? 1 : -1) * (n.t - up === b ? 1.6 : 1) : 0); }, i === 0 ? .3 : 0)); s.chords.push({ t: b, c: C[sc.indexOf(Math.max(...sc))] }); }
+}
+// notes à jouer : la voie suit la hauteur ; le niveau de difficulté choisit lesquelles
+function chart(s, dif, r) {
+  const ms = [...new Set(s.notes.map(n => n.m))].sort((a, b) => a - b), out = [], loops = s.len * s.eighth < 32 ? 2 : 1; let prev = -9, last = -1;
+  for (let k = 0; k < loops; k++) for (const n of s.notes) { const t = (n.t + k * s.len) * s.eighth, on = (n.t - s.up) % 2 === 0; if (dif === 0 && (!on || t - prev < .42)) continue; if (dif === 1 && t - prev < .24) continue; let l = Math.min(3, Math.floor(ms.indexOf(n.m) / ms.length * 4)); if (l === last && r() < (dif ? .45 : .3)) l = (l + (r() < .5 ? 1 : 3)) % 4; out.push({ t, l }); if (dif === 2 && n.d >= 2 && (n.t - s.up) % (s.bar / 2) === 0) out.push({ t, l: (l + 2) % 4 }); if (dif === 2 && n.d >= 4) out.push({ t: t + s.eighth * 2, l: (l + 1) % 4 }); prev = t; last = l; }
+  return { notes: out, loops };
+}
+const ROWS = ['Toit', 'Fenêtres', 'Sapin', 'Allée', 'Étoile', 'Rennes', 'Clôture', 'Volet'], PAL = ['#ff5a4f', '#ffd166', '#4fe07a', '#4fc3ff', '#c678ff', '#ff8fcf', '#ff9a3d', '#f4f8ff'], BASE = [1, 6, 2, 3, 1, 7, 0, 3], LANE = [[0, 4], [1, 7], [2, 5], [3, 6]], LCOL = ['#ff5a4f', '#ffd166', '#4fe07a', '#4fc3ff'];
+let game = null, show = null, glow = new Array(8).fill(0), cols = BASE.slice(), pos = 0, sched = 0, song = null, loops = 1, fx = [], rnd = Math.random, lead = 0;
+function music(s, from, to, max) {   // joue tout ce qui tombe entre deux instants (secondes)
+  const L = s.len * s.eighth; for (let k = Math.max(0, Math.floor((from - s.up * s.eighth) / L)); k <= Math.floor(to / L) && k < max; k++) {
+    for (const n of s.notes) { const t = n.t * s.eighth + k * L; if (t >= from && t < to) { const a = Math.max(0, t - pos), d = Math.max(.35, n.d * s.eighth * 1.25); S.tone(hz(n.m + 12), a, d, .13, 'triangle'); S.tone(hz(n.m + 24), a, d * .7, .05, 'sine'); S.tone(hz(n.m + 31), a, .12, .03, 'sine'); } }
+    for (const c of s.chords) { const t = (c.t + s.up) * s.eighth + k * L; if (t >= from && t < to) { const a = Math.max(0, t - pos), d = s.bar / 2 * s.eighth; S.tone(hz(36 + c.c[0] % 12), a, d, .2, 'triangle'); c.c.forEach((q, i) => { S.tone(hz(60 + q), a + (i ? d / 2 : 0), d * .6, .035, 'sine'); }); S.hiss(a, .05, .05, 'highpass', 7000); S.hiss(a + d / 2, .05, .035, 'highpass', 7000); } }
+  }
+}
+function start(n, day) {   // n = morceau + 8 × difficulté
+  const i = day ? Kit.dayNo(day) * 3 % 8 : n % 8, dif = day ? 1 : Math.floor(n / 8), r = Kit.rng(day ? Kit.dayNo(day) : 40 + n * 7); song = SONGS[i]; const c = chart(song, dif, r); loops = c.loops; cols = BASE.slice(); lead = 1.6;
+  game = { n, day, dif, notes: c.notes.map(q => ({ ...q, hit: 0 })), pf: 0, ok: 0, miss: 0, combo: 0, best: 0, score: 0, end: song.len * song.eighth * loops + 1.2, judge: null }; show = null; pos = -2.4; sched = 0; mode = 'play'; Kit.close(); $('#seq').style.display = 'none'; $('#hud').style.display = $('#tool').style.display = 'flex'; hud();
+  Kit.toast(matchMedia('(pointer: coarse)').matches ? 'Touche les quatre boutons quand les notes arrivent en bas' : 'D F J K (ou les flèches) quand les notes arrivent en bas', 3200);
+}
+const again = () => show ? studio(show) : start(game.n, game.day);
+function hud() { const g0 = game; $('#hud').innerHTML = `<div>🎵 ${song.n}</div><div><small>Points</small> <b>${g0.score}</b></div>${g0.combo > 3 ? `<div>🔥 ${g0.combo}</div>` : ''}`; }
+const WIN = [.075, .15];
+function light(l, v) { for (const r of LANE[l]) glow[r] = Math.max(glow[r], v); }
+function press(l) {
+  if (mode !== 'play' || !game) return; const g0 = game; g0.flash = g0.flash || [0, 0, 0, 0]; g0.flash[l] = 1; const n = g0.notes.find(q => !q.hit && q.l === l && Math.abs(q.t - pos) < WIN[1]); if (!n) { const near = g0.notes.find(q => !q.hit && q.l === l && q.t > pos && q.t - pos < .32); if (near) { g0.combo = 0; g0.judge = ['Trop tôt', 0, '#ffb4a4']; } return; }
+  const p = Math.abs(n.t - pos) < WIN[0]; n.hit = p ? 2 : 1; p ? g0.pf++ : g0.ok++; g0.combo++; g0.best = Math.max(g0.best, g0.combo); g0.score += Math.round((p ? 100 : 60) * (1 + Math.min(3, Math.floor(g0.combo / 15)) * .5)); g0.judge = [p ? 'Parfait' : 'Bien', 0, p ? '#ffe9a0' : '#bfe8ff']; light(l, p ? 1 : .7); fx.push({ l, t: 0 }); Plus.add('hit'); hud();
+}
+function step(dt) {
+  for (let i = 0; i < 8; i++) glow[i] = Math.max(0, glow[i] - dt * (show ? 2.6 : 1.5)); for (const f of fx) f.t += dt; fx = fx.filter(f => f.t < .5); if (mode !== 'play') return; const old = pos; pos += dt; const to = pos + .2; if (to > sched) { music(song, sched, to, show ? 1e9 : loops); sched = to; }
+  if (show) { const k = Math.floor(pos / song.eighth), o = Math.floor(old / song.eighth); if (k !== o && k >= 0) { const s = k % 32; show.rows.forEach((r, i) => { if (r[s]) glow[i] = 1; }); document.querySelectorAll('#grid .now').forEach(q => q.classList.remove('now')); document.querySelectorAll(`#grid [data-s="${s}"]`).forEach(q => q.classList.add('now')); } return; }
+  const g0 = game; if (g0.judge) g0.judge[1] += dt; if (g0.flash) g0.flash = g0.flash.map(v => Math.max(0, v - dt * 5)); for (const n of g0.notes) if (!n.hit && pos - n.t > WIN[1]) { n.hit = -1; g0.miss++; g0.combo = 0; g0.judge = ['Raté', 0, '#ff8d7a']; hud(); } if (pos > g0.end) finish();
+}
+function finish() {
+  mode = 'over'; const g0 = game, acc = (g0.pf + g0.ok * .65) / g0.notes.length, stars = acc >= .92 ? 3 : acc >= .75 ? 2 : acc >= .5 ? 1 : 0, key = g0.day ? 'd_' + g0.day : 'b' + g0.n, rec = g0.score > store.get(key, 0); if (rec) store.set(key, g0.score); Plus.max('combo', g0.best); if (!g0.miss) Plus.add('perfect');
+  if (stars && !g0.day) { if (stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); const l = Array.from({ length: 24 }, (_, i) => store.get('s' + i, 0)); Plus.max('done', SONGS.filter((_, i) => l[i] || l[i + 8] || l[i + 16]).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); if (g0.dif === 2) Plus.max('hard', l.slice(16).filter(Boolean).length); }
+  const p = Kit.panel(`<h2>${stars === 3 ? '✨ La rue entière applaudit !' : stars ? '💡 Joli spectacle !' : '🔌 Quelques ampoules ont grillé…'}</h2><p>${song.n}, ${DIF[g0.dif].toLowerCase()} · ${g0.pf} parfaits, ${g0.ok} bien, ${g0.miss} ratés · plus longue série : ${g0.best}</p>${g0.day ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${g0.score}</b> points · ${Math.round(acc * 100)} % ${rec && g0.score ? '· 🏆 record !' : ''}</p>${g0.score ? Kit.publishHtml() : ''}${stars && !g0.day ? Codes.chip(Codes.save('IL', codeNow(), true)) : ''}<div class="k-btns"><button class="main" data-a="again">↻ Rejouer</button>${stars && !g0.day && g0.n % 8 < 7 ? '<button data-a="next">▶ Morceau suivant</button>' : ''}<button data-a="menu">☰ Menu</button></div>`);
+  p.querySelector('[data-a=again]').onclick = again; const nx = p.querySelector('[data-a=next]'); if (nx) nx.onclick = () => start(g0.n + 1); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.bindPublish(p, g0.day ? 'defi' : `air${g0.n % 8 + 1}-${g0.dif + 1}`, g0.score, g0.day);
+}
+
+// ─── Mon spectacle : 8 décorations × 32 temps ───
+const newShow = () => ({ song: 0, cols: BASE.slice(), rows: ROWS.map((_, i) => Array.from({ length: 32 }, (_, s) => [s % 4 === 0, s % 8 === 4, s % 2 === 0, s % 8 < 4 && s % 2 === 1, s % 16 === 0, s % 8 === 6, s % 4 === 2, s % 16 > 11][i] ? 1 : 0)) });
+function studio(s) {
+  show = s || store.get('show', null) || newShow(); game = null; song = SONGS[show.song]; cols = show.cols; pos = -.3; sched = 0; mode = 'play'; Kit.close(); $('#hud').style.display = 'none'; $('#tool').style.display = 'flex'; $('#seq').style.display = 'block'; bars(); let paint = null;
+  $('#grid').innerHTML = show.rows.map((r, i) => `<div class="rw"><b data-r="${i}" title="Changer la couleur"><i></i>${ROWS[i]}</b>${r.map((_, q) => `<u data-c="${i}" data-s="${q}"></u>`).join('')}</div>`).join(''); cells();
+  $('#grid').onpointerdown = e => { const u = e.target.closest('u'), b = e.target.closest('b'); if (b) { show.cols[+b.dataset.r] = (show.cols[+b.dataset.r] + 1) % 8; glow[+b.dataset.r] = 1; cells(); } if (u) { paint = show.rows[+u.dataset.c][+u.dataset.s] ? 0 : 1; put(u, paint); if (u.hasPointerCapture(e.pointerId)) u.releasePointerCapture(e.pointerId); } }; $('#grid').onpointerover = e => { const u = e.target.closest('u'); if (u && paint !== null && e.buttons) put(u, paint); }; onpointerup = () => { paint = null; };
+}
+function put(u, v) { const i = +u.dataset.c; show.rows[i][+u.dataset.s] = v; if (v) glow[i] = 1; cells(); }
+function cells() { store.set('show', show); document.querySelectorAll('#grid u').forEach(u => { u.style.background = show.rows[+u.dataset.c][+u.dataset.s] ? PAL[show.cols[+u.dataset.c]] : ''; }); document.querySelectorAll('#grid b i').forEach((q, i) => { q.style.background = PAL[show.cols[i]]; }); }
+function bars() {
+  $('#seq .top').innerHTML = `<button data-q="song">🎵 ${song.n}</button><button data-q="rnd">🎲 Au hasard</button><button data-q="clear">🗑️ Vider</button><button class="main" data-q="link">🔗 Copier le lien du spectacle</button>`;
+  $('#seq .top').onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; const q = b.dataset.q; if (q === 'song') { show.song = (show.song + 1) % 8; song = SONGS[show.song]; pos = -.2; sched = 0; bars(); cells(); } else if (q === 'rnd') { show.rows = show.rows.map(() => { const p = [2, 4, 4, 8, 8, 16][Math.floor(Math.random() * 6)], o = Math.floor(Math.random() * p), w = 1 + Math.floor(Math.random() * p / 3), m = Math.random() < .4; return Array.from({ length: 32 }, (_, s) => ((m && s > 15 ? 31 - s : s) + o) % p < w ? 1 : 0); }); show.cols = show.cols.map(() => Math.floor(Math.random() * 8)); cols = show.cols; cells(); } else if (q === 'clear') { show.rows = show.rows.map(r => r.map(() => 0)); cells(); } else if (!b.dataset.cdCopy) { Plus.add('show'); b.dataset.cdCopy = Codes.link(Codes.save('IS', show, true)); b.click(); delete b.dataset.cdCopy; } };
+}
+
+// ─── Dessin : la maison, la nuit ───
+let dpr = 1; const { cv, g } = Kit.canvas((a, b, d) => { dpr = d; bg = null; }); let bg = null, bulbs = [], view = null;
+const rr = (x, y, w, h, r, f, c = g) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+function layout() { const w = innerWidth, h = innerHeight, H = show ? h - $('#seq').offsetHeight : game && w < h ? h * .56 : h, fw = game && mode !== 'menu' && w >= h && w > 760 ? w - 440 : w, s = Math.min(fw / 1000, (H - 50) / 600); return { s, x: (fw - 1000 * s) / 2, y: 46 + Math.max(0, H - 50 - 600 * s) * .75, H }; }
+function wire(pts, n, sag, r) { const o = []; for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]]; for (let k = 0; k < n; k++) { const t = k / n; o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + Math.sin(t * Math.PI) * sag, r || 5]); } } o.push([...pts[pts.length - 1], r || 5]); return o; }
+function scene() {   // tout ce qui ne bouge pas, et la place des ampoules
+  const w = innerWidth, h = innerHeight, c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr; const x = c.getContext('2d'); x.scale(dpr, dpr); const k = x.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#070b1e'); k.addColorStop(.6, '#172048'); k.addColorStop(1, '#2b2f5e'); x.fillStyle = k; x.fillRect(0, 0, w, h); const r = Kit.rng(5); for (let i = 0; i < 130; i++) { x.fillStyle = `rgba(255,255,255,${.25 + r() * .6})`; x.fillRect(r() * w, r() * h * .6, 1.6, 1.6); }
+  x.fillStyle = '#f7f0cf'; x.beginPath(); x.arc(w * .87, 96, 26, 0, TAU); x.fill(); x.fillStyle = '#0a0f26'; x.beginPath(); x.arc(w * .87 + 11, 90, 23, 0, TAU); x.fill();
+  const { s, x: X, y: Y } = view; x.translate(X, Y); x.scale(s, s); const L = -X / s - 5, R = (w - X) / s + 5, B = (h - Y) / s + 5; x.fillStyle = '#1a2450'; for (let i = Math.floor(L / 90); i < R / 90; i++) { x.beginPath(); x.moveTo(i * 90 - 70, 480); x.lineTo(i * 90 + 10, 300 + (i * i * 37 % 60)); x.lineTo(i * 90 + 90, 480); x.fill(); }
+  const sn = x.createLinearGradient(0, 455, 0, 640); sn.addColorStop(0, '#a9b9e6'); sn.addColorStop(1, '#7486c4'); x.fillStyle = sn; x.beginPath(); x.moveTo(L, 470); x.quadraticCurveTo(250, 440, 500, 468); x.quadraticCurveTo(760, 490, R, 455); x.lineTo(R, B); x.lineTo(L, B); x.fill(); x.fillStyle = '#5f6fae'; x.beginPath(); x.moveTo(470, 470); x.lineTo(530, 470); x.quadraticCurveTo(570, 540, 660, B); x.lineTo(400, B); x.quadraticCurveTo(470, 540, 470, 470); x.fill();
+  rr(300, 250, 330, 225, 3, '#6b4a5a', x); x.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 11; i++) x.fillRect(300, 262 + i * 20, 330, 2); rr(630, 320, 180, 155, 2, '#5b4152', x); x.fillStyle = '#2c2140'; x.beginPath(); x.moveTo(270, 256); x.lineTo(465, 118); x.lineTo(660, 256); x.fill(); x.fillStyle = '#dfe7fb'; x.beginPath(); x.moveTo(270, 256); x.lineTo(465, 118); x.lineTo(660, 256); x.lineTo(644, 256); x.lineTo(465, 136); x.lineTo(286, 256); x.fill(); x.fillStyle = '#2c2140'; x.fillRect(620, 300, 206, 24); x.fillStyle = '#dfe7fb'; x.fillRect(616, 292, 214, 12); rr(560, 130, 34, 74, 2, '#6b4a5a', x); x.fillStyle = '#dfe7fb'; x.fillRect(555, 124, 44, 10);
+  rr(472, 372, 56, 103, 4, '#3b2536', x); x.fillStyle = '#d8b04a'; x.beginPath(); x.arc(518, 426, 3.4, 0, TAU); x.fill(); x.strokeStyle = '#3f8f4a'; x.lineWidth = 7; x.beginPath(); x.arc(500, 398, 13, 0, TAU); x.stroke(); x.fillStyle = '#ff5a4f'; x.beginPath(); x.arc(500, 412, 4.5, 0, TAU); x.fill();
+  x.fillStyle = '#4a3040'; x.fillRect(150, 440, 16, 36); for (let i = 0; i < 4; i++) { x.fillStyle = ['#1d5a3c', '#22694a', '#287855', '#2f8a61'][i]; x.beginPath(); x.moveTo(158, 190 + i * 40); x.lineTo(158 + 48 + i * 17, 290 + i * 52); x.lineTo(158 - 48 - i * 17, 290 + i * 52); x.fill(); x.strokeStyle = 'rgba(235,243,255,.75)'; x.lineWidth = 4; x.beginPath(); x.moveTo(158 - 48 - i * 17, 290 + i * 52); x.quadraticCurveTo(158, 302 + i * 52, 158 + 48 + i * 17, 290 + i * 52); x.stroke(); }
+  x.strokeStyle = '#8b97c9'; x.lineWidth = 6; for (const [a, b] of [[L, 380], [650, R]]) { x.beginPath(); x.moveTo(a, 540); x.lineTo(b, 540); x.moveTo(a, 562); x.lineTo(b, 562); x.stroke(); for (let i = Math.ceil(a / 34) * 34; i < b; i += 34) { x.beginPath(); x.moveTo(i, 520); x.lineTo(i, 585); x.stroke(); } }
+  const tree = []; for (let i = 0; i < 4; i++) tree.push(...wire([[158 - 40 - i * 17, 283 + i * 52], [158 + 40 + i * 17, 270 + i * 50]], 6 + i * 2, 13, 5.5)); const lamp = []; for (let i = 0; i < 5; i++) { const t = i / 4, q = 470 + t * t * 150; lamp.push([470 - t * 62, q, 7 + t * 5], [530 + t * 118, q, 7 + t * 5]); }
+  bulbs = [wire([[276, 258], [465, 124], [654, 258]], 13, 0, 6).concat(wire([[624, 312], [824, 312]], 12, 0, 5)), [], tree, lamp, [], [], wire([[L, 524], [-120, 524], [90, 524], [235, 524], [380, 524]], 9, 13, 5).concat(wire([[650, 524], [790, 524], [930, 524], [1110, 524], [R, 524]], 9, 13, 5)), []]; bg = c;
+}
+const DEER = [[0, 0], [8, -34], [2, -52], [16, -60], [20, -84], [30, -92], [44, -84], [42, -76], [33, -72], [34, -52], [74, -50], [84, -58], [80, -44], [84, 0], [76, 0], [70, -30], [38, -28], [30, 0], [22, 0], [22, -30], [8, 0]];
+function draw(t) {
+  const v = layout(); if (!bg || !view || Math.abs(v.s - view.s) + Math.abs(v.y - view.y) + Math.abs(v.x - view.x) > .01) { view = v; scene(); } g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(dpr * v.s, 0, 0, dpr * v.s, v.x * dpr, v.y * dpr); const C = i => PAL[cols[i]], on = i => .14 + .86 * glow[i];
+  g.globalCompositeOperation = 'lighter'; const halo = (x, y, r, c, a) => { if (a < .02) return; g.globalAlpha = a; const k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, c); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2); };
+  halo(465, 220, 280, C(0), .32 * glow[0]); halo(158, 370, 210, C(2), .4 * glow[2]); halo(530, 560, 210, C(3), .3 * glow[3]); halo(430, 350, 190, C(1), .28 * glow[1]); halo(720, 400, 180, C(7), .3 * glow[7]); halo(158, 180, 120, C(4), .7 * glow[4]); halo(880, 440, 150, C(5), .35 * glow[5]); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  for (const [x, y] of [[330, 285], [560, 285], [330, 380], [560, 380]]) { rr(x - 4, y - 4, 53, 63, 3, '#dfe7fb'); rr(x, y, 45, 55, 2, '#151a35'); g.globalAlpha = on(1); rr(x, y, 45, 55, 2, C(1)); g.globalAlpha = 1; g.fillStyle = '#dfe7fb'; g.fillRect(x + 21, y, 3, 55); g.fillRect(x, y + 26, 45, 3); }
+  rr(650, 345, 140, 130, 3, '#c9d3ee'); g.fillStyle = 'rgba(40,50,90,.25)'; for (let i = 0; i < 12; i++) g.fillRect(650, 354 + i * 10.6, 140, 2); g.save(); g.beginPath(); g.rect(650, 345, 140, 130); g.clip(); g.globalAlpha = glow[7] * .95; g.fillStyle = C(7); g.fillRect(650, 345, 140, 130); g.strokeStyle = '#fff'; g.lineWidth = 3; for (const [x, y, r, q] of [[690, 385, 22, 1], [755, 415, 27, -1], [702, 445, 15, 1.4], [757, 366, 13, -1.6]]) { g.save(); g.translate(x, y); g.rotate(t * q * .7); for (let i = 0; i < 6; i++) { g.rotate(TAU / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -r); g.moveTo(-r * .25, -r * .8); g.lineTo(0, -r * .55); g.lineTo(r * .25, -r * .8); g.stroke(); } g.restore(); } g.restore(); g.globalAlpha = 1;
+  g.fillStyle = C(4); g.globalAlpha = .3 + .7 * glow[4]; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, r = (i % 2 ? 12 : 29) * (1 + glow[4] * .2); g[i ? 'lineTo' : 'moveTo'](158 + Math.cos(a) * r, 180 + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1;
+  for (const [x, y, s] of [[850, 505, 1], [955, 520, .8]]) { g.save(); g.translate(x, y); g.scale(s, s); g.strokeStyle = C(5); g.lineJoin = 'round'; for (const [w, a] of [[9, .25 * glow[5]], [3.5, .25 + .75 * glow[5]]]) { g.lineWidth = w; g.globalAlpha = a; g.beginPath(); DEER.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.moveTo(28, -92); g.lineTo(20, -116); g.moveTo(24, -104); g.lineTo(12, -108); g.moveTo(34, -90); g.lineTo(42, -114); g.moveTo(39, -103); g.lineTo(52, -107); g.stroke(); } g.globalAlpha = 1; g.restore(); }
+  bulbs.forEach((l, i) => l.forEach(([x, y, r], k) => { const a = clamp(on(i) * (i === 2 || i === 0 ? .72 + .28 * Math.sin(t * 7 + k * 2.1) : 1), .1, 1), c = i === 2 ? PAL[(cols[2] + k % 3) % 8] : C(i); if (glow[i] > .05) { g.globalAlpha = glow[i] * .3; g.fillStyle = c; g.beginPath(); g.arc(x, y, r * 2.5, 0, TAU); g.fill(); } g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); if (glow[i] > .3) { g.globalAlpha = glow[i]; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .45, 0, TAU); g.fill(); } })); g.globalAlpha = 1;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#fff'; for (let i = 0; i < 80; i++) { g.globalAlpha = .35 + i % 5 * .12; g.beginPath(); g.arc((i * 137 + Math.sin(t * .7 + i) * 30 + innerWidth) % innerWidth, (i * 71 + t * (26 + i % 6 * 8)) % innerHeight, 1.2 + i % 3 * .7, 0, TAU); g.fill(); } g.globalAlpha = 1; if (game && mode !== 'menu') track(t);
+}
+function geo() { const w = innerWidth, h = innerHeight, tw = Math.min(w, w < h ? w : 430), port = w < h; return { x: port ? 0 : w - tw - Math.max(10, (w - tw) * .02), w: tw, y0: port ? h * .5 : 60, y1: h - (port ? 74 : 78), k: tw / 4 }; }
+function track(t) {
+  const q = geo(), g0 = game, sp = (q.y1 - q.y0) / lead, k = g.createLinearGradient(0, q.y0, 0, q.y1); k.addColorStop(0, 'rgba(8,12,28,.15)'); k.addColorStop(.25, 'rgba(8,12,28,.8)'); k.addColorStop(1, 'rgba(8,12,28,.92)'); g.fillStyle = k; g.fillRect(q.x, q.y0, q.w, innerHeight - q.y0);
+  for (let l = 0; l < 4; l++) { const x = q.x + (l + .5) * q.k, f = g0.flash ? g0.flash[l] : 0; g.fillStyle = `rgba(255,255,255,${.03 + .1 * f})`; g.fillRect(q.x + l * q.k + 2, q.y0, q.k - 4, innerHeight - q.y0); g.strokeStyle = LCOL[l]; g.lineWidth = 4; g.globalAlpha = .55 + .45 * f; g.beginPath(); g.arc(x, q.y1, 27 + f * 4, 0, TAU); g.stroke(); g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '700 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if (!matchMedia('(pointer: coarse)').matches) g.fillText('DFJK'[l], x, q.y1 + 48); }
+  for (const n of g0.notes) { if (n.hit > 0 || n.t - pos > lead || pos - n.t > .35) continue; const x = q.x + (n.l + .5) * q.k, y = q.y1 - (n.t - pos) * sp; g.globalAlpha = n.hit < 0 ? .25 : clamp((y - q.y0) / 40, 0, 1); g.fillStyle = LCOL[n.l]; g.beginPath(); g.arc(x, y, 21, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(x - 6, y - 7, 6, 0, TAU); g.fill(); g.fillStyle = '#c9a24a'; g.fillRect(x - 6, y - 29, 12, 9); } g.globalAlpha = 1;
+  for (const f of fx) { const x = q.x + (f.l + .5) * q.k; g.strokeStyle = LCOL[f.l]; g.lineWidth = 6 * (1 - f.t * 2); g.beginPath(); g.arc(x, q.y1, 27 + f.t * 90, 0, TAU); g.stroke(); } if (g0.judge && g0.judge[1] < .7) { g.globalAlpha = 1 - g0.judge[1] / .7; g.fillStyle = g0.judge[2]; g.font = '800 27px sans-serif'; g.textAlign = 'center'; g.fillText(g0.judge[0], q.x + q.w / 2, q.y1 - 76 - g0.judge[1] * 22); g.globalAlpha = 1; } if (pos < 0) { g.fillStyle = '#fff'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.fillText(Math.ceil(-pos / .8), q.x + q.w / 2, (q.y0 + q.y1) / 2); }
+}
+// l'horloge du son fait foi quand elle tourne : les notes restent calées sur la musique
+let last = performance.now(), la = 0, tw = 0; requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const live = S.ctx && S.ctx.state === 'running', a = live ? S.ctx.currentTime : 0; let dt = (now - last) / 1000; if (live && la) dt = Math.max(0, a - la); la = a; last = now; step(Math.min(.5, dt)); if (mode !== 'play') { tw -= dt; if (tw < 0) { tw = .28; glow[Math.floor(Math.random() * 8)] = .9; } } draw(now / 1000); });
+cv.addEventListener('pointerdown', e => { if (mode !== 'play' || !game) return; const q = geo(), l = Math.floor((e.clientX - q.x) / q.k); if (l >= 0 && l < 4) press(l); });
+const KEYS = { d: 0, f: 1, j: 2, k: 3, arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3, 1: 0, 2: 1, 3: 2, 4: 3 }; addEventListener('keydown', e => { const l = KEYS[e.key.toLowerCase()]; if (l !== undefined && !e.repeat && mode === 'play' && game) { e.preventDefault(); press(l); } });
+
+// ─── Codes de reprise : les étoiles de chaque niveau (ajouter seulement à la fin) ───
+Plus.init({ id: 'illuminations', pad: { menu: ['#k-over.show'], a: 'k', b: 'f', start: 'p' }, daily: () => start(0, Kit.day()) });
+const codeNow = () => { const l = Array.from({ length: 24 }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'illuminations_codes', kinds: { IL: {
+  enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: 24 }, () => r(4)), now: codeNow,
+  label: l => `${l.filter(Boolean).length} spectacles sur ${24}, ${l.reduce((a, b) => a + b, 0)} ★`,
+  apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+}, IS: {   // spectacle créé : morceau, couleurs, 8 × 32 temps
+  enc: s => [[s.song, 8], ...s.cols.map(c => [c, 8]), ...s.rows.flat().map(v => [v, 2])], dec: r => ({ song: r(8), cols: Array.from({ length: 8 }, () => r(8)), rows: Array.from({ length: 8 }, () => Array.from({ length: 32 }, () => r(2))) }),
+  label: s => `Spectacle créé sur « ${SONGS[s.song].n} »`, apply: s => studio(s),
+} } });
+const nextLevel = () => { let n = 0; while (n < 24 - 1 && store.get('s' + n, 0)) n++; return n; };
+const levelGrid = () => { const x = nextLevel(); return `<div class="lv">${Array.from({ length: 24 }, (_, i) => `<button data-n="${i}" class="${i === x ? 'next' : ''}" ${i > x ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(store.get('s' + i, 0))}</span></button>`).join('')}</div>`; };
+const BOARDS = [['defi', '📅 Défi du jour'], ...SONGS.map((s, i) => ['air' + (i + 1) + '-2', s.n])];
+function tops(b) { const p = Kit.panel(`<h2>🏆 Classement</h2><div class="k-btns" style="margin:0 0 8px">${BOARDS.map(([k, n]) => `<button data-b="${k}" class="${k === b ? 'main' : ''}">${n}</button>`).join('')}</div><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`); p.querySelectorAll('[data-b]').forEach(q => { q.onclick = () => tops(q.dataset.b); }); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; const p = Kit.panel('<h2>⏸ Pause</h2><div class="k-btns"><button class="main" data-a="go">▶ Reprendre</button><button data-a="again">↻ Recommencer</button><button data-a="menu">☰ Menu</button></div>'); p.querySelector('[data-a=go]').onclick = resume; p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; }
+function resume() { if (mode === 'pause') { mode = 'play'; Kit.close(); } }
+$('#tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.classList.contains('k-mute')) S.mute(!S.muted); else pause(); };
+addEventListener('keydown', e => { if (/INPUT|SELECT/.test((document.activeElement || {}).tagName)) return; const k = e.key.toLowerCase(); if (k === 'n') S.mute(!S.muted); else if (['p', 'escape', 'm'].includes(k)) mode === 'pause' ? (k === 'm' ? showMenu() : resume()) : pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+
+let dif = store.get('dif', 0);
+function showMenu() {
+  mode = 'menu'; game = show = null; for (const q of ['#hud', '#tool', '#seq']) $(q).style.display = 'none'; const st = i => [0, 1, 2].map(d => store.get('s' + (i + d * 8), 0)), open = i => i === 0 || st(i - 1).some(Boolean) || st(i).some(Boolean), db = store.get('d_' + Kit.day(), 0);
+  const p = Kit.panel(`<h1>✨ Illuminations</h1><p>Allume la maison en rythme sur des airs de Noël, ou programme ton propre spectacle et envoie-le.</p><div class="k-btns" style="margin-top:4px">${DIF.map((n, i) => `<button data-d="${i}" class="${i === dif ? 'main' : ''}">${n}</button>`).join('')}</div>
+    <div class="songs">${SONGS.map((s, i) => `<button data-n="${i}" ${open(i) ? '' : 'disabled'}>${open(i) ? '🎵' : '🔒'} ${s.n}<small><span class="stars">${starHtml(st(i)[dif])}</span> ${store.get('b' + (i + dif * 8), 0) || ''}</small></button>`).join('')}</div>
+    <div class="k-btns"><button class="main" data-a="show">🏠 Mon spectacle</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>${Kit.foot()}`, 'wide');
+  p.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { dif = +b.dataset.d; store.set('dif', dif); showMenu(); }; }); p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n + dif * 8); }); p.querySelector('[data-a=show]').onclick = () => studio(); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); Kit.bindFoot(p);
+}
+showMenu();
+window.__illuminations = { SONGS, start, step, press, studio, get game() { return game; }, get show() { return show; }, get pos() { return pos; }, get mode() { return mode; }, glow };
+</script>
+</body>
+</html>

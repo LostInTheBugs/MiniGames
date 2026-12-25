@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>Aiguilleur</title>
+<style>
+  :root { --a: #ff7a3d; --b: #d8433a; }
+  #hud { position: fixed; left: 10px; top: 10px; display: none; gap: 16px; padding: 8px 14px; z-index: 9; pointer-events: none; font-weight: 700; flex-wrap: wrap; max-width: calc(100vw - 170px); } #hud small { font-weight: 400; color: #a9b8cf; }
+  .stars { color: #ffd166; letter-spacing: 1px; } .stars u { color: rgba(255,255,255,.2); text-decoration: none; }
+  .lv { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; margin: 10px 0; } .lv button { padding: 8px 4px !important; } .lv button span { display: block; font-size: .8em; } .lv .next { outline: 2px solid var(--a); }
+</style>
+</head>
+<body>
+<div id="hud" class="k-glass"></div><div id="tool" class="k-tool" style="display:none"><button data-a="pause" title="Pause (P)">⏸</button><button class="k-mute" title="Son">🔊</button><button data-a="menu" title="Menu (M)">☰</button></div>
+<script src="kit.js?v=2026.12.001"></script>
+<script src="codes.js?v=2026.12.001"></script>
+<script src="plus.js?v=2026.12.001"></script>
+<script>
+'use strict';
+const GAME_VERSION = '2026.12.001';
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), { store, sound: S } = Kit;
+let mode = 'menu';   // menu | play | pause | over
+Kit.init({ id: 'aiguilleur', name: 'Aiguilleur', version: GAME_VERSION, safe: () => mode === 'menu', menu: () => showMenu() });
+const starHtml = n => [1, 2, 3].map(i => n >= i ? '★' : '<u>★</u>').join('');
+
+// ─── Niveaux ───
+const COL = [['#ff5a4f', 'Rouge'], ['#3f9bff', 'Bleu'], ['#ffcf3f', 'Jaune'], ['#4fd06a', 'Vert'], ['#c678ff', 'Violet'], ['#ff9a3d', 'Orange'], ['#f4f7fb', 'Blanc'], ['#ff7fc0', 'Rose']];
+const LEVELS = Array.from({ length: 20 }, (_, n) => ({ k: Math.min(8, 2 + Math.floor(n / 3) + (n > 0 ? 1 : 0)), goal: 8 + n, gap: Math.max(2.1, 5.2 - n * .17), express: n >= 5 ? .12 + n * .008 : 0, two: n >= 9 && n % 3 !== 2, look: Math.floor(n / 2) % 4 }));
+const LOOK = [['#7fb35a', '#74a850', '#3c7f3f', '#5aa04c'], ['#d8b45e', '#cda850', '#c9732e', '#dc9a3a'], ['#e3ebf2', '#d7e1ea', '#5c8577', '#e9f1f7'], ['#1b2b3f', '#192739', '#1d4a3e', '#26604d']];
+let W = 1200, H = 700, sc = 1, ox = 0, oy = 0, port = false, nodes = [], edges = [], stations = [], entries = [], trains = [], game = null, bgc = null, rnd = Math.random, fx = [], seq = 0;
+const P = (x, y) => port ? [y, x] : [x, y];   // sur un téléphone, les trains descendent
+function edge(x0, y0, x1, y1) { const pts = [], m = (x0 + x1) / 2; let len = 0; for (let i = 0; i <= 26; i++) { const t = i / 26, u = 1 - t, x = u * u * u * x0 + 3 * u * u * t * m + 3 * u * t * t * m + t * t * t * x1, y = u * u * u * y0 + 3 * u * u * t * y0 + 3 * u * t * t * y1 + t * t * t * y1; if (i) len += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]); pts.push([x, y, len]); } const e = { pts, len, to: null }; edges.push(e); return e; }
+function network(cfg, r) {
+  nodes = []; edges = []; stations = []; entries = []; const L = port ? 1150 : 1200, B = port ? 700 : 660, k = cfg.k, ys = Array.from({ length: k }, (_, i) => 62 + (B - 124) * (k === 1 ? .5 : i / (k - 1))), cols = COL.map((_, i) => i).slice(0, k); for (let i = k - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cols[i], cols[j]] = [cols[j], cols[i]]; }
+  const plan = (a, b) => { if (b - a === 1) return { leaf: a, d: 0, y: ys[a] }; const c = a + 1 + Math.floor(r() * (b - a - 1)), m = Math.abs(c - (a + b) / 2) > 1.4 ? Math.round((a + b) / 2) : c, u = plan(a, m), l = plan(m, b); return { u, l, d: 1 + Math.max(u.d, l.d), y: (u.y + l.y) / 2 }; }, tree = plan(0, k), x0 = cfg.two ? 330 : 190, x1 = L - 95, wx = d => x1 - d * (x1 - x0) / tree.d;
+  const make = (t, e) => { if (t.leaf !== undefined) { const s = { i: t.leaf, c: cols[t.leaf], x: x1, y: t.y, pop: 0 }; stations.push(s); e.to = s; e.end = true; return; } const n = { x: wx(t.d), y: t.y, on: r() < .5 ? 1 : 0, out: [], turn: 0 }; nodes.push(n); e.to = n; for (const q of [t.u, t.l]) { const f = edge(n.x, n.y, q.leaf !== undefined ? x1 : wx(q.d), q.y); n.out.push(f); make(q, f); } };
+  if (cfg.two) { const mx = 210, trunk = edge(mx, tree.y, x0, tree.y); trunk.merge = true; for (const y of [B * .24, B * .76]) { const e = edge(-60, y, mx, tree.y); e.to = { join: true, x: mx, y: tree.y }; e.next = trunk; entries.push(e); } make(tree, trunk); } else { const e = edge(-60, tree.y, x0, tree.y); entries.push(e); make(tree, e); }
+  W = port ? 700 : 1200; H = port ? 1150 : 660;
+}
+function start(n, day) {
+  const cfg = day ? { ...LEVELS[11], k: 6, goal: 28, gap: 3 } : n === 'sansfin' ? { k: 6, goal: Infinity, gap: 4, express: .2, two: true, look: 3 } : LEVELS[n], r = Kit.rng(day ? Kit.dayNo(day) * 83 + 3 : n === 'sansfin' ? Math.floor(Math.random() * 1e6) : 900 + n * 17); port = innerHeight > innerWidth * 1.05; network(cfg, r); rnd = day ? r : Math.random; bgc = null;
+  trains = []; fx = []; game = { n, day, cfg, t: 0, next: 1, sent: 0, ok: 0, bad: 0, row: 0, score: 0, last: -1 }; mode = 'play'; Kit.close(); $('#hud').style.display = $('#tool').style.display = 'flex'; hud(); fit();
+  Kit.toast(day ? '📅 Défi du jour' : n === 0 ? 'Touche un aiguillage pour le changer : chaque train va à la gare de sa couleur' : n === 5 ? '🚄 Les express arrivent : ils vont vite et rattrapent les autres' : n === 9 ? '✋ Deux lignes se rejoignent : touche un train pour l\'arrêter ou le faire repartir' : n === 'sansfin' ? '♾️ Sans fin : trois erreurs et c\'est terminé' : `Niveau ${n + 1} : ${cfg.goal} trains, ${cfg.k} gares`, 5000);
+}
+const again = () => start(game.n, game.day);
+function hud() { const g0 = game; $('#hud').innerHTML = `<div><small>Trains</small> <b>${g0.ok}</b>${isFinite(g0.cfg.goal) ? `<small> / ${g0.cfg.goal}</small>` : ''}</div><div><small>Points</small> <b>${g0.score}</b></div><div><small>Erreurs</small> ${'❌'.repeat(Math.min(3, g0.bad))}${'·'.repeat(Math.max(0, 3 - g0.bad))}</div>${g0.row > 4 ? `<div>🔥 ${g0.row}</div>` : ''}`; }
+// position d'un point du train, d unités derrière la tête
+function where(T, d) { let s = T.s - d, i = T.route.length - 1; while (s < 0 && i > 0) s += T.route[--i].len; const p = T.route[i].pts; if (s <= 0) return [p[0][0] + s, p[0][1], 0]; let k = 1; while (k < p.length - 1 && p[k][2] < s) k++; const a = p[k - 1], b = p[k], f = clamp((s - a[2]) / (b[2] - a[2] || 1), 0, 1.6); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])]; }
+const CAR = 34, size = T => (T.cars - 1) * CAR + 26;
+const busy = n => trains.some(T => { const i = T.route.findIndex(e => n.out.includes(e)); if (i < 0) return false; let past = T.s; for (let k = i; k < T.route.length - 1; k++) past += T.route[k].len; return past < size(T); });
+function toggle(n) { if (mode !== 'play') return; if (busy(n)) { S.tone(150, 0, .14, .16, 'square'); n.no = .4; return; } n.on ^= 1; n.turn = 1; S.hiss(0, .06, .25, 'bandpass', 1500); S.tone(320, 0, .06, .16, 'square', 210); }
+function hold(T) { T.hold = !T.hold; S.tone(T.hold ? 300 : 500, 0, .1, .14, 'triangle'); }
+function spawn() {
+  const g0 = game, e = entries[Math.floor(rnd() * entries.length)], x = rnd() < g0.cfg.express, room = trains.every(T => T.route[0] !== e || T.route.length > 1 || T.s - size(T) > (x ? 190 : 60)); let c = Math.floor(rnd() * stations.length); if (c === g0.last && rnd() < .6) c = (c + 1) % stations.length; if (!room) { g0.next = .5; return; } g0.last = c;
+  trains.push({ id: ++seq, c: stations[c].c, route: [e], s: 0, v: x ? 165 : 98, x, cars: x ? 3 : 2 + Math.floor(rnd() * 3), hold: false }); g0.sent++; S.tone(x ? 880 : 587, 0, .16, .1, 'triangle'); S.tone(x ? 1108 : 740, 0, .16, .08, 'triangle');
+}
+function step(dt) {
+  for (const n of nodes) { n.turn = Math.max(0, n.turn - dt * 6); if (n.no > 0) n.no -= dt; } for (const s of stations) s.pop = Math.max(0, s.pop - dt * 1.6); for (const f of fx) f.t += dt; fx = fx.filter(f => f.t < 1.3); if (mode !== 'play') return; const g0 = game; g0.t += dt;
+  if ((g0.next -= dt) <= 0 && g0.sent < g0.cfg.goal + g0.bad) { const k = isFinite(g0.cfg.goal) ? 1 : Math.max(.45, 1 - g0.ok / 130); g0.next = g0.cfg.gap * k * (.75 + rnd() * .5); spawn(); }
+  for (const T of trains) {
+    if (T.hold || T.gone) continue; T.s += T.v * dt; let e = T.route[T.route.length - 1];
+    while (T.s >= e.len && !e.end) { T.s -= e.len; e = e.next || e.to.out[e.to.on]; T.route.push(e); } if (e.end && T.s >= e.len - 8) arrive(T, e.to);
+  }
+  for (let i = 0; i < trains.length; i++) for (let j = i + 1; j < trains.length; j++) { const A = trains[i], B = trains[j]; if (A.gone || B.gone) continue; let hit = false; for (let a = 0; a < A.cars && !hit; a++) { const p = where(A, a * CAR); if (p[0] < -20) continue; for (let b = 0; b < B.cars; b++) { const q = where(B, b * CAR); if (q[0] > -20 && Math.hypot(p[0] - q[0], p[1] - q[1]) < 21) { hit = p; break; } } } if (hit) { A.gone = B.gone = true; g0.sent -= 1; fx.push({ x: hit[0], y: hit[1], t: 0, boom: 1 }); S.hiss(0, 1.1, .7, 'lowpass', 1200, 70); wrong('💥 Collision !'); } }
+  trains = trains.filter(T => !T.gone); if (g0.bad >= 3) return finish(false); if (g0.ok >= g0.cfg.goal) finish(true);
+}
+function wrong(why) { game.bad++; game.row = 0; Kit.toast(why, 1400); S.tone(200, 0, .3, .2, 'sawtooth', 120); hud(); }
+function arrive(T, s) {
+  T.gone = true; const g0 = game; if (T.c !== s.c) { fx.push({ x: s.x, y: s.y, t: 0, s: '❌' }); return wrong('Mauvaise gare'); }
+  g0.ok++; g0.row++; const pts = (T.x ? 20 : 10) + Math.min(20, g0.row); g0.score += pts; s.pop = 1; fx.push({ x: s.x, y: s.y, t: 0, s: '+' + pts }); Plus.add('train'); Plus.max('row', g0.row); if (T.x) Plus.add('express'); if (g0.n === 'sansfin') Plus.max('endless', g0.ok); S.tone(660, 0, .09, .14, 'triangle'); S.tone(880 + Math.min(12, g0.row) * 30, .08, .15, .14, 'triangle'); hud();
+}
+function finish(ok) {
+  mode = 'over'; const g0 = game, inf = g0.n === 'sansfin', stars = ok ? 3 - g0.bad : 0, key = g0.day ? 'd_' + g0.day : 'b' + g0.n, rec = g0.score > store.get(key, 0); if (rec) store.set(key, g0.score); (ok ? S.win : S.lose)();
+  if (!g0.day && !inf) { if (stars > store.get('s' + g0.n, 0)) store.set('s' + g0.n, stars); const l = LEVELS.map((_, i) => store.get('s' + i, 0)); Plus.max('done', l.filter(Boolean).length); Plus.max('stars', l.reduce((a, b) => a + b, 0)); if (ok && !g0.bad) Plus.add('clean'); }
+  setTimeout(() => { if (mode !== 'over' || game !== g0) return; const next = ok && !g0.day && !inf && g0.n + 1 < LEVELS.length, p = Kit.panel(`<h2>${ok ? '🚉 Tout le monde est arrivé !' : '🛑 Trop d\'erreurs, la ligne est coupée'}</h2><p>${g0.ok} trains à bon port, ${g0.bad} erreur${g0.bad > 1 ? 's' : ''}.</p>${g0.day || inf ? '' : `<div class="stars" style="font-size:2em">${starHtml(stars)}</div>`}<p style="color:#fff;font-size:1.2em"><b>${g0.score}</b> points ${rec && g0.score ? '· 🏆 record !' : ''}</p>${g0.day || inf ? Kit.publishHtml() : ''}${ok && !g0.day && !inf ? Codes.chip(Codes.save('AG', codeNow(), true)) : ''}<div class="k-btns">${next ? '<button class="main" data-a="next">▶ Niveau suivant</button>' : ''}<button ${next ? '' : 'class="main"'} data-a="again">↻ Rejouer</button><button data-a="menu">☰ Menu</button></div>`);
+    if (next) p.querySelector('[data-a=next]').onclick = () => start(g0.n + 1); p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; if (g0.day || inf) Kit.bindPublish(p, g0.day ? 'defi' : 'sansfin', g0.score, g0.day); }, 900);
+}
+
+// ─── Dessin ───
+let dpr = 1; const { cv, g } = Kit.canvas((a, b, d) => { dpr = d; fit(); });
+function fit() { const top = 58; sc = Math.min(innerWidth / W, (innerHeight - top - 8) / H); ox = (innerWidth - W * sc) / 2; oy = top + (innerHeight - top - 8 - H * sc) / 2; bgc = null; }
+function trace(x, e, w, col, dash, part) { x.strokeStyle = col; x.lineWidth = w; x.lineCap = dash ? 'butt' : 'round'; x.lineJoin = 'round'; x.setLineDash(dash || []); x.beginPath(); e.pts.forEach((p, i) => { if (part && p[2] > part) return; const q = P(p[0], p[1]); x[i ? 'lineTo' : 'moveTo'](q[0], q[1]); }); x.stroke(); x.setLineDash([]); }
+function paint() {   // décor et voies, dessinés une fois
+  const c = document.createElement('canvas'); c.width = innerWidth * dpr; c.height = innerHeight * dpr; const x = c.getContext('2d'), look = LOOK[game ? game.cfg.look : 0], r = Kit.rng(77 + edges.length); x.scale(dpr, dpr); x.fillStyle = look[0]; x.fillRect(0, 0, innerWidth, innerHeight);
+  x.fillStyle = look[1]; for (let i = 0; i < 60; i++) { x.beginPath(); x.ellipse(r() * innerWidth, r() * innerHeight, 40 + r() * 90, 18 + r() * 30, 0, 0, TAU); x.fill(); } x.translate(ox, oy); x.scale(sc, sc); const all = edges.flatMap(e => e.pts).map(p => P(p[0], p[1])), X0 = -ox / sc, Y0 = -oy / sc, XW = innerWidth / sc, YH = innerHeight / sc, far = (a, b, d) => all.every(p => Math.hypot(p[0] - a, p[1] - b) > d) && stations.every(s => { const q = P(s.x, s.y); return Math.hypot(q[0] - a, q[1] - b) > d + 45; });
+  const things = Array.from({ length: 150 }, () => [X0 + r() * XW, Y0 + r() * YH, r()]).filter(q => far(q[0], q[1], 50)).sort((a, b) => a[1] - b[1]); for (const [a, b, k] of things) { x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(a + 5, b + 5, 19, 9, 0, 0, TAU); x.fill(); if (k < .1) { x.fillStyle = '#e9dcc3'; x.fillRect(a - 17, b - 22, 34, 24); x.fillStyle = '#b5533c'; x.beginPath(); x.moveTo(a - 22, b - 21); x.lineTo(a, b - 40); x.lineTo(a + 22, b - 21); x.fill(); x.fillStyle = game && game.cfg.look === 3 ? '#ffdf8a' : '#6b8fa8'; x.fillRect(a - 10, b - 15, 7, 8); x.fillRect(a + 4, b - 15, 7, 8); } else { x.fillStyle = '#6b4a2c'; x.fillRect(a - 2, b - 8, 4, 12); for (let i = 0; i < 3; i++) { x.fillStyle = i < 2 ? look[2] : look[3]; x.beginPath(); x.moveTo(a - 17 + i * 4, b - 6 - i * 11); x.lineTo(a, b - 30 - i * 11); x.lineTo(a + 17 - i * 4, b - 6 - i * 11); x.fill(); } } }
+  for (const e of edges) trace(x, e, 27, game && game.cfg.look === 3 ? '#39414d' : '#a79c8b'); for (const e of edges) trace(x, e, 21, '#6d5238', [5, 7]); for (const e of edges) { trace(x, e, 13, '#59616c'); trace(x, e, 8, game && game.cfg.look === 3 ? '#39414d' : '#a79c8b'); trace(x, e, 8, 'rgba(109,82,56,.85)', [5, 7]); } bgc = c;
+}
+const rr = (x, y, w, h, r, f) => { g.fillStyle = f; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }, txt = (s, x, y, z, f) => { g.font = `800 ${z}px sans-serif`; g.fillStyle = f || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); };
+function sign(i, x, y, r, f) { g.fillStyle = f; g.beginPath(); if (i === 0) g.arc(x, y, r, 0, TAU); else if (i === 1) g.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7); else { const n = [0, 0, 3, 5, 4, 6, 4, 3][i], st = i === 3 || i === 6 ? .45 : 1, m = st < 1 ? n * 2 : n; for (let k = 0; k < m; k++) { const a = k / m * TAU + (i === 7 ? Math.PI / 2 : -Math.PI / 2), q = st < 1 && k % 2 ? r * st : r * 1.15; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } } g.closePath(); g.fill(); }   // une forme par couleur
+function draw(t) {
+  if (!edges.length) return; if (!bgc) paint(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bgc, 0, 0); g.setTransform(dpr * sc, 0, 0, dpr * sc, ox * dpr, oy * dpr);
+  for (const n of nodes) { trace(g, n.out[n.on], 5, 'rgba(255,225,90,.95)', null, 105); }
+  for (const T of trains) for (let i = T.cars - 1; i >= 0; i--) { const q = where(T, i * CAR), a = where(T, i * CAR + 14), b = where(T, i * CAR - 12), [x, y] = P(q[0], q[1]), h = port ? Math.atan2(b[0] - a[0], b[1] - a[1]) : Math.atan2(b[1] - a[1], b[0] - a[0]), col = COL[T.c][0]; g.save(); g.translate(x, y); g.rotate(h); rr(-14, -8, 31, 20, 5, 'rgba(0,0,0,.3)'); rr(-16, -11, 32, 22, i ? 4 : 8, col); rr(-13, -7, 26, 14, 3, 'rgba(0,0,0,.2)'); if (!i) { rr(6, -8, 7, 16, 3, '#23354a'); if (T.x) { g.fillStyle = '#fff'; g.fillRect(-16, -2, 22, 4); } g.fillStyle = 'rgba(255,240,170,.9)'; g.beginPath(); g.arc(17, -6, 2.6, 0, TAU); g.arc(17, 6, 2.6, 0, TAU); g.fill(); if (game && game.cfg.look === 3) { g.fillStyle = 'rgba(255,240,170,.13)'; g.beginPath(); g.moveTo(16, 0); g.lineTo(105, -30); g.lineTo(105, 30); g.fill(); } } g.rotate(-h); if (i) sign(T.c, 0, 0, 6, T.c === 6 ? '#33404f' : '#fff'); g.restore(); if (!i && T.hold) { rr(x - 15, y - 44, 30, 26, 8, '#e0403a'); txt('✋', x, y - 31, 17); } }
+  for (const s of stations) { const [x, y] = P(s.x + 38, s.y), k = 1 + s.pop * .15, col = COL[s.c][0]; g.save(); g.translate(x, y); g.scale(k, k); rr(-33, -26, 72, 58, 9, 'rgba(0,0,0,.28)'); rr(-36, -30, 72, 58, 9, '#f3ead6'); rr(-41, -36, 82, 19, 6, col); rr(-24, 6, 14, 22, 2, '#6b4a34'); rr(8, 6, 16, 12, 2, '#6f97b5'); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -3, 14, 0, TAU); g.fill(); sign(s.c, 0, -3, 8.5, s.c === 6 ? '#8b97a6' : col); g.restore(); }
+  for (const n of nodes) { const [x, y] = P(n.x, n.y), b = busy(n); g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(x + 2, y + 4, 23, 0, TAU); g.fill(); g.fillStyle = n.no > 0 ? '#e0403a' : b ? '#7a8390' : '#1f2c40'; g.beginPath(); g.arc(x, y, 22, 0, TAU); g.fill(); g.strokeStyle = b ? '#a9b1bc' : '#ffe15a'; g.lineWidth = 4; g.stroke(); const e = n.out[n.on].pts[8], [ex, ey] = P(e[0], e[1]), a = Math.atan2(ey - y, ex - x); g.save(); g.translate(x, y); g.rotate(a + n.turn * (n.on ? -.8 : .8)); g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-10, 0); g.lineTo(11, 0); g.moveTo(4, -7); g.lineTo(11, 0); g.lineTo(4, 7); g.stroke(); g.restore(); }
+  for (const f of fx) { const [x, y] = P(f.x, f.y); if (f.boom) { for (let i = 0; i < 14; i++) { const a = i * 2.4, d = f.t * (60 + i * 7); g.fillStyle = i % 2 ? `rgba(255,150,40,${1 - f.t / 1.3})` : `rgba(80,80,90,${.7 * (1 - f.t / 1.3)})`; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 15 + f.t * 16, 0, TAU); g.fill(); } } else { g.globalAlpha = 1 - f.t / 1.3; g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.6)'; g.font = '800 30px sans-serif'; g.textAlign = 'center'; g.strokeText(f.s, x, y - 48 - f.t * 36); txt(f.s, x, y - 48 - f.t * 36, 30); g.globalAlpha = 1; } }
+}
+let last = performance.now(); requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(now / 1000); });
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'play') return; const x = (e.clientX - ox) / sc, y = (e.clientY - oy) / sc; let b = Math.max(38, 26 / sc), hit = null; for (const n of nodes) { const q = P(n.x, n.y), d = Math.hypot(q[0] - x, q[1] - y); if (d < b) { b = d; hit = n; } } if (hit) return toggle(hit);
+  b = Math.max(30, 24 / sc); for (const T of trains) for (let i = 0; i < T.cars; i++) { const w = where(T, i * CAR), q = P(w[0], w[1]), d = Math.hypot(q[0] - x, q[1] - y); if (d < b) { b = d; hit = T; } } if (hit) hold(hit);
+});
+
+// ─── Codes de reprise : les étoiles de chaque niveau (ajouter seulement à la fin) ───
+Plus.init({ id: 'aiguilleur', daily: () => start(0, Kit.day()) });
+const codeNow = () => { const l = Array.from({ length: LEVELS.length }, (_, i) => store.get('s' + i, 0)); return l.some(Boolean) ? l : null; };
+Codes.init({ key: 'aiguilleur_codes', kinds: { AG: {
+  enc: l => l.map(n => [n, 4]), dec: r => Array.from({ length: LEVELS.length }, () => r(4)), now: codeNow,
+  label: l => `${l.filter(Boolean).length} niveaux sur ${LEVELS.length}, ${l.reduce((a, b) => a + b, 0)} ★`,
+  apply: l => { l.forEach((n, i) => store.set('s' + i, n)); showMenu(); },
+} } });
+const nextLevel = () => { let n = 0; while (n < LEVELS.length - 1 && store.get('s' + n, 0)) n++; return n; };
+const levelGrid = () => { const x = nextLevel(); return `<div class="lv">${Array.from({ length: LEVELS.length }, (_, i) => `<button data-n="${i}" class="${i === x ? 'next' : ''}" ${i > x ? 'disabled' : ''}>${i + 1}<span class="stars">${starHtml(store.get('s' + i, 0))}</span></button>`).join('')}</div>`; };
+const BOARDS = [['defi', '📅 Défi du jour'], ['sansfin', '♾️ Sans fin']];
+function tops(b) { const p = Kit.panel(`<h2>🏆 Classement</h2><div class="k-btns" style="margin:0 0 8px">${BOARDS.map(([k, n]) => `<button data-b="${k}" class="${k === b ? 'main' : ''}">${n}</button>`).join('')}</div><div class="lst">Chargement…</div><div class="k-btns"><button data-a="menu">Retour</button></div>`); p.querySelectorAll('[data-b]').forEach(q => { q.onclick = () => tops(q.dataset.b); }); p.querySelector('[data-a=menu]').onclick = showMenu; Kit.showTop(p.querySelector('.lst'), b, b === 'defi' ? Kit.day() : null, 20); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; const p = Kit.panel('<h2>⏸ Pause</h2><div class="k-btns"><button class="main" data-a="go">▶ Reprendre</button><button data-a="again">↻ Recommencer</button><button data-a="menu">☰ Menu</button></div>'); p.querySelector('[data-a=go]').onclick = resume; p.querySelector('[data-a=again]').onclick = again; p.querySelector('[data-a=menu]').onclick = showMenu; }
+function resume() { if (mode === 'pause') { mode = 'play'; Kit.close(); } }
+$('#tool').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.classList.contains('k-mute')) S.mute(!S.muted); else pause(); };
+addEventListener('keydown', e => { if (/INPUT|SELECT/.test((document.activeElement || {}).tagName)) return; const k = e.key.toLowerCase(); if (k === 'n') S.mute(!S.muted); else if (['p', 'escape', 'm'].includes(k)) mode === 'pause' ? (k === 'm' ? showMenu() : resume()) : pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('.k-mute').textContent = S.muted ? '🔇' : '🔊';
+
+function showMenu() {
+  mode = 'menu'; game = null; trains = []; $('#hud').style.display = $('#tool').style.display = 'none'; const n = nextLevel(), db = store.get('d_' + Kit.day(), 0), ib = store.get('bsansfin', 0), p = Kit.panel(`<h1>🚂 Aiguilleur</h1><p>Les trains n'attendent pas. Change les aiguillages au bon moment pour envoyer chacun à la gare de sa couleur, sans collision.</p>
+    <div class="k-btns"><button class="main" data-a="play">▶ Niveau ${n + 1}</button><button data-a="inf">♾️ Sans fin${ib ? ` · ${ib} pts` : ''}</button><button data-a="day">📅 Défi du jour${db ? ` · ${db} pts` : ''}</button><button data-a="top">🏆 Classement</button><button data-cd-open>🔑 Code</button></div>${levelGrid()}${Kit.foot()}`, 'wide');
+  p.querySelector('[data-a=play]').onclick = () => start(n); p.querySelector('[data-a=inf]').onclick = () => start('sansfin'); p.querySelector('[data-a=day]').onclick = () => start(0, Kit.day()); p.querySelector('[data-a=top]').onclick = () => tops('defi'); p.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => start(+b.dataset.n); }); Kit.bindFoot(p);
+  port = innerHeight > innerWidth * 1.05; network({ k: 7, two: true }, Kit.rng(12)); fit();
+}
+showMenu();
+window.__aiguilleur = { LEVELS, start, step, toggle, hold, busy, get nodes() { return nodes; }, get trains() { return trains; }, get stations() { return stations; }, get game() { return game; }, get mode() { return mode; } };
+</script>
+</body>
+</html>

@@ -10,6 +10,10 @@ A collection of self-contained web mini-games — pure HTML5/Canvas browser game
 | 🔌 **Panne réseau** | [`panne/`](panne/) | 2026.12.004 | Network repair puzzle: turn the cables to connect every workstation to the server before the phone rings. |
 | 🚜 **Chasse-neige** | [`neige/`](neige/) | 2026.12.004 | Snow plough game: clear the streets before the 8 a.m. rush. |
 | 🛸 **Course de drones** | [`drones/`](drones/) | 2026.12.002 | 3D drone racing through rings, alone, against the clock or online with up to 4 pilots. |
+| 🗄️ **Salle serveur** | [`serveurs/`](serveurs/) | 2026.12.001 | Server room game: run between the racks to replace cables and disks, fix the air conditioning and put out fires. |
+| 🥕 **Potager** | [`potager/`](potager/) | 2026.12.001 | Vegetable garden game: sow, water, protect from frost and slugs, over four seasons. |
+| 🚂 **Aiguilleur** | [`aiguilleur/`](aiguilleur/) | 2026.12.001 | Railway game: set the switches in time to send each train to the station of its colour. |
+| ✨ **Illuminations** | [`illuminations/`](illuminations/) | 2026.12.001 | Christmas lights rhythm game, with an editor to program your own show and send it as a link. |
 | 🌊 **Flood City** | [`floodcity/`](floodcity/) | 2026.12.004 | 3D flood-defense game — build walls, dig trenches and protect your city from the waves. Three.js (bundled). |
 | 🐸 **Frogger** | [`frogger/`](frogger/) | 2026.12.004 | Remake of the classic arcade crossing game — five road lanes, five river lanes and six homes. Pure HTML5 Canvas, no dependencies. |
 
@@ -23,6 +27,10 @@ Each game is versioned independently with the `YEAR.MONTH.NNN` scheme and releas
 - `panne-2026.12.004`
 - `neige-2026.12.004`
 - `drones-2026.12.002`
+- `serveurs-2026.12.001`
+- `potager-2026.12.001`
+- `aiguilleur-2026.12.001`
+- `illuminations-2026.12.001`
 - `floodcity-2026.12.004`
 - `frogger-2026.12.004`
 
@@ -48,7 +56,7 @@ You can also simply open the game's `index.html` in a browser (Firefighter and F
 ├── floodcity/             # game + visual verification harness
 ├── frogger/               # game + update client
 ├── tests/                 # automatic tests (all games, relay, two-player game)
-├── tour/ panne/ neige/ drones/   # small games built on shared/kit.js
+├── tour/ panne/ neige/ drones/ serveurs/ potager/ aiguilleur/ illuminations/   # small games built on shared/kit.js
 ├── hub/                   # home page: daily challenges, trophies, offline mode (service worker), nginx image
 ├── shared/                # kit.js (common code), codes.js (resume codes), plus.js (trophies, gamepad); sync.js copies them, offline.js lists the files kept offline
 ├── VERSION                # repository version

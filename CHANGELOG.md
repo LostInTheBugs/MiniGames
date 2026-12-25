@@ -4,6 +4,11 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.008] — 2026-12-25
+
+### Added
+- Four new games: Salle serveur (`serveurs/`), Potager (`potager/`), Aiguilleur (`aiguilleur/`), Illuminations (`illuminations/`)
+
 ## [2026.12.007] — 2026-12-25
 
 ### Added

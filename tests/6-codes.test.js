@@ -12,6 +12,7 @@ const type = async (p, code) => { await p.evaluate(() => window.Codes.open()); a
 const done = async v => { check(!v.e.length, v.e.join('\n')); await v.close(); };
 // games that keep a progress: the seed is what the browser stored, `keys` must come back identical elsewhere
 const KEPT = {
+  serveurs: { serveurs_s0: 3, serveurs_s4: 1 }, potager: { potager_s0: 2, potager_s11: 3 }, aiguilleur: { aiguilleur_s0: 1, aiguilleur_s19: 2 }, illuminations: { illuminations_s0: 3, illuminations_s23: 1 },
   tour: { tour_best_campagne: 34, tour_best_ile: 13 }, panne: { panne_s0: 3, panne_s1: 1, panne_s2: 2 }, neige: { neige_s0: 2, neige_s1: 3 },
   floodcity: { floodcity_level_ile: 7, floodcity_level_polder: 3 }, firefighter: { firefighter_unlocked_port: 6, firefighter_credits: 1234, firefighter_upgrades: { fpt: true, armor: true } },
 };

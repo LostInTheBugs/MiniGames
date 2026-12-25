@@ -20,7 +20,7 @@ exports.tests = {
     await w.p.click('#b-tro'); check(await w.p.$$eval('.tro .won', l => l.length) >= 2, 'no trophy in the list'); check(await w.p.evaluate(() => Object.keys(window.Plus.GAMES).every(g => window.Plus.list(g).length >= 20)), 'less than 20 trophies in a game'); check(!v.e.length, v.e.join()); await done(w);
   },
   async 'the links of the home page start the daily challenge'(c) {
-    const MODE = { tour: '__tour', panne: '__panne', neige: '__neige', drones: '__drones' };
+    const MODE = { tour: '__tour', panne: '__panne', neige: '__neige', drones: '__drones', serveurs: '__serveurs', potager: '__potager', aiguilleur: '__aiguilleur', illuminations: '__illuminations' };
     for (const [g, k] of Object.entries(MODE)) { const v = await visit(c, `/${g}/#defi`); await v.p.waitForFunction(q => !['menu', undefined].includes((window[q] || {}).mode), k, { timeout: 20000 }); await done(v); }
     for (const [g, f] of [['floodcity', () => window.__fc && window.__fc.s.id], ['firefighter', () => !!document.querySelector('#home.hidden')]]) { const v = await visit(c, `/${g}/#defi`); await v.p.waitForFunction(f, null, { timeout: 40000 }); await done(v); }
   },
