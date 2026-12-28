@@ -17,6 +17,7 @@ A collection of self-contained web mini-games — pure HTML5/Canvas browser game
 | 🎉 **Mode soirée** | [`soiree/`](soiree/) | 2026.12.001 | Party games: one screen shows the game, two to eight phones are the controllers. |
 | 🌊 **Flood City** | [`floodcity/`](floodcity/) | 2026.12.006 | 3D flood-defense game — build walls, dig trenches and protect your city from the waves. Three.js (bundled). |
 | 🐸 **Frogger** | [`frogger/`](frogger/) | 2026.12.005 | Remake of the classic arcade crossing game — five road lanes, five river lanes and six homes. Pure HTML5 Canvas, no dependencies. |
+| 🧱 **Arkanoid** | [`arkanoid/`](arkanoid/) | 2026.12.001 | Arcade breakout — nine walls, a boss every third wall and seven power-up capsules (laser, wide, catch, slow, secret exit, ×3, extra life). Pure HTML5 Canvas, no dependencies. |
 
 ## Versions and releases
 
@@ -35,6 +36,7 @@ Each game is versioned independently with the `YEAR.MONTH.NNN` scheme and releas
 - `soiree-2026.12.001`
 - `floodcity-2026.12.006`
 - `frogger-2026.12.005`
+- `arkanoid-2026.12.001`
 
 Release notes are extracted from the game's own `CHANGELOG.md`. The root `VERSION` file tracks repository-level changes only — see [CHANGELOG.md](CHANGELOG.md).
 
@@ -57,6 +59,7 @@ You can also simply open the game's `index.html` in a browser (Firefighter and F
 ├── firefighter/           # game + map previews (relay/ = co-op WebSocket relay, Docker)
 ├── floodcity/             # game + visual verification harness
 ├── frogger/               # game + update client
+├── arkanoid/              # game
 ├── tests/                 # automatic tests (all games, relay, two-player game)
 ├── tour/ panne/ neige/ drones/ serveurs/ potager/ aiguilleur/ illuminations/ soiree/   # small games built on shared/kit.js
 ├── hub/                   # home page: daily challenges, trophies, offline mode (service worker), nginx image

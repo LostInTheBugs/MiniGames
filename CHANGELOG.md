@@ -4,6 +4,11 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.011] — 2026-12-28
+
+### Added
+- Arkanoid (`arkanoid/`): arcade breakout — nine walls, a boss every third wall, seven power-up capsules; trophies and home-page listing
+
 ## [2026.12.010] — 2026-12-25
 
 ### Added
