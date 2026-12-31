@@ -187,8 +187,7 @@ const CAP_WEIGHTS = [["L",16],["E",16],["C",14],["S",16],["B",11],["D",22],["P",
 // clés de trophées (shared/plus.js) associées à chaque capsule
 const CAP_STAT = { L: "laser", E: "wide", C: "catch", S: "slow", B: "sortie", D: "multi", P: "life", M: "mega" };
 
-// Les 9 manches : 8 murs + le DOH. '.' vide, '1'-'8' couleur, 'S' argent, 'G' or
-const WALL_NAMES = ["PREMIER CONTACT","DAMIER","PYRAMIDE","LOSANGE","COLONNES","FORTERESSE","ZIGZAG","LA MAÎTRISE","DOH"];
+// 15 manches : 12 murs + 3 boss. '.' vide, '1'-'8' couleur, 'S' argent, 'G' or
 const WALLS = [
 [ // 1 — PREMIER CONTACT : l'hommage au premier mur de l'original
   "1111111111111",
@@ -260,6 +259,70 @@ const WALLS = [
   "..G.......G..",
 ],
 ];
+const NEW_WALLS = [
+[ // 11 — LA MÈCHE : chaîne d'explosives (X) qui ouvre le coffre d'argent (S)
+  "....11111....",
+  "...1X2X2X1...",
+  "..1X22222X1..",
+  ".1X2XXXXX2X1.",
+  "..1X22222X1..",
+  "...1X2X2X1...",
+  "....11111....",
+  ".....SSS.....",
+  "..222222222..",
+],
+[ // 12 — DEUX CHAMBRES : deux chambres séparées par un mur d'or, entrée en bas
+  "GGGGGGGGGGGGG",
+  "G11111G22222G",
+  "G33333G44444G",
+  "G5S555G66666G",
+  "G77777G88888G",
+  "G11111G22222G",
+  "G33333G44444G",
+  ".............",
+],
+[ // 13 — LE CŒUR : un cœur plein, cœur d'argent au centre
+  ".22.......22.",
+  ".333.....333.",
+  ".33433333343.",
+  ".33445S54433.",
+  "..344555443..",
+  "...3455543...",
+  "....34543....",
+  ".....343.....",
+  "......3......",
+],
+[ // 14 — ESCALIERS : deux escaliers qui montent vers le centre
+  "1...........1",
+  "11.........11",
+  "111.......111",
+  "1111.....1111",
+  "11111...11111",
+  "111111.111111",
+  ".S222222222S.",
+  "..333333333..",
+],
+];
+const WALL_DEFS = WALLS.concat(NEW_WALLS);
+// Table unique des 15 manches : type "wall" (wall = index dans WALL_DEFS) ou "boss".
+const ROUNDS = [
+  { type: "wall", name: "PREMIER CONTACT", wall: 0 },
+  { type: "wall", name: "DAMIER", wall: 1 },
+  { type: "wall", name: "PYRAMIDE", wall: 2 },
+  { type: "wall", name: "LOSANGE", wall: 3 },
+  { type: "boss", name: "LA SENTINELLE", boss: "sentinel" },
+  { type: "wall", name: "COLONNES", wall: 4 },
+  { type: "wall", name: "FORTERESSE", wall: 5 },
+  { type: "wall", name: "ZIGZAG", wall: 6 },
+  { type: "wall", name: "LA MAÎTRISE", wall: 7 },
+  { type: "boss", name: "LES JUMEAUX", boss: "twins" },
+  { type: "wall", name: "LA MÈCHE", wall: 8 },
+  { type: "wall", name: "DEUX CHAMBRES", wall: 9 },
+  { type: "wall", name: "LE CŒUR", wall: 10 },
+  { type: "wall", name: "ESCALIERS", wall: 11 },
+  { type: "boss", name: "DOH", boss: "doh" },
+];
+const TOTAL_ROUNDS = ROUNDS.length;
 
 // ============ État ============
 let state = "menu"; // menu | banner | play | dying | roundwin | bossdie | victory | over | pause
@@ -279,7 +342,7 @@ let gems = [];       // {x,y,vy,phase,deadly}
 let particles = [];
 let popups = [];
 let portal = null;   // {y,h,t}
-let doh = null;      // {x,y,hp,maxHp,t,flashT,spitT}
+let bosses = [];     // boss en cours : {kind,x,y,w,h,hp,maxHp,t,flashT,spitT,vx,angle,speedMul}
 let banner = null;   // {t,max,text,sub}
 let shakeT = 0, dieT = 0, thenGameOver = false;
 let winT = 0, bossT = 0;
@@ -430,7 +493,7 @@ function saveHi() {
 }
 
 // ============ Manches ============
-function buildWall(n) { buildWallFromRows(WALLS[n - 1]); }
+function buildWall(n) { buildWallFromRows(WALL_DEFS[ROUNDS[n - 1].wall]); }
 function buildWallFromRows(rows, daily) {
   bricks = []; grid = {};
   for (let r = 0; r < rows.length; r++) {
@@ -486,7 +549,7 @@ function startDaily() {
   buildWallFromRows(dailyRows(dailyDay), true);
   vaisseau.w = BASE_W; vaisseau.x = W / 2; vaisseau.laserT = 0; vaisseau.catchT = 0;
   megaT = 0; slowMult = 1; comboCount = 0; hitBonus = 0;
-  capsules = []; gems = []; bolts = []; popups = []; particles = []; doh = null;
+  capsules = []; gems = []; bolts = []; popups = []; particles = []; bosses = [];
   balls = [newBall(true)]; banner = { text: "📅 DÉFI DU JOUR", sub: "Mur du " + dailyDay + " · 3 vies · 180 s", t: 110, max: 110 };
   state = "banner"; hideOverlay();
 }
@@ -513,15 +576,16 @@ function startRound(n) {
   perfectRound = true;
   capsules = []; bolts = []; gems = []; portal = null;
   resetVaisseau();
-  if (n <= 8) {
+  const rd = ROUNDS[n - 1];
+  if (rd.type === "wall") {
     buildWall(n);
-    doh = null;
+    bosses = [];
     gemT = 480 + (Math.random() * 300) | 0;
-    banner = { t: 105, max: 105, text: "MANCHE " + n, sub: WALL_NAMES[n - 1] };
+    banner = { t: 105, max: 105, text: "MANCHE " + n, sub: rd.name };
   } else {
     bricks = []; grid = {};
-    doh = { x: W / 2, y: 84, hp: 16, maxHp: 16, t: 0, flashT: 0, spitT: 170 };
-    banner = { t: 130, max: 130, text: "MANCHE 9 — DOH", sub: "LE GARDIEN FINAL" };
+    bosses = makeBosses(rd.boss);
+    banner = { t: 130, max: 130, text: "MANCHE " + n + " — " + rd.name, sub: rd.boss === "doh" ? "LE GARDIEN FINAL" : rd.boss === "sentinel" ? "ELLE TIRE TOUTES LES 2,5 S" : "DEUX CŒURS, UN SEUL TOURBILLON" };
   }
   balls = [newBall(true)];
   state = "banner";
@@ -543,7 +607,7 @@ function portalUsed() {
   roundClear();
 }
 function checkClear() {
-  if (state !== "play" || manche > 8) return;
+  if (state !== "play" || (!dailyMode && ROUNDS[manche - 1].type !== "wall")) return;
   for (const b of bricks) if (b.type !== "gold") return;
   if (dailyMode) { endDaily(true); return; }
   roundClear();
@@ -637,8 +701,10 @@ function applyCap(type) {
 }
 
 // ============ Balle ============
+// Vitesse de base : manche 1 = 3.9, manche 15 = 5.34 (ancienne vitesse de la manche 9).
+// Table : 1:3.90 2:4.00 3:4.11 4:4.21 5:4.31 6:4.41 7:4.52 8:4.62 9:4.72 10:4.83 11:4.93 12:5.03 13:5.14 14:5.24 15:5.34
 function ballSpeed() {
-  return (3.9 + 0.18 * (manche - 1) + hitBonus) * slowMult;
+  return (3.9 + (manche - 1) * (5.34 - 3.9) / (TOTAL_ROUNDS - 1) + hitBonus) * slowMult;
 }
 function launchStuck() {
   let launched = false;
@@ -722,22 +788,35 @@ function victory() {
   bindPublish("classique");
 }
 
-// ============ DOH ============
-function dohHit() {
-  if (!doh || doh.flashT > 0) return;
-  doh.hp--;
-  doh.flashT = 25;
+// ============ Boss ============
+function makeBosses(kind) {
+  if (kind === "sentinel") return [{ kind, x: W / 2, y: 62, w: 110, h: 48, hp: 8, maxHp: 8, t: 0, flashT: 0, spitT: 150, vx: 3.2, angle: 0, speedMul: 1 }];
+  if (kind === "twins") return [
+    { kind, x: W / 2, y: 110, w: 56, h: 56, hp: 7, maxHp: 7, t: 0, flashT: 0, spitT: 0, vx: 0, angle: 0, speedMul: 1, twin: 0, cx: W / 2, cy: 110, radius: 78 },
+    { kind, x: W / 2, y: 110, w: 56, h: 56, hp: 7, maxHp: 7, t: 0, flashT: 0, spitT: 0, vx: 0, angle: Math.PI, speedMul: 1, twin: 1, cx: W / 2, cy: 110, radius: 78 },
+  ];
+  return [{ kind: "doh", x: W / 2, y: 84, w: 150, h: 110, hp: 16, maxHp: 16, t: 0, flashT: 0, spitT: 170, vx: 0, angle: 0, speedMul: 1 }];
+}
+function bossHit(b) {
+  if (!b || b.hp <= 0 || b.flashT > 0) return;
+  b.hp--; b.flashT = 25;
   addScore(1000);
-  popup(doh.x, doh.y + 40, "+1000", "#ff7ad9");
-  sfx.doh();
-  shakeT = 6;
-  burst(doh.x + (Math.random() * 60 - 30), doh.y + 60, "#b45aff", 8, 2.6);
-  if (doh.hp <= 0) {
-    state = "bossdie"; bossT = 110;
-    Plus.add("boss");
-    sfx.death();
+  popup(b.x, b.y + b.h * 0.4, "+1000", "#ff7ad9");
+  sfx.doh(); shakeT = 6;
+  burst(b.x + (Math.random() * 60 - 30), b.y + b.h / 2, "#b45aff", 8, 2.6);
+  if (b.hp <= 0) {
+    burst(b.x, b.y + b.h / 2, "#ff8c42", 20, 3);
+    if (bosses.every(o => o.hp <= 0)) {
+      state = "bossdie"; bossT = 110;
+      Plus.add("boss");
+      sfx.death();
+    } else {
+      // Les Jumeaux : le survivant accélère de 50 %.
+      for (const o of bosses) if (o.hp > 0) o.speedMul *= 1.5;
+    }
   }
 }
+function dohHit() { if (bosses[0]) bossHit(bosses[0]); }
 
 // ============ Entrées ============
 const overlay = document.getElementById("overlay");
@@ -762,7 +841,7 @@ function hideOverlay() { overlay.classList.remove("show"); }
 function readSave() {
   try {
     const s = JSON.parse(localStorage.getItem("arkanoid-save") || "null");
-    if (s && Number.isInteger(s.manche) && s.manche >= 2 && s.manche <= 9 && Number.isFinite(s.score) && Number.isFinite(s.lives)) return s;
+    if (s && Number.isInteger(s.manche) && s.manche >= 2 && s.manche <= TOTAL_ROUNDS && Number.isFinite(s.score) && Number.isFinite(s.lives)) return s;
   } catch (e) {}
   return null;
 }
@@ -799,6 +878,7 @@ function showGuide() {
     "<span style='color:#d0d0d8'>P</span> vie bonus<br>" +
     "<span style='color:#ff9f1c'>M</span> méga balle : traverse les briques 10 s<br><br>" +
     "<b>Blocs :</b> couleur 40–120 pts · argent 50 × manche · or indestructible · explosive 150 pts, explose les voisines<br>" +
+    "<b>Manches :</b> 15 manches — 12 murs et 3 boss : LA SENTINELLE (manche 5), LES JUMEAUX (manche 10) et DOH, le gardien final (manche 15). Les boss se battent à coups de balle, de laser et de méga balle.<br>" +
     "Vie bonus tous les 60 000 points.",
     [{ label: "RETOUR", fn: () => { if (state === "menu") showMenu(); else resume(); } }]);
 }
@@ -933,15 +1013,16 @@ function updateBalls() {
       if (b.y - BALL_R < TOP_Y) { b.y = TOP_Y + BALL_R; b.vy = Math.abs(b.vy); sfx.wall(); }
       // blocs
       hitBricks(b);
-      // DOH
-      if (doh && doh.hp > 0 && doh.flashT <= 0) {
-        const hw = 67, hh = 110;
-        if (b.x > doh.x - hw && b.x < doh.x + hw && b.y > doh.y && b.y < doh.y + hh) {
-          const ox = hw + BALL_R - Math.abs(b.x - doh.x);
-          const oy = (hh / 2 + BALL_R) - Math.abs(b.y - (doh.y + hh / 2));
-          if (ox < oy) { b.vx = b.x < doh.x ? -Math.abs(b.vx) : Math.abs(b.vx); b.x += b.x < doh.x ? -ox : ox; }
-          else { b.vy = b.y < doh.y + hh / 2 ? -Math.abs(b.vy) : Math.abs(b.vy); b.y += b.y < doh.y + hh / 2 ? -oy : oy; }
-          dohHit();
+      // boss (recul calculé sur le corps touché : la balle ne reste jamais coincée)
+      for (const d of bosses) {
+        if (d.hp <= 0 || d.flashT > 0) continue;
+        const hw = d.w / 2, hh = d.h;
+        if (b.x > d.x - hw && b.x < d.x + hw && b.y > d.y && b.y < d.y + hh) {
+          const ox = hw + BALL_R - Math.abs(b.x - d.x);
+          const oy = (hh / 2 + BALL_R) - Math.abs(b.y - (d.y + hh / 2));
+          if (ox < oy) { b.vx = b.x < d.x ? -Math.abs(b.vx) : Math.abs(b.vx); b.x += b.x < d.x ? -ox : ox; }
+          else { b.vy = b.y < d.y + hh / 2 ? -Math.abs(b.vy) : Math.abs(b.vy); b.y += b.y < d.y + hh / 2 ? -oy : oy; }
+          bossHit(d);
         }
       }
       // Vaus
@@ -1033,16 +1114,18 @@ function updateBolts() {
       }
     }
     if (hit) { bolts.splice(i, 1); continue; }
-    // DOH
-    if (doh && doh.hp > 0 && bo.x > doh.x - 67 && bo.x < doh.x + 67 && bo.y > doh.y && bo.y < doh.y + 110) {
-      dohHit();
-      bolts.splice(i, 1);
+    // boss
+    for (const d of bosses) {
+      if (d.hp <= 0 || d.flashT > 0) continue;
+      if (bo.x > d.x - d.w / 2 && bo.x < d.x + d.w / 2 && bo.y > d.y && bo.y < d.y + d.h) {
+        bossHit(d); bolts.splice(i, 1); break;
+      }
     }
   }
 }
 function updateGems() {
   // diamants flottants des manches 2-8 (inoffensifs, à abattre pour des points)
-  if (manche >= 2 && manche <= 8) {
+  if (!dailyMode && ROUNDS[manche - 1].type === "wall" && manche >= 2) {
     if (--gemT <= 0) {
       gemT = 540 + (Math.random() * 300) | 0;
       if (gems.filter(g => !g.deadly).length < 2) {
@@ -1080,16 +1163,33 @@ function updateGems() {
   }
 }
 function spd0() { return ballSpeed(); }
-function updateDoh() {
-  if (!doh || doh.hp <= 0) return;
-  doh.t++;
-  if (doh.flashT > 0) doh.flashT--;
-  doh.x = W / 2 + Math.sin(doh.t * 0.008) * 70;
-  doh.y = 84 + Math.sin(doh.t * 0.013) * 10;
-  if (--doh.spitT <= 0) {
-    doh.spitT = 170;
-    gems.push({ x: doh.x, y: doh.y + 104, vy: 1.6, phase: 0, deadly: true });
-    tone({ f: 200, t: "sawtooth", g: 0.05, d: 0.15, f2: 90 });
+function updateBosses() {
+  for (const d of bosses) {
+    if (d.hp <= 0) continue;
+    d.t++;
+    if (d.flashT > 0) d.flashT--;
+    if (d.kind === "sentinel") {
+      d.x += d.vx * d.speedMul;
+      if (d.x < 55 + d.w / 2 || d.x > W - 55 - d.w / 2) d.vx *= -1;
+      d.x = Math.max(55 + d.w / 2, Math.min(W - 55 - d.w / 2, d.x));
+      if (--d.spitT <= 0) {
+        d.spitT = 150; // 2,5 s à 60 images/s
+        gems.push({ x: d.x, y: d.y + d.h + 4, vy: 2.2, phase: 0, deadly: true });
+        tone({ f: 200, t: "sawtooth", g: 0.05, d: 0.15, f2: 90 });
+      }
+    } else if (d.kind === "twins") {
+      d.angle += 0.03 * d.speedMul;
+      d.x = d.cx + Math.cos(d.angle) * d.radius;
+      d.y = d.cy + Math.sin(d.angle) * 34;
+    } else {
+      d.x = W / 2 + Math.sin(d.t * 0.008) * 70;
+      d.y = 84 + Math.sin(d.t * 0.013) * 10;
+      if (--d.spitT <= 0) {
+        d.spitT = 170;
+        gems.push({ x: d.x, y: d.y + 104, vy: 1.6, phase: 0, deadly: true });
+        tone({ f: 200, t: "sawtooth", g: 0.05, d: 0.15, f2: 90 });
+      }
+    }
   }
 }
 function updateParticles() {
@@ -1123,7 +1223,7 @@ function update() {
     updateBolts();
     updateGems();
     if (state !== "play") return;
-    updateDoh();
+    updateBosses();
   } else if (state === "dying") {
     if (--dieT <= 0) afterDeath();
   } else if (state === "roundwin") {
@@ -1134,13 +1234,17 @@ function update() {
       startRound(manche + 1);
     }
   } else if (state === "bossdie") {
-    if (doh && frame % 4 === 0) {
-      burst(doh.x + (Math.random() * 130 - 65), doh.y + Math.random() * 110,
+    const dead = bosses[0];
+    if (dead && frame % 4 === 0) {
+      burst(dead.x + (Math.random() * 130 - 65), dead.y + Math.random() * dead.h,
         Math.random() < 0.5 ? "#ff8c42" : "#b45aff", 6, 3);
       shakeT = 4;
       tone({ f: 90 + Math.random() * 60, t: "sawtooth", g: 0.05, d: 0.12, f2: 40 });
     }
-    if (--bossT <= 0) victory();
+    if (--bossT <= 0) {
+      if (manche >= TOTAL_ROUNDS) victory();
+      else { Plus.add("round"); Plus.max("score", score); if (perfectRound) Plus.add("perfect"); if (lives >= 3) Plus.add("lives3"); startRound(manche + 1); }
+    }
   }
 }
 
@@ -1335,9 +1439,40 @@ function drawGems() {
     ctx.restore();
   }
 }
-function drawDoh() {
-  if (!doh || doh.hp <= 0) return;
-  const d = doh;
+function drawBosses() {
+  for (const d of bosses) {
+    if (d.hp <= 0) continue;
+    if (d.kind === "sentinel") drawSentinel(d);
+    else if (d.kind === "twins") drawTwin(d);
+    else drawDohBody(d);
+  }
+}
+function drawSentinel(d) {
+  const dmg = 1 - d.hp / d.maxHp;
+  ctx.save(); ctx.translate(d.x, d.y);
+  ctx.fillStyle = d.flashT > 16 ? "#ffffff" : (dmg > 0.5 ? "#e05a7a" : "#8a7ad9");
+  ctx.strokeStyle = "#2a2140"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-55, 0); ctx.lineTo(55, 0); ctx.lineTo(48, 48); ctx.lineTo(-48, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ffcc44"; ctx.shadowColor = "#ffcc44"; ctx.shadowBlur = 8;
+  ctx.fillRect(-32, 14, 22, 10); ctx.fillRect(10, 14, 22, 10); ctx.shadowBlur = 0;
+  ctx.fillStyle = "#120a18"; ctx.fillRect(-14, 34, 28, 8);
+  ctx.fillStyle = "#ff5252"; ctx.fillRect(-4, 34, 8, 8);
+  ctx.restore();
+  drawBossBar(d, "LA SENTINELLE", 58);
+}
+function drawTwin(d) {
+  ctx.save(); ctx.translate(d.x, d.y + d.h / 2); ctx.rotate(d.t * 0.01 * d.speedMul);
+  ctx.fillStyle = d.flashT > 16 ? "#ffffff" : (d.twin ? "#38d9d9" : "#ff7ad9");
+  ctx.strokeStyle = "#101018"; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; const px = Math.cos(a) * 28, py = Math.sin(a) * 28; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#0a0a12"; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill();
+  ctx.restore();
+  if (d.twin === 0) drawBossBar(d, "LES JUMEAUX", 58);
+}
+function drawDohBody(d) {
   const dmg = 1 - d.hp / d.maxHp;
   // teinte pierre → violet/rouge à mesure des dégâts
   const r = Math.round(138 + dmg * 60), g2 = Math.round(127 - dmg * 60), b = Math.round(154 - dmg * 20);
@@ -1390,8 +1525,10 @@ function drawDoh() {
     ctx.fill();
   }
   ctx.restore();
-  // barre de vie
-  const bw2 = 160, bx = W / 2 - bw2 / 2, by = 58;
+  drawBossBar(d, "DOH", 58);
+}
+function drawBossBar(d, label, by) {
+  const bw2 = 160, bx = W / 2 - bw2 / 2;
   ctx.fillStyle = "rgba(10,14,24,.8)";
   ctx.fillRect(bx - 2, by - 2, bw2 + 4, 10);
   ctx.strokeStyle = "#4a5568";
@@ -1405,7 +1542,7 @@ function drawDoh() {
   ctx.fillStyle = "#8a92a2";
   ctx.font = "bold 9px 'Courier New', monospace";
   ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
-  ctx.fillText("DOH", bx - 6, by + 7);
+  ctx.fillText(label, bx - 6, by + 7);
 }
 function drawParticles() {
   for (const p of particles) {
@@ -1451,7 +1588,7 @@ function drawHUD() {
   ctx.fillText(pad6(Math.max(hiScore, score)), W / 2, 30);
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(dailyMode ? "DÉFI" : manche + "/9", W - 12, 30);
+  ctx.fillText(dailyMode ? "DÉFI" : manche + "/" + TOTAL_ROUNDS, W - 12, 30);
   // ligne 2 : vies + effets actifs — décalée sous le SCORE/MANCHE
   ctx.font = "bold 9px 'Courier New', monospace";
   ctx.textAlign = "left";
@@ -1503,7 +1640,7 @@ function draw() {
   drawWalls();
   drawBricks();
   drawGems();
-  drawDoh();
+  drawBosses();
   drawCapsules();
   drawBolts();
   drawBalls();
@@ -1611,7 +1748,7 @@ Codes.init({ key: "arkanoid_codes", hint: "Rien pour l'instant : un code arrive 
   enc: s => [[s.manche, 100], [s.lives, 8], [s.score, 10000001]],
   dec: r => ({ manche: Math.max(1, r(100)), lives: r(8), score: r(10000001) }),
   label: s => "Manche " + s.manche + ", " + s.score + " pts, " + s.lives + (s.lives > 1 ? " vies" : " vie"),
-  apply: s => { dailyMode = false; score = s.score; lives = s.lives; nextExtra = EXTRA_EVERY + Math.floor(score / EXTRA_EVERY) * EXTRA_EVERY; startRound(s.manche); hideOverlay(); lastCode = Codes.code("AK", s); },
+  apply: s => { s.manche = Math.min(Math.max(1, s.manche), TOTAL_ROUNDS); dailyMode = false; score = s.score; lives = s.lives; nextExtra = EXTRA_EVERY + Math.floor(score / EXTRA_EVERY) * EXTRA_EVERY; startRound(s.manche); hideOverlay(); lastCode = Codes.code("AK", s); },
 } } });
 Plus.init({ id: "arkanoid", pad: { menu: ["#ver-box.show", "#overlay.show"] }, daily: () => startDaily() });
 window.__arkanoid = {
@@ -1632,6 +1769,9 @@ window.__arkanoid = {
   tick, step,
   frame: () => frame, idleSteps: () => idleSteps, musicOn: () => musicOn,
   balls: () => balls.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, stuck: b.stuck })),
+  boss: () => bosses.filter(b => b.hp > 0).map(b => ({ x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, kind: b.kind, speedMul: b.speedMul })),
+  bosses: () => bosses.map(b => ({ x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, kind: b.kind, speedMul: b.speedMul })),
+  rounds: () => ROUNDS.map(r => ({ ...r })),
   setBall: o => { idleSteps = 0; balls = [{ x: o.x, y: o.y, vx: o.vx, vy: o.vy, stuck: false, off: 0, trail: [] }]; },
   endDaily, dailyCap, publishHtml, topHtml,
 };

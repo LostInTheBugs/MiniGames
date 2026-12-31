@@ -6,11 +6,11 @@ A self-contained remake of the 1986 Arkanoid arcade classic — pure HTML5 Canva
 
 ## Gameplay
 
-Smash through **9 rounds** of bricks with the Vaus (the paddle) and its ball: clear each wall before losing all 3 lives, then face the **DOH boss** — a multi-hit enemy that moves, fires and drops capsules. Brick rows are color-coded (white → blue, 40 to 100 points), **silver** bricks pay 50 × the round number, **gold** bricks cannot be destroyed, and **explosive** bricks (150 points) damage the 8 neighbouring bricks when destroyed. Broken bricks may drop one of **8 power-up capsules**: laser, wide paddle, ball catch, slow ball, portal, triple-ball, extra life and the mega ball, which smashes through bricks for 10 seconds. Destroyed bricks build a **combo** (×2 from the 5th, ×3 from the 10th since the last paddle contact), and the game is **saved at the start of each round from round 2** and can be resumed from the menu.
+Smash through **15 rounds** of bricks with the Vaus (the paddle) and its ball: clear each wall before losing all 3 lives, then face the three bosses — **LA SENTINELLE** (round 5), **LES JUMEAUX** (round 10) and the final **DOH** (round 15) — multi-hit enemies that move, fire and drop capsules. Brick rows are color-coded (white → blue, 40 to 100 points), **silver** bricks pay 50 × the round number, **gold** bricks cannot be destroyed, and **explosive** bricks (150 points) damage the 8 neighbouring bricks when destroyed. Broken bricks may drop one of **8 power-up capsules**: laser, wide paddle, ball catch, slow ball, portal, triple-ball, extra life and the mega ball, which smashes through bricks for 10 seconds. Destroyed bricks build a **combo** (×2 from the 5th, ×3 from the 10th since the last paddle contact), and the game is **saved at the start of each round from round 2** and can be resumed from the menu.
 
 ## Features
 
-- **9 rounds** with hand-built layouts: PREMIER CONTACT, DAMIER, PYRAMIDE, LOSANGE, COLONNES, FORTERESSE, ZIGZAG, LA MAÎTRISE and the DOH boss
+- **15 rounds**: 12 hand-built walls (PREMIER CONTACT, DAMIER, PYRAMIDE, LOSANGE, COLONNES, FORTERESSE, ZIGZAG, LA MAÎTRISE, LA MÈCHE, DEUX CHAMBRES, LE CŒUR, ESCALIERS) and 3 bosses: LA SENTINELLE (round 5), LES JUMEAUX (round 10) and DOH (round 15)
 - 8 brick colors + silver + gold, per-round ball speed ramp, paddle-offset ball steering
 - **8 power-up capsules** with timed effects (laser 12 s, catch 15 s, wide paddle, slow ball, portal, ×3 balls, extra life, mega ball 10 s)
 - Explosive bricks with chain reactions, combo multiplier in the HUD, and save/resume via `localStorage`

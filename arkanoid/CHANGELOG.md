@@ -6,6 +6,7 @@ All notable changes to Arkanoid are documented in this file.
 
 ### Added
 
+- 15 rounds: four new walls (LA MÈCHE, DEUX CHAMBRES, LE CŒUR, ESCALIERS) and two new bosses — LA SENTINELLE (round 5, 8 HP) and LES JUMEAUX (round 10, two 7 HP bodies orbiting each other). DOH is now round 15. Ball speed ramp recalibrated so round 15 keeps the old round-9 speed.
 - Resume codes (prefix `AK`, history, shown on the game-over screen).
 - Online rankings on the `classique` and `defi` boards, with a publish form at game over and victory.
 - Daily challenge: seeded 7×13 symmetric wall, 3 lives, 180 seconds, time bonus, `defi` board, `Plus.daily`.

@@ -179,7 +179,7 @@ exports.tests = {
     check(errors.length === 0, 'no JS error: ' + none(errors));
   },
 
-  async 'walls 5 to 8 contain X bricks and the mega trophy is registered'() {
+  async 'walls 6 to 9 (old 5-8) contain X bricks and the mega trophy is registered'() {
     const errors = [];
     const p = await page(exports._browser, errors, 'arkanoid');
     await p.goto(exports._server.url + '/arkanoid/');
@@ -187,15 +187,15 @@ exports.tests = {
     const counts = await p.evaluate(() => {
       const A = window.__arkanoid;
       const out = {};
-      for (const n of [5, 6, 7, 8]) {
+      for (const n of [6, 7, 8, 9]) {
         A.startRound(n);
         out[n] = A.bricks().filter(b => b.type === 'explosive').length;
       }
       return out;
     });
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    check(total >= 2, 'at least 2 X in walls 5-8, got ' + total + ' ' + JSON.stringify(counts));
-    check(Object.values(counts).every(v => v > 0), 'each of walls 5-8 has an X: ' + JSON.stringify(counts));
+    check(total >= 2, 'at least 2 X in walls 6-9, got ' + total + ' ' + JSON.stringify(counts));
+    check(Object.values(counts).every(v => v > 0), 'each of walls 6-9 has an X: ' + JSON.stringify(counts));
     const fs = require('fs');
     const shared = fs.readFileSync(require('path').join(__dirname, '..', 'shared', 'plus.js'), 'utf8');
     const copy = fs.readFileSync(require('path').join(__dirname, '..', 'arkanoid', 'plus.js'), 'utf8');
@@ -483,7 +483,7 @@ exports.tests = {
     const start = src.indexOf('function drawHUD');
     const hud = src.slice(start, src.indexOf('\nfunction ', start + 1));
     check(hud.includes('dailyMode ? "DÉFI" : "MANCHE"'), 'HUD label uses DÉFI in daily');
-    check(hud.includes('dailyMode ? "DÉFI" : manche + "/9"'), 'HUD value uses DÉFI in daily');
+    check(hud.includes('dailyMode ? "DÉFI" : manche + "/" + TOTAL_ROUNDS'), 'HUD value uses DÉFI in daily');
     const timer = hud.slice(Math.max(0, hud.indexOf('⏱') - 200), hud.indexOf('⏱') + 60);
     check(timer.includes("bold 13px"), 'daily timer uses 13px font like score: ' + timer.slice(0, 120));
   },
@@ -502,6 +502,150 @@ exports.tests = {
     const md = fs.readFileSync(path.join(__dirname, '..', 'arkanoid', 'README.md'), 'utf8');
     const gp = md.slice(md.indexOf('## Gameplay'), md.indexOf('## Features'));
     check(gp.trimStart().startsWith('## Gameplay\n\nSmash through'), 'Gameplay first sentence is the game: ' + gp.slice(0, 120));
+  },
+
+  async '15 rounds in ROUNDS order with bosses at 5, 10 and 15'() {
+    const p = await page(exports._browser, [], 'arkanoid-rounds');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => window.__arkanoid.rounds());
+    const fmt = r.map(x => x.type + ':' + (x.boss || x.wall));
+    check(r.length === 15, '15 rounds, got ' + r.length);
+    check(JSON.stringify(fmt) === JSON.stringify(['wall:0','wall:1','wall:2','wall:3','boss:sentinel','wall:4','wall:5','wall:6','wall:7','boss:twins','wall:8','wall:9','wall:10','wall:11','boss:doh']), 'round order: ' + JSON.stringify(fmt));
+  },
+
+  async 'all walls are finishable: BFS from below through non-gold cells reaches every breakable brick'() {
+    const p = await page(exports._browser, [], 'arkanoid-finishable');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const bad = await p.evaluate(() => {
+      const A = window.__arkanoid, out = [];
+      for (let n = 1; n <= 15; n++) {
+        A.startRound(n);
+        const bricks = A.bricks();
+        if (!bricks.length) continue;
+        const rows = Math.max(...bricks.map(b => b.r)) + 1;
+        const grid = {};
+        for (const b of bricks) grid[b.c + ',' + b.r] = b;
+        const seen = new Set(), stack = [];
+        for (let c = 0; c < 13; c++) stack.push([rows - 1, c]);
+        while (stack.length) {
+          const [r, c] = stack.pop();
+          const k = c + ',' + r;
+          if (seen.has(k) || r < 0 || r >= rows || c < 0 || c > 12) continue;
+          const b = grid[k];
+          if (b && b.type === 'gold') continue;
+          seen.add(k);
+          for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) stack.push([r + dr, c + dc]);
+        }
+        for (const b of bricks) if (b.type !== 'gold' && !seen.has(b.c + ',' + b.r)) out.push(n + ':' + b.c + ',' + b.r);
+      }
+      return out;
+    });
+    check(bad.length === 0, 'unreachable breakable bricks: ' + bad.join(' '));
+  },
+
+  async 'sentinel (round 5, 8 HP) can be beaten by ball below and advances to round 6'() {
+    const p = await page(exports._browser, [], 'arkanoid-boss5');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.newGame(); A.startRound(5); A.step(135);
+      const before = A.boss();
+      for (let i = 0; i < 30 && A.boss().length; i++) {
+        const b = A.boss()[0];
+        A.setBall({ x: b.x, y: b.y + 60, vx: 0, vy: -6 });
+        A.step(28);
+      }
+      for (let i = 0; i < 120 && A.state() === 'bossdie'; i++) A.step(1);
+      return { before, after: { state: A.state(), manche: A.manche(), bosses: A.boss() } };
+    });
+    check(r.before.length === 1 && r.before[0].maxHp === 8 && r.before[0].hp === 8, 'sentinel 8 HP: ' + JSON.stringify(r.before));
+    check(r.after.manche === 6 && r.after.bosses.length === 0, 'advanced to round 6: ' + JSON.stringify(r.after));
+  },
+
+  async 'twins (round 10) speed up 50% after one falls and the survivor can be beaten'() {
+    const p = await page(exports._browser, [], 'arkanoid-boss10');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.newGame(); A.startRound(10); A.step(135);
+      const before = A.boss();
+      let mid = null;
+      for (let i = 0; i < 60 && A.boss().length > 1; i++) {
+        const b = A.boss()[0];
+        A.setBall({ x: b.x, y: b.y + 68, vx: 0, vy: -6 });
+        A.step(28);
+      }
+      if (A.boss().length === 1) mid = A.bosses();
+      for (let i = 0; i < 60 && A.boss().length; i++) {
+        const b = A.boss()[0];
+        A.setBall({ x: b.x, y: b.y + 68, vx: 0, vy: -6 });
+        A.step(28);
+      }
+      for (let i = 0; i < 120 && A.state() === 'bossdie'; i++) A.step(1);
+      return { before, mid, after: { state: A.state(), manche: A.manche() } };
+    });
+    check(r.before.length === 2 && r.before.every(b => b.maxHp === 7), 'two 7 HP twins: ' + JSON.stringify(r.before));
+    check(r.mid && r.mid.filter(b => b.hp > 0)[0].speedMul === 1.5, 'survivor speedMul 1.5: ' + JSON.stringify(r.mid));
+    check(r.after.manche === 11, 'advanced to round 11: ' + JSON.stringify(r.after));
+  },
+
+  async 'DOH (round 15) beaten leads to victory'() {
+    const p = await page(exports._browser, [], 'arkanoid-boss15');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.newGame(); A.startRound(15); A.step(135);
+      const before = A.boss();
+      for (let i = 0; i < 30 && A.boss().length; i++) {
+        const b = A.boss()[0];
+        A.setBall({ x: b.x, y: b.y + 125, vx: 0, vy: -6 });
+        A.step(28);
+      }
+      for (let i = 0; i < 120 && A.state() === 'bossdie'; i++) A.step(1);
+      return { before, after: { state: A.state(), manche: A.manche() } };
+    });
+    check(r.before.length === 1 && r.before[0].maxHp === 16, 'DOH 16 HP: ' + JSON.stringify(r.before));
+    check(r.after.state === 'victory', 'victory after DOH: ' + JSON.stringify(r.after));
+  },
+
+  async 'losing a life on a boss then resuming keeps the boss, and game over on a boss ends the game'() {
+    const p = await page(exports._browser, [], 'arkanoid-boss-life');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.newGame(); A.startRound(5); A.step(135);
+      A.loseLife();
+      for (let i = 0; i < 60 && A.state() !== 'play'; i++) A.step(1);
+      const resumed = { state: A.state(), lives: A.lives(), bosses: A.boss().length };
+      A.gameOver();
+      return { resumed, afterOver: A.state() };
+    });
+    check(r.resumed.state === 'play' && r.resumed.lives === 2 && r.resumed.bosses === 1, 'life lost, boss kept: ' + JSON.stringify(r.resumed));
+    check(r.afterOver === 'over', 'game over state: ' + r.afterOver);
+  },
+
+  async 'resume to round 11 via save and via AK code'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid-resume11');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    await p.evaluate(() => {
+      localStorage.setItem('arkanoid-save', JSON.stringify({ manche: 11, score: 1234, lives: 2 }));
+    });
+    await p.reload();
+    await p.waitForFunction(() => window.__arkanoid);
+    check(await p.evaluate(() => document.getElementById('btn-continue').textContent) === 'Continuer — manche 11', 'continue button round 11');
+    await p.click('#btn-continue');
+    await p.waitForTimeout(200);
+    const resumed = await p.evaluate(() => ({ manche: window.__arkanoid.manche(), score: window.__arkanoid.score(), lives: window.__arkanoid.lives() }));
+    check(resumed.manche === 11 && resumed.score === 1234 && resumed.lives === 2, 'save resume 11: ' + JSON.stringify(resumed));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
   },
 
   async 'publish form is hidden at score 0 and shown above 0'() {
