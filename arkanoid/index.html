@@ -477,7 +477,8 @@ function dailyRows(day) {
 }
 function dailyCap(c, r) {
   const rng = mulberry32((dayNum(dailyDay) ^ Math.imul(c + 1, 73856093) ^ Math.imul(r + 1, 19349663)) >>> 0);
-  return rng() < CAP_DROP ? pickCap(rng) : null;
+  const cap = rng() < CAP_DROP ? pickCap(rng) : null;
+  return cap === "B" ? "D" : cap;
 }
 function startDaily() {
   dailyMode = true; dailyDay = Plus.day(); dailyT = 180 * 60;
@@ -494,13 +495,13 @@ function endDaily(won) {
   dailyMode = false;
   let bonus = 0;
   if (won) { bonus = 50 * Math.ceil(dailyT / 60); score += bonus; }
-  state = "over"; sfx("over");
+  state = "over"; if (won) sfx.win(); else sfx.death();
   const day = dailyDay; Plus.daily(day, score);
   showOverlay(won ? "📅 DÉFI RÉUSSI !" : "📅 DÉFI DU JOUR",
     "Score final : <b>" + score + "</b>" + (won ? " (bonus temps : +" + bonus + ")" : "") + " · " + day + publishHtml("defi", day));
   ovButtons.innerHTML = '<button class="menu-btn" id="again"><b>↻ Rejouer le défi</b></button><button class="menu-btn" id="back"><b>☰ Menu</b></button>';
   document.getElementById("again").onclick = e => { e.stopPropagation(); startDaily(); };
-  document.getElementById("back").onclick = e => { e.stopPropagation(); showMenu(); };
+  document.getElementById("back").onclick = e => { e.stopPropagation(); toMenu(); };
   bindPublish("defi", day);
 }
 function startRound(n) {
@@ -1440,7 +1441,7 @@ function drawHUD() {
   ctx.fillText("SCORE", 12, 15);
   ctx.fillText("RECORD", W / 2 - 30, 15);
   ctx.textAlign = "right";
-  ctx.fillText("MANCHE", W - 12, 15);
+  ctx.fillText(dailyMode ? "DÉFI" : "MANCHE", W - 12, 15);
   ctx.font = "bold 13px 'Courier New', monospace";
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
@@ -1450,7 +1451,7 @@ function drawHUD() {
   ctx.fillText(pad6(Math.max(hiScore, score)), W / 2, 30);
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(manche + "/9", W - 12, 30);
+  ctx.fillText(dailyMode ? "DÉFI" : manche + "/9", W - 12, 30);
   // ligne 2 : vies + effets actifs — décalée sous le SCORE/MANCHE
   ctx.font = "bold 9px 'Courier New', monospace";
   ctx.textAlign = "left";
@@ -1462,7 +1463,7 @@ function drawHUD() {
     ctx.fillRect(lx, ly, 3, 4);
     ctx.fillRect(lx + 11, ly, 3, 4);
   }
-  if (dailyMode) { ctx.fillStyle = "#4ad9e8"; ctx.textAlign = "left"; ctx.fillText("⏱ " + Math.max(0, Math.ceil(dailyT / 60)) + "s", 14, 62); }
+  if (dailyMode) { ctx.font = "bold 13px 'Courier New', monospace"; ctx.fillStyle = "#4ad9e8"; ctx.textAlign = "left"; ctx.fillText("⏱ " + Math.max(0, Math.ceil(dailyT / 60)) + "s", 14, 62); }
   const parts = [];
   if (megaT > 0) parts.push("MÉGA " + Math.ceil(megaT / 60));
   if (vaisseau.laserT > 0) parts.push("LASER " + Math.ceil(vaisseau.laserT / 60));
@@ -1567,6 +1568,7 @@ function scoresApi() {
 }
 const BOARDS = { classique: "🏆 Classique", defi: "📅 Défi du jour" };
 function publishHtml(board, day) {
+  if (!score) return "";
   const saved = localStorage.getItem("arkanoid_name") || "";
   return '<div class="pub"><label>Ton nom <input id="pub-name" maxlength="20" value="' + saved.replace(/"/g, "&quot;") + '"></label> <button id="pub-go">Publier</button><span id="pub-msg"></span></div>';
 }
@@ -1583,13 +1585,13 @@ function bindPublish(board, day) {
       const r = await fetch(scoresApi(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game: "arkanoid", board, name, score: sc, ...(day ? { day } : {}) }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
-      document.getElementById("pub-msg").textContent = j.ok ? "✅ Enregistré : " + j.rank + "e au classement !" : "Pas assez haut pour le top 10.";
+      document.getElementById("pub-msg").textContent = j.kept ? "Ton meilleur score reste " + j.kept : j.rank ? "Tu es " + j.rank + (j.rank === 1 ? "er" : "e") + " au classement !" : "Pas dans les 50 premiers";
       if (j.top) document.getElementById("pub-msg").insertAdjacentHTML("afterend", topHtml(j.top, board));
     } catch (e) { document.getElementById("pub-msg").textContent = "Publication impossible (" + e.message + ")."; btn.disabled = false; }
   };
 }
 function topHtml(top, board) {
-  if (!top || !top.length) return "";
+  if (!top || !top.length) return '<div class="top"><h3>' + (BOARDS[board] || board) + '</h3><p>Aucun score pour l’instant.</p></div>';
   return '<div class="top"><h3>' + (BOARDS[board] || board) + '</h3><ol>' + top.map(e => "<li>" + e.name.replace(/</g, "&lt;") + " — " + e.score + "</li>").join("") + "</ol></div>";
 }
 async function showTop() {
@@ -1607,7 +1609,7 @@ async function showTop() {
 // ---------- Codes de reprise ----------
 Codes.init({ key: "arkanoid_codes", hint: "Rien pour l'instant : un code arrive à chaque manche à partir de la 2.", kinds: { AK: {
   enc: s => [[s.manche, 100], [s.lives, 8], [s.score, 10000001]],
-  dec: r => ({ manche: Math.max(1, r(100)), lives: Math.max(1, r(8)), score: r(10000001) }),
+  dec: r => ({ manche: Math.max(1, r(100)), lives: r(8), score: r(10000001) }),
   label: s => "Manche " + s.manche + ", " + s.score + " pts, " + s.lives + (s.lives > 1 ? " vies" : " vie"),
   apply: s => { dailyMode = false; score = s.score; lives = s.lives; nextExtra = EXTRA_EVERY + Math.floor(score / EXTRA_EVERY) * EXTRA_EVERY; startRound(s.manche); hideOverlay(); lastCode = Codes.code("AK", s); },
 } } });
@@ -1619,7 +1621,7 @@ window.__arkanoid = {
   bricks: () => bricks.map(b => ({ c: b.c, r: b.r, type: b.type, hp: b.hp })),
   hit: (c, r) => { const b = grid[c + "," + r]; if (b) damageBrick(b, false); },
   setWall: rows => buildWallFromRows(rows),
-  mode: () => dailyMode ? "defi" : state,
+  get mode() { return dailyMode ? "defi" : state; },
   dailyMode: () => dailyMode,
   startDaily, dailyRows, dailyDay: () => dailyDay, dailyT: () => dailyT,
   lastCode: () => lastCode, gameOver, victory,
@@ -1631,6 +1633,7 @@ window.__arkanoid = {
   frame: () => frame, idleSteps: () => idleSteps, musicOn: () => musicOn,
   balls: () => balls.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, stuck: b.stuck })),
   setBall: o => { idleSteps = 0; balls = [{ x: o.x, y: o.y, vx: o.vx, vy: o.vy, stuck: false, off: 0, trail: [] }]; },
+  endDaily, dailyCap, publishHtml, topHtml,
 };
 // ---------- Mises à jour ----------
 // GitHub Releases (tags arkanoid-*) dit ce qui est publié ; version.json dit ce qui est installé ici.

@@ -1,4 +1,6 @@
 'use strict';
+const fs = require('fs');
+const path = require('path');
 const { serve, browser, page, check, relay } = require('./lib');
 const none = e => e.join('; ') || 'none';
 
@@ -334,7 +336,7 @@ exports.tests = {
       const p = await page(exports._browser, errors, name);
       await p.goto(exports._server.url + '/arkanoid/');
       await p.waitForFunction(() => window.__arkanoid);
-      const w = await p.evaluate(() => { window.__arkanoid.startDaily(); return { day: window.__arkanoid.dailyDay(), mode: window.__arkanoid.mode(), lives: window.__arkanoid.lives(), bricks: window.__arkanoid.bricks() }; });
+      const w = await p.evaluate(() => { window.__arkanoid.startDaily(); return { day: window.__arkanoid.dailyDay(), mode: window.__arkanoid.mode, lives: window.__arkanoid.lives(), bricks: window.__arkanoid.bricks() }; });
       check(w.mode === 'defi' && w.lives === 3, 'daily started: ' + JSON.stringify(w.mode) + '/' + w.lives);
       const rows = new Set(w.bricks.map(b => b.r));
       check(rows.size === 7, '7 rows, got ' + rows.size);
@@ -350,7 +352,7 @@ exports.tests = {
     const errors = [];
     const p = await page(exports._browser, errors, 'arkanoid-defi-link');
     await p.goto(exports._server.url + '/arkanoid/#defi');
-    await p.waitForFunction(() => window.__arkanoid && window.__arkanoid.mode() === 'defi', null, { timeout: 20000 });
+    await p.waitForFunction(() => window.__arkanoid && window.__arkanoid.mode === 'defi', null, { timeout: 20000 });
     check(await p.evaluate(() => window.__arkanoid.dailyDay()), 'daily day set');
     check(errors.length === 0, 'no JS error: ' + none(errors));
   },
@@ -362,16 +364,158 @@ exports.tests = {
       const p = await page(exports._browser, errors, 'arkanoid-publish');
       await p.goto(exports._server.url + '/arkanoid/?relay=' + r.ws);
       await p.waitForFunction(() => window.__arkanoid);
-      await p.evaluate(() => { window.__arkanoid.newGame(); window.__arkanoid.gameOver(); });
+      await p.evaluate(() => { window.__arkanoid.newGame(); window.__arkanoid.setWall(['.....1.......'].concat(Array(8).fill('.............'))); window.__arkanoid.hit(5, 0); window.__arkanoid.gameOver(); });
       await p.waitForSelector('#pub-name');
       await p.click('#pub-name');
       await p.keyboard.type('Madame Quad P');
       check(await p.$eval('#pub-name', el => el.value) === 'Madame Quad P', 'name field receives A, Q, D, M, P and space');
       await p.click('#pub-go');
-      await p.waitForFunction(() => document.getElementById('pub-msg').textContent.includes('Enregistré'), null, { timeout: 10000 });
+      await p.waitForFunction(() => document.getElementById('pub-msg') && document.getElementById('pub-msg').textContent.includes('Tu es 1er au classement !'), null, { timeout: 10000 });
       const top = await (await fetch(`${r.http}/scores?game=arkanoid&board=classique`)).json();
       check(top.top && top.top.some(e => e.name === 'Madame Quad P'), 'published score in ranking: ' + JSON.stringify(top));
     } finally { await r.close(); }
     check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'endDaily won and lost show the end screen without throwing'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid-enddaily');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid, out = {};
+      A.startDaily(); A.endDaily(true);
+      out.wonState = A.state(); out.wonTitle = document.getElementById('ov-title')?.textContent || '';
+      A.startDaily(); A.endDaily(false);
+      out.lostState = A.state(); out.lostTitle = document.getElementById('ov-title')?.textContent || '';
+      return out;
+    });
+    check(r.wonState === 'over' && r.wonTitle.includes('DÉFI RÉUSSI'), 'endDaily(true) shows win screen: ' + JSON.stringify(r));
+    check(r.lostState === 'over' && r.lostTitle.includes('DÉFI DU JOUR'), 'endDaily(false) shows end screen: ' + JSON.stringify(r));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'Menu button after a daily end returns to menu and Enter restarts'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid-daily-menu');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    await p.evaluate(() => { window.__arkanoid.startDaily(); window.__arkanoid.endDaily(false); });
+    await p.waitForSelector('#back');
+    await p.click('#back');
+    check(await p.evaluate(() => window.__arkanoid.state()) === 'menu', 'state is menu after #back');
+    await p.keyboard.press('Enter');
+    await p.waitForFunction(() => window.__arkanoid.state() !== 'menu', null, { timeout: 5000 });
+    check(await p.evaluate(() => window.__arkanoid.state()) === 'banner', 'Enter starts a new game from daily end menu');
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'publish message: kept keeps best score, rank uses 1er/2e, no rank is outside top 50'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid-publish-msg');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const cases = [
+      [{ ok: true, kept: 500, rank: 1, top: [] }, 'Ton meilleur score reste 500'],
+      [{ ok: true, rank: 1, top: [] }, 'Tu es 1er au classement !'],
+      [{ ok: true, rank: 2, top: [] }, 'Tu es 2e au classement !'],
+      [{ ok: true, rank: null, top: [] }, 'Pas dans les 50 premiers'],
+    ];
+    for (const [resp, want] of cases) {
+      await p.evaluate(r => {
+        window.__arkanoid.newGame();
+        window.__arkanoid.setWall(['.....1.......'].concat(Array(8).fill('.............')));
+        window.__arkanoid.hit(5, 0);
+        window.__arkanoid.gameOver();
+        window.fetch = async () => ({ ok: true, json: async () => r });
+      }, resp);
+      await p.waitForSelector('#pub-name');
+      await p.click('#pub-name'); await p.keyboard.type('Testeur');
+      await p.click('#pub-go');
+      await p.waitForFunction(() => { const el = document.getElementById('pub-msg'); return el && el.textContent.length; }, null, { timeout: 5000 });
+      const got = await p.$eval('#pub-msg', el => el.textContent);
+      check(got.includes(want), 'publish ' + JSON.stringify(resp) + ' => "' + got + '" should include "' + want + '"');
+    }
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'daily wall never drops the secret B capsule'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid-daily-cap');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const caps = await p.evaluate(() => {
+      window.__arkanoid.startDaily();
+      const out = [];
+      for (let c = 0; c < 13; c++) for (let r = 0; r < 9; r++) { const cap = window.__arkanoid.dailyCap(c, r); if (cap) out.push(cap); }
+      return out;
+    });
+    check(!caps.includes('B'), 'no B capsule in daily wall: ' + JSON.stringify(caps));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'resume code round-trips with 0 lives'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid-code-zero');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid && window.Codes);
+    const r = await p.evaluate(() => {
+      const code = window.Codes.code('AK', { manche: 2, lives: 0, score: 40 });
+      const parsed = window.Codes.parse(code);
+      window.Codes.use(code);
+      return { code, parsed, lives: window.__arkanoid.lives(), manche: window.__arkanoid.manche(), score: window.__arkanoid.score() };
+    });
+    check(r.parsed.state && r.parsed.state.lives === 0, 'parsed lives 0: ' + JSON.stringify(r.parsed));
+    check(r.lives === 0 && r.manche === 2 && r.score === 40, 'restored with 0 lives: ' + JSON.stringify(r));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'empty ranking shows title and no-score message'() {
+    const p = await page(exports._browser, [], 'arkanoid-top-empty');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const html = await p.evaluate(() => window.__arkanoid.topHtml([], 'classique'));
+    check(html.includes('Classique') && html.includes('Aucun score pour l’instant'), 'empty topHtml: ' + html);
+  },
+
+  async 'daily HUD shows DÉFI instead of MANCHE and timer in score font'() {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'arkanoid', 'index.html'), 'utf8');
+    const start = src.indexOf('function drawHUD');
+    const hud = src.slice(start, src.indexOf('\nfunction ', start + 1));
+    check(hud.includes('dailyMode ? "DÉFI" : "MANCHE"'), 'HUD label uses DÉFI in daily');
+    check(hud.includes('dailyMode ? "DÉFI" : manche + "/9"'), 'HUD value uses DÉFI in daily');
+    const timer = hud.slice(Math.max(0, hud.indexOf('⏱') - 200), hud.indexOf('⏱') + 60);
+    check(timer.includes("bold 13px"), 'daily timer uses 13px font like score: ' + timer.slice(0, 120));
+  },
+
+  async 'mode is a property: menu without #defi, defi during daily'() {
+    const p = await page(exports._browser, [], 'arkanoid-mode-prop');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const before = await p.evaluate(() => ({ type: typeof window.__arkanoid.mode, value: window.__arkanoid.mode }));
+    check(before.type === 'string' && before.value === 'menu', 'mode property is "menu" without #defi: ' + JSON.stringify(before));
+    await p.evaluate(() => window.__arkanoid.startDaily());
+    check(await p.evaluate(() => window.__arkanoid.mode) === 'defi', 'mode property is "defi" during daily');
+  },
+
+  async 'README Gameplay starts with the game, not a Features pointer'() {
+    const md = fs.readFileSync(path.join(__dirname, '..', 'arkanoid', 'README.md'), 'utf8');
+    const gp = md.slice(md.indexOf('## Gameplay'), md.indexOf('## Features'));
+    check(gp.trimStart().startsWith('## Gameplay\n\nSmash through'), 'Gameplay first sentence is the game: ' + gp.slice(0, 120));
+  },
+
+  async 'publish form is hidden at score 0 and shown above 0'() {
+    const p = await page(exports._browser, [], 'arkanoid-publish-zero');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid, out = {};
+      A.newGame(); out.zero = A.publishHtml('classique');
+      A.setWall(['.....1.......'].concat(Array(8).fill('.............'))); A.hit(5, 0);
+      out.positive = A.publishHtml('classique');
+      return out;
+    });
+    check(r.zero === '', 'publishHtml empty at score 0, got: ' + r.zero);
+    check(r.positive.includes('pub-name'), 'publishHtml shows form at score > 0');
   },
 };
