@@ -1,4 +1,4 @@
-const { serve, browser, page, check } = require('./lib');
+const { serve, browser, page, check, relay } = require('./lib');
 const fs = require('fs');
 const path = require('path');
 
@@ -152,5 +152,31 @@ exports.tests = {
     check(hasContinue, 'Continue button present with a save');
     check(r.cs === 'safe center', 'overlay justify-content safe center: ' + r.cs);
     check(r.scrollTop === 0 && r.h2Top >= r.ovTop, 'h2 top visible at scrollTop 0: ' + JSON.stringify(r));
+  },
+
+  async 'm3c 1 publish result below .pub, .top full width (local relay)'() {
+    const errors = [];
+    const r = await relay();
+    try {
+      const p = await page(exports._browser, errors, 'm3c-publish-layout');
+      await p.goto(exports._server.url + '/arkanoid/?relay=' + r.ws);
+      await p.waitForFunction(() => window.__arkanoid);
+      await p.evaluate(() => { window.__arkanoid.newGame(); window.__arkanoid.setWall(['.....1.......'].concat(Array(8).fill('.............'))); window.__arkanoid.hit(5, 0); window.__arkanoid.gameOver(); });
+      await p.waitForSelector('#pub-name');
+      await p.click('#pub-name');
+      await p.keyboard.type('Madame Quad P');
+      await p.click('#pub-go');
+      await p.waitForFunction(() => document.getElementById('pub-msg') && document.getElementById('pub-msg').textContent.includes('Tu es 1er au classement !') && document.querySelector('.top'), null, { timeout: 10000 });
+      const m = await p.evaluate(() => {
+        const pub = document.querySelector('.pub').getBoundingClientRect();
+        const msg = document.getElementById('pub-msg').getBoundingClientRect();
+        const top = document.querySelector('.top').getBoundingClientRect();
+        return { pubBottom: pub.bottom, msgTop: msg.top, topTop: top.top, topWidth: top.width };
+      });
+      check(m.msgTop >= m.pubBottom - 1, '#pub-msg below .pub: ' + JSON.stringify(m));
+      check(m.topTop >= m.pubBottom - 1, '.top below .pub: ' + JSON.stringify(m));
+      check(m.topWidth >= 150, '.top at least 150px wide: ' + JSON.stringify(m));
+    } finally { await r.close(); }
+    check(errors.length === 0, 'no JS error: ' + errors.join('; ') || 'none');
   },
 };

@@ -1731,7 +1731,7 @@ const BOARDS = { classique: "🏆 Classique", defi: "📅 Défi du jour" };
 function publishHtml(board, day) {
   if (!score) return "";
   const saved = localStorage.getItem("arkanoid_name") || "";
-  return '<div class="pub"><input id="pub-name" placeholder="Ton nom" maxlength="20" value="' + saved.replace(/"/g, "&quot;") + '"><button id="pub-go">Publier</button><span id="pub-msg"></span></div>';
+  return '<div class="pub"><input id="pub-name" placeholder="Ton nom" maxlength="20" value="' + saved.replace(/"/g, "&quot;") + '"><button id="pub-go">Publier</button></div><div id="pub-msg"></div>';
 }
 function bindPublish(board, day) {
   const inp = document.getElementById("pub-name"), btn = document.getElementById("pub-go");

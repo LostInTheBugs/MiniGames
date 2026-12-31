@@ -7,7 +7,7 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 ## [2026.12.012] — 2026-12-31
 
 ### Added
-- Arkanoid 2026.12.002 (`arkanoid/`): explosive bricks, mega ball capsule, combo multiplier and save/resume; `tests/12-arkanoid.test.js`
+- Arkanoid 2026.12.002 (`arkanoid/`): 15 manches, trois boss (LA SENTINELLE, LES JUMEAUX et DOH), briques explosives, capsule Mega Ball, multiplicateur de combo, sauvegarde et codes de reprise, classements en ligne, défi du jour et client de mises à jour; `tests/12-arkanoid.test.js`
 
 ## [2026.12.011] — 2026-12-28
 
