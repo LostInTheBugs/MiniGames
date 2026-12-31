@@ -2,6 +2,15 @@
 
 All notable changes to Arkanoid are documented in this file.
 
+## [2026.12.002] — 2026-12-31
+
+### Added
+
+- Explosive bricks (`X`, 150 points) that damage the 8 neighbouring bricks when destroyed, with chain reactions.
+- Mega Ball capsule (`M`, 10 seconds): balls pass through bricks and destroy them in one hit.
+- Combo multiplier (×2 from the 5th brick, ×3 from the 10th) shown in the HUD.
+- Save and resume: the game is saved at the start of each round from round 2 and can be resumed from the menu.
+
 ## [2026.12.001] — 2026-12-28
 
 ### Added

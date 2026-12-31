@@ -1,0 +1,226 @@
+'use strict';
+const { serve, browser, page, check } = require('./lib');
+const none = e => e.join('; ') || 'none';
+
+const WALL = (rows) => rows.slice(0, 9).concat(Array(Math.max(0, 9 - rows.length)).fill('.............'));
+
+exports.before = async () => {
+  exports._server = await serve();
+  exports._browser = await browser();
+};
+exports.after = async () => {
+  await exports._browser.close();
+  exports._server.close();
+};
+
+const empty9 = () => Array(9).fill('.............');
+
+exports.tests = {
+  async 'explosive brick damages the 8 neighbours, silver loses hp, gold untouched'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      const A = window.__arkanoid;
+      A.newGame();
+      A.setWall([
+        '.............',
+        '....111......',
+        '....1X1......',
+        '....1GS......',
+        '.............', '.............', '.............', '.............', '.............',
+      ]);
+      A.hit(5, 2);
+      return { bricks: A.bricks(), score: A.score(), comboCount: A.comboCount(), combo: A.combo() };
+    });
+    check(r.bricks.length === 2, 'only gold and silver remain, got ' + JSON.stringify(r.bricks));
+    check(r.bricks.some(b => b.type === 'gold' && b.hp === Infinity), 'gold untouched');
+    check(r.bricks.some(b => b.type === 'silver' && b.hp === 1), 'silver lost 1 hp');
+    check(r.comboCount === 7, 'comboCount 7, got ' + r.comboCount);
+    check(r.combo === 2, 'combo x2, got ' + r.combo);
+    check(r.score === 510, 'score with combo 510, got ' + r.score);
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'explosive chain triggers the second explosive and a shared neighbour is hit once'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      const A = window.__arkanoid;
+      A.newGame();
+      A.setWall([
+        '.............',
+        '....111......',
+        '....XX.......',
+        '.....S.......',
+        '.............', '.............', '.............', '.............', '.............',
+      ]);
+      A.hit(4, 2);
+      return { bricks: A.bricks(), comboCount: A.comboCount() };
+    });
+    check(r.bricks.length === 1, 'only silver remains, got ' + JSON.stringify(r.bricks));
+    check(r.bricks[0].type === 'silver' && r.bricks[0].hp === 1, 'shared silver hit once (hp 1), got ' + JSON.stringify(r.bricks[0]));
+    check(r.comboCount === 5, '5 destructions, got ' + r.comboCount);
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'mega ball destroys silver in one hit and passes through without bouncing'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      const A = window.__arkanoid;
+      A.newGame();
+      A.applyCap('M');
+      const mega = A.megaT();
+      A.setWall(['.....S.......'].concat(Array(8).fill('.............')));
+      A.hit(5, 0);
+      return { mega, left: A.bricks().filter(b => b.type === 'silver').length };
+    });
+    check(r.mega === 600, 'megaT 600 after M, got ' + r.mega);
+    check(r.left === 0, 'silver destroyed in one hit');
+    await p.waitForFunction(() => window.__arkanoid.state() === 'play', null, { timeout: 10000 });
+    await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.applyCap('M');
+      A.setWall(['.....1.......'].concat(Array(8).fill('.............')));
+      A.setBall({ x: 25 + 5 * 30 + 15, y: 54 + 7 - 14, vx: 0, vy: 4 });
+    });
+    await p.waitForFunction(() => window.__arkanoid.bricks().length === 0, null, { timeout: 5000 });
+    const through = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      const b = A.balls()[0];
+      return { vy: b ? b.vy : null, left: A.bricks().length, mega: A.megaT() };
+    });
+    check(through.left === 0, 'row cleared by mega pass-through, left=' + through.left);
+    check(through.vy > 0, 'ball kept its downward direction, vy=' + through.vy);
+    check(through.mega > 0 && through.mega < 600, 'mega still active and counting down: ' + through.mega);
+    await p.waitForFunction(() => window.__arkanoid.state() === 'play', null, { timeout: 10000 });
+    await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.applyCap('M');
+      A.setWall(['.....G.......'].concat(Array(8).fill('.............')));
+      A.setBall({ x: 25 + 5 * 30 + 15, y: 54 + 7 - 14, vx: 0, vy: 4 });
+    });
+    await p.waitForFunction(() => { const b = window.__arkanoid.balls()[0]; return b && b.vy < 0; }, null, { timeout: 5000 });
+    const gold = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      const b = A.balls()[0];
+      return { vy: b ? b.vy : null, left: A.bricks().length };
+    });
+    check(gold.left === 1, 'gold brick remains, got ' + gold.left);
+    check(gold.vy < 0, 'ball bounces on gold, vy=' + gold.vy);
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'combo tiers x1 x2 x3 and reset on paddle hit'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      const A = window.__arkanoid;
+      A.newGame();
+      A.setWall(['1111111111111'].concat(Array(8).fill('.............')));
+      const snap = [];
+      for (let c = 0; c < 10; c++) {
+        A.hit(c, 0);
+        snap.push({ n: A.comboCount(), combo: A.combo(), score: A.score() });
+      }
+      A.setBall({ x: 220, y: 540, vx: 0, vy: 4 });
+      A.paddleHit();
+      return { snap, after: { n: A.comboCount(), combo: A.combo() } };
+    });
+    check(r.snap[3].combo === 1 && r.snap[3].score === 160, '4 bricks x1: ' + JSON.stringify(r.snap[3]));
+    check(r.snap[4].combo === 2 && r.snap[4].score === 240, '5th brick x2: ' + JSON.stringify(r.snap[4]));
+    check(r.snap[9].combo === 3 && r.snap[9].score === 680, '10th brick x3: ' + JSON.stringify(r.snap[9]));
+    check(r.after.n === 0 && r.after.combo === 1, 'combo reset on paddle hit: ' + JSON.stringify(r.after));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'save is written at round 2 and the continue button resumes'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      window.__arkanoid.newGame();
+      window.__arkanoid.startRound(2);
+    });
+    const saved = await p.evaluate(() => localStorage.getItem('arkanoid-save'));
+    check(saved === JSON.stringify({ manche: 2, score: 0, lives: 3 }), 'save json: ' + saved);
+    await p.reload();
+    await p.waitForFunction(() => window.__arkanoid);
+    const btn = await p.evaluate(() => {
+      const b = document.getElementById('btn-continue');
+      return b ? b.textContent : null;
+    });
+    check(btn === 'Continuer — manche 2', 'continue button: ' + btn);
+    await p.click('#btn-continue');
+    await p.waitForTimeout(200);
+    const resumed = await p.evaluate(() => ({ manche: window.__arkanoid.manche(), score: window.__arkanoid.score(), lives: window.__arkanoid.lives() }));
+    check(resumed.manche === 2 && resumed.score === 0 && resumed.lives === 3, 'resumed state: ' + JSON.stringify(resumed));
+    const cleared = await p.evaluate(() => {
+      localStorage.setItem('arkanoid-save', JSON.stringify({ manche: 3, score: 10, lives: 2 }));
+      window.__arkanoid.victory();
+      return localStorage.getItem('arkanoid-save');
+    });
+    check(cleared === null, 'save removed on victory, got ' + cleared);
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'walls 5 to 8 contain X bricks and the mega trophy is registered'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const counts = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      const out = {};
+      for (const n of [5, 6, 7, 8]) {
+        A.startRound(n);
+        out[n] = A.bricks().filter(b => b.type === 'explosive').length;
+      }
+      return out;
+    });
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    check(total >= 2, 'at least 2 X in walls 5-8, got ' + total + ' ' + JSON.stringify(counts));
+    check(Object.values(counts).every(v => v > 0), 'each of walls 5-8 has an X: ' + JSON.stringify(counts));
+    const fs = require('fs');
+    const shared = fs.readFileSync(require('path').join(__dirname, '..', 'shared', 'plus.js'), 'utf8');
+    const copy = fs.readFileSync(require('path').join(__dirname, '..', 'arkanoid', 'plus.js'), 'utf8');
+    check(shared.includes('cap_mega') && shared.includes('Attraper {n} capsule méga'), 'trophy in shared/plus.js');
+    check(copy.includes('cap_mega'), 'trophy propagated to arkanoid/plus.js');
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'test interface: setWall preserves state, balls/setBall roundtrip'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      A.newGame();
+      const before = { manche: A.manche(), score: A.score(), state: A.state() };
+      A.setWall(['.....1.......'].concat(Array(8).fill('.............')));
+      const after = { manche: A.manche(), score: A.score(), state: A.state(), bricks: A.bricks() };
+      A.setBall({ x: 100, y: 200, vx: 1, vy: 2 });
+      return { before, after, ball: A.balls()[0], version: A.version };
+    });
+    check(r.version === '2026.12.002', 'version 2026.12.002, got ' + r.version);
+    check(r.before.manche === r.after.manche && r.before.score === r.after.score && r.before.state === r.after.state, 'setWall preserves manche/score/state');
+    check(r.after.bricks.length === 1 && r.after.bricks[0].type === 'color' && r.after.bricks[0].hp === 1, 'setWall builds the wall: ' + JSON.stringify(r.after.bricks));
+    check(r.ball.x === 100 && r.ball.y === 200 && r.ball.vx === 1 && r.ball.vy === 2 && r.ball.stuck === false, 'setBall/balls roundtrip: ' + JSON.stringify(r.ball));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+};

@@ -4,6 +4,11 @@ Repository-level changes for the MiniGames collection. Each game keeps its own
 `CHANGELOG.md`, its own `VERSION` file and its own release tags
 (`<game>-YYYY.MM.NNN`).
 
+## [2026.12.012] — 2026-12-31
+
+### Added
+- Arkanoid 2026.12.002 (`arkanoid/`): explosive bricks, mega ball capsule, combo multiplier and save/resume; `tests/12-arkanoid.test.js`
+
 ## [2026.12.011] — 2026-12-28
 
 ### Added

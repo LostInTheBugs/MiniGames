@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.001",
-  "date": "2026-12-28",
-  "notes": "Arcade breakout: nine walls, a boss every third wall, seven power-up capsules"
+  "version": "2026.12.002",
+  "date": "2026-12-31",
+  "notes": "Arcade breakout: nine walls, explosive bricks, mega ball, combos and save/resume"
 }

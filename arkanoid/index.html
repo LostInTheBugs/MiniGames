@@ -108,11 +108,11 @@
 </div>
 <div class="hint">Souris / ← → : déplacer · Espace / clic : lancer &amp; tirer · P : pause</div>
 
-<script src="plus.js?v=2026.12.001"></script>
+<script src="plus.js?v=2026.12.002"></script>
 <script>
 "use strict";
 
-const GAME_VERSION = "2026.12.001";
+const GAME_VERSION = "2026.12.002";
 
 // ============ Constantes ============
 const W = 440, H = 600;          // taille logique (le canvas interne est 2× via SS)
@@ -158,10 +158,11 @@ const CAPS = {
   B: { color: "#b45aff", name: "SORTIE !" },
   D: { color: "#38d9d9", name: "×3 !" },
   P: { color: "#d0d0d8", name: "VIE BONUS !" },
+  M: { color: "#ff9f1c", name: "MÉGA BALLE !" },
 };
-const CAP_WEIGHTS = [["L",16],["E",16],["C",14],["S",16],["B",11],["D",22],["P",5]];
+const CAP_WEIGHTS = [["L",16],["E",16],["C",14],["S",16],["B",11],["D",22],["P",5],["M",8]];
 // clés de trophées (shared/plus.js) associées à chaque capsule
-const CAP_STAT = { L: "laser", E: "wide", C: "catch", S: "slow", B: "sortie", D: "multi", P: "life" };
+const CAP_STAT = { L: "laser", E: "wide", C: "catch", S: "slow", B: "sortie", D: "multi", P: "life", M: "mega" };
 
 // Les 9 manches : 8 murs + le DOH. '.' vide, '1'-'8' couleur, 'S' argent, 'G' or
 const WALL_NAMES = ["PREMIER CONTACT","DAMIER","PYRAMIDE","LOSANGE","COLONNES","FORTERESSE","ZIGZAG","LA MAÎTRISE","DOH"];
@@ -201,35 +202,35 @@ const WALLS = [
 ],
 [ // 5 — COLONNES
   "S.2.3.4.5.6.S",
-  "1.2.3.4.5.6.1",
-  "1.2.3.4.5.6.1",
+  "1.X.3.4.5.6.1",
+  "1.2.3.4.5.X.1",
   "S.2.3.4.5.6.S",
 ],
 [ // 6 — FORTERESSE (cadre d'or, anneau d'argent, noyau à déterrer)
   "GGGGGGGGGGGGG",
-  "G11111111111G",
+  "G11X11111111G",
   "G1SSSSSSSSS1G",
-  "G1S4444444S1G",
+  "G1S44X4444S1G",
   "G1SSSSSSSSS1G",
   "G11111111111G",
   "..S..S.S..S..",
 ],
 [ // 7 — ZIGZAG
   "11.........22",
-  ".11.......22.",
+  ".X1.......22.",
   "..11..S..22..",
   "...11...22...",
   "....11S22....",
   "....22.11....",
-  "...22...11...",
+  "...22...X1...",
   "..22.....11..",
 ],
 [ // 8 — LA MAÎTRISE
-  "3333333333333",
+  "X333333333333",
   ".S222222222S.",
   ".44444444444.",
   ".S3SSSSSSS3S.",
-  "..555555555..",
+  "..X55555555..",
   ".G666666666G.",
   "..777777777..",
   ".S888888888S.",
@@ -259,6 +260,7 @@ let banner = null;   // {t,max,text,sub}
 let shakeT = 0, dieT = 0, thenGameOver = false;
 let winT = 0, bossT = 0;
 let gemT = 600, boltCd = 0;
+let comboCount = 0, megaT = 0;
 let targetX = null;
 let frame = 0;
 const keys = { left: false, right: false };
@@ -402,9 +404,9 @@ function saveHi() {
 }
 
 // ============ Manches ============
-function buildWall(n) {
+function buildWall(n) { buildWallFromRows(WALLS[n - 1]); }
+function buildWallFromRows(rows) {
   bricks = []; grid = {};
-  const rows = WALLS[n - 1];
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < COLS; c++) {
       const ch = rows[r][c];
@@ -412,12 +414,16 @@ function buildWall(n) {
       let brick;
       if (ch === "S") brick = { c, r, type: "silver", hp: 2, flashT: 0 };
       else if (ch === "G") brick = { c, r, type: "gold", hp: Infinity, flashT: 0 };
+      else if (ch === "X") brick = { c, r, type: "explosive", hp: 1, flashT: 0 };
       else brick = { c, r, type: "color", v: +ch, hp: 1, flashT: 0 };
       bricks.push(brick);
       grid[c + "," + r] = brick;
     }
   }
 }
+function comboMult() { return comboCount >= 10 ? 3 : comboCount >= 5 ? 2 : 1; }
+function brickScore(b) { return b.type === "silver" ? 50 * manche : b.type === "explosive" ? 150 : COLORS[b.v].p; }
+function brickColor(b) { return b.type === "silver" ? "#e0e0e8" : b.type === "explosive" ? "#ff00ff" : COLORS[b.v].c; }
 function resetVaisseau() {
   vaisseau.x = W / 2; vaisseau.w = BASE_W;
   vaisseau.laserT = 0; vaisseau.catchT = 0; vaisseau.flashT = 0;
@@ -428,6 +434,8 @@ function newBall(stuck) {
 }
 function startRound(n) {
   manche = n;
+  comboCount = 0; megaT = 0;
+  if (n >= 2) { try { localStorage.setItem("arkanoid-save", JSON.stringify({ manche: n, score: score, lives: lives })); } catch (e) {} }
   hitBonus = 0; slowMult = 1;
   perfectRound = true;
   capsules = []; bolts = []; gems = []; portal = null;
@@ -468,35 +476,51 @@ function checkClear() {
 }
 
 // ============ Dégâts aux blocs ============
-function damageBrick(brick, byLaser) {
+function damageBrick(brick, byLaser, visited) {
+  if (!brick || !grid[brick.c + "," + brick.r] || grid[brick.c + "," + brick.r] !== brick) return;
   if (brick.type === "gold") {
     brick.flashT = 6;
     sfx.gold();
     burst(brickC_x(brick) + BW / 2, brickC_y(brick) + BH / 2, "#ffd93a", 3, 1.4);
     return;
   }
-  if (brick.type === "silver" && brick.hp > 1) {
+  if (brick.type === "silver" && brick.hp > 1 && !(megaT > 0 && !byLaser)) {
     brick.hp--;
     brick.flashT = 8;
     sfx.silver();
     return;
   }
-  // destruction
-  const pts = brick.type === "silver" ? 50 * manche : COLORS[brick.v].p;
+  // destruction (combo : le multiplicateur tient compte de cette brique)
+  comboCount++;
+  const pts = brickScore(brick) * comboMult();
   addScore(pts);
-  popup(brickC_x(brick) + BW / 2, brickC_y(brick), "+" + pts, brick.type === "silver" ? "#e0e0e8" : COLORS[brick.v].c);
-  burst(brickC_x(brick) + BW / 2, brickC_y(brick) + BH / 2,
-    brick.type === "silver" ? "#c8c8d0" : COLORS[brick.v].c, 7, 2.2);
+  popup(brickC_x(brick) + BW / 2, brickC_y(brick), "+" + pts, brickColor(brick));
+  burst(brickC_x(brick) + BW / 2, brickC_y(brick) + BH / 2, brickColor(brick), 7, 2.2);
   delete grid[brick.c + "," + brick.r];
   bricks.splice(bricks.indexOf(brick), 1);
   Plus.add("brick");
   hitBonus = Math.min(hitBonus + 0.015, 1.1);
-  sfx.brick(brick.type === "silver" ? 100 : COLORS[brick.v].p);
+  sfx.brick(brick.type === "silver" ? 100 : brickScore(brick));
+  if (brick.type === "explosive") explodeNeighbours(brick, visited);
   // libère une capsule (une seule à l'écran, comme l'original)
   if (!capsules.length && Math.random() < CAP_DROP) {
     capsules.push({ x: brickC_x(brick) + BW / 2, y: brickC_y(brick) + BH / 2, type: pickCap(), t: 0 });
   }
   checkClear();
+}
+function explodeNeighbours(brick, visited) {
+  const seen = visited || new Set([brick.c + "," + brick.r]);
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (dc === 0 && dr === 0) continue;
+    const nc = brick.c + dc, nr = brick.r + dr;
+    if (nc < 0 || nc >= COLS || nr < 0) continue;
+    const key = nc + "," + nr;
+    if (seen.has(key)) continue;
+    const nb = grid[key];
+    if (!nb || nb.type === "gold") continue;
+    seen.add(key);
+    damageBrick(nb, false, seen);
+  }
 }
 const brickC_x = b => X0 + b.c * BW;
 const brickC_y = b => Y0 + b.r * BH;
@@ -533,7 +557,8 @@ function applyCap(type) {
         balls.push({ x: b.x, y: b.y, vx: Math.cos(base + da) * spd, vy: Math.sin(base + da) * spd, stuck: false, off: 0, trail: [] });
       }
     }
-  } else if (type === "P") {
+  } else if (type === "M") { megaT = 600; }
+  else if (type === "P") {
     if (lives < 6) { lives++; popup(W / 2, 300, "VIE BONUS !", "#52d052"); }
     else { score += 5000; popup(W / 2, 300, "+5 000", "#ffd93a"); }
   }
@@ -572,6 +597,7 @@ function action() {
 }
 function loseLife() {
   if (state !== "play") return;
+  comboCount = 0;
   lives--;
   perfectRound = false;
   sfx.death();
@@ -592,6 +618,7 @@ function afterDeath() {
 }
 function gameOver() {
   state = "over";
+  try { localStorage.removeItem("arkanoid-save"); } catch (e) {}
   Plus.max("score", score);
   saveHi();
   showOverlay("GAME OVER",
@@ -607,6 +634,7 @@ function toMenu() {
 }
 function victory() {
   state = "victory";
+  try { localStorage.removeItem("arkanoid-save"); } catch (e) {}
   const bonus = 10000 + lives * 5000;
   score += bonus;
   Plus.add("win"); Plus.add("round"); Plus.max("score", score);
@@ -647,6 +675,7 @@ function showOverlay(title, html, buttons) {
   for (const b of buttons || []) {
     const el = document.createElement("button");
     el.className = "menu-btn";
+    if (b.id) el.id = b.id;
     el.innerHTML = b.label;
     el.addEventListener("click", () => { initAudio(); b.fn(); });
     ovButtons.appendChild(el);
@@ -654,10 +683,27 @@ function showOverlay(title, html, buttons) {
   overlay.classList.add("show");
 }
 function hideOverlay() { overlay.classList.remove("show"); }
+function readSave() {
+  try {
+    const s = JSON.parse(localStorage.getItem("arkanoid-save") || "null");
+    if (s && Number.isInteger(s.manche) && s.manche >= 2 && s.manche <= 9 && Number.isFinite(s.score) && Number.isFinite(s.lives)) return s;
+  } catch (e) {}
+  return null;
+}
+function continueGame() {
+  const s = readSave(); if (!s) return;
+  score = s.score | 0; lives = s.lives | 0;
+  nextExtra = (Math.floor(score / EXTRA_EVERY) + 1) * EXTRA_EVERY;
+  startRound(s.manche);
+  hideOverlay();
+}
 function showMenu() {
+  const btns = [{ label: "▶ <b>JOUER</b>", fn: newGame }];
+  const sv = readSave();
+  if (sv) btns.push({ label: "Continuer — manche " + sv.manche, id: "btn-continue", fn: continueGame });
+  btns.push({ label: "? <b>COMMENT JOUER</b>", fn: showGuide });
   showOverlay("ARKANOID",
-    "L'Arkanoid est attaqué par le monstre <b>DOH</b>. À bord du vaisseau <b>Vaus</b> : détruis les blocs, attrape les capsules magiques et abats le gardien final.<br><br>RECORD : <b>" + hiScore + "</b>",
-    [{ label: "▶ <b>JOUER</b>", fn: newGame }, { label: "? <b>COMMENT JOUER</b>", fn: showGuide }]);
+    "L'Arkanoid est attaqué par le monstre <b>DOH</b>. À bord du vaisseau <b>Vaus</b> : détruis les blocs, attrape les capsules magiques et abats le gardien final.<br><br>RECORD : <b>" + hiScore + "</b>", btns);
 }
 function showGuide() {
   showOverlay("COMMENT JOUER",
@@ -671,8 +717,9 @@ function showGuide() {
     "<span style='color:#ff8c42'>S</span> ralentit la balle<br>" +
     "<span style='color:#b45aff'>B</span> sortie secrète : +10 000, manche sautée<br>" +
     "<span style='color:#38d9d9'>D</span> divise la balle (×3)<br>" +
-    "<span style='color:#d0d0d8'>P</span> vie bonus<br><br>" +
-    "<b>Blocs :</b> couleur 40–120 pts · argent 50 × manche · or indestructible<br>" +
+    "<span style='color:#d0d0d8'>P</span> vie bonus<br>" +
+    "<span style='color:#ff9f1c'>M</span> méga balle : traverse les briques 10 s<br><br>" +
+    "<b>Blocs :</b> couleur 40–120 pts · argent 50 × manche · or indestructible · explosive 150 pts, explose les voisines<br>" +
     "Vie bonus tous les 60 000 points.",
     [{ label: "RETOUR", fn: () => { if (state === "menu") showMenu(); else resume(); } }]);
 }
@@ -746,6 +793,26 @@ function updateVaisseau() {
   if (vaisseau.catchT > 0) vaisseau.catchT--;
   if (vaisseau.flashT > 0) vaisseau.flashT--;
   if (boltCd > 0) boltCd--;
+  if (megaT > 0) megaT--;
+}
+function onPaddleHit(b) {
+  comboCount = 0;
+  const spd = ballSpeed();
+  if (vaisseau.catchT > 0) {
+    b.stuck = true;
+    b.off = clamp(b.x - vaisseau.x, -vaisseau.w / 2 + 4, vaisseau.w / 2 - 4);
+    b.vx = 0; b.vy = 0;
+    sfx.paddle();
+  } else {
+    const off = clamp((b.x - vaisseau.x) / (vaisseau.w / 2), -1, 1);
+    const ang = off * 1.08; // ~62° max
+    b.vx = Math.sin(ang) * spd;
+    b.vy = -Math.cos(ang) * spd;
+    b.y = VAUS_Y - BALL_R - 0.5;
+    slowMult = Math.min(1, slowMult + 0.04); // la balle regagne du speed
+    vaisseau.flashT = 6;
+    sfx.paddle();
+  }
 }
 function updateBalls() {
   const spd = ballSpeed();
@@ -787,23 +854,7 @@ function updateBalls() {
       }
       // Vaus
       if (b.vy > 0 && b.y + BALL_R >= VAUS_Y && b.y + BALL_R <= VAUS_Y + 16 &&
-          Math.abs(b.x - vaisseau.x) <= vaisseau.w / 2 + BALL_R) {
-        if (vaisseau.catchT > 0) {
-          b.stuck = true;
-          b.off = clamp(b.x - vaisseau.x, -vaisseau.w / 2 + 4, vaisseau.w / 2 - 4);
-          b.vx = 0; b.vy = 0;
-          sfx.paddle();
-        } else {
-          const off = clamp((b.x - vaisseau.x) / (vaisseau.w / 2), -1, 1);
-          const ang = off * 1.08; // ~62° max
-          b.vx = Math.sin(ang) * spd;
-          b.vy = -Math.cos(ang) * spd;
-          b.y = VAUS_Y - BALL_R - 0.5;
-          slowMult = Math.min(1, slowMult + 0.04); // la balle regagne du speed
-          vaisseau.flashT = 6;
-          sfx.paddle();
-        }
-      }
+          Math.abs(b.x - vaisseau.x) <= vaisseau.w / 2 + BALL_R) onPaddleHit(b);
       // fond : balle perdue
       if (b.y - BALL_R > H) {
         balls.splice(i, 1);
@@ -828,6 +879,7 @@ function hitBricks(b) {
       const nx = clamp(b.x, bx, bx + BW), ny = clamp(b.y, by, by + BH);
       const dx = b.x - nx, dy = b.y - ny;
       if (dx * dx + dy * dy >= BALL_R * BALL_R) continue;
+      if (megaT > 0 && brick.type !== "gold") { damageBrick(brick, false); return; }
       // résolution par le plus petit recouvrement
       const ox = (BW / 2 + BALL_R) - Math.abs(b.x - (bx + BW / 2));
       const oy = (BH / 2 + BALL_R) - Math.abs(b.y - (by + BH / 2));
@@ -1058,6 +1110,19 @@ function drawBricks() {
         ctx.moveTo(x + 20, y + 3); ctx.lineTo(x + 17, y + 8); ctx.lineTo(x + 23, y + 12);
         ctx.stroke();
       }
+    } else if (b.type === "explosive") {
+      const g = ctx.createLinearGradient(x, y, x, y + BH);
+      g.addColorStop(0, "#ff00ff"); g.addColorStop(1, "#7a00a8");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, BW, BH);
+      ctx.fillStyle = "rgba(255,255,255,.5)";
+      ctx.fillRect(x + 1, y + 1, BW - 2, 2);
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.fillRect(x + 1, y + BH - 3, BW - 2, 2);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 12px 'Courier New', monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("X", x + BW / 2, y + BH / 2 + 1);
     } else {
       const col = COLORS[b.v].c;
       ctx.fillStyle = col;
@@ -1116,8 +1181,8 @@ function drawBalls() {
       ctx.arc(t.x, t.y, BALL_R * (0.4 + 0.6 * i / b.trail.length), 0, 7);
       ctx.fill();
     }
-    ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "#cfe8ff"; ctx.shadowBlur = 8;
+    ctx.fillStyle = megaT > 0 ? "#ff9f1c" : "#ffffff";
+    ctx.shadowColor = megaT > 0 ? "#ff9f1c" : "#cfe8ff"; ctx.shadowBlur = megaT > 0 ? 12 : 8;
     ctx.beginPath();
     ctx.arc(b.x, b.y, BALL_R, 0, 7);
     ctx.fill();
@@ -1300,6 +1365,7 @@ function drawHUD() {
     ctx.fillRect(lx + 11, ly, 3, 4);
   }
   const parts = [];
+  if (megaT > 0) parts.push("MÉGA " + Math.ceil(megaT / 60));
   if (vaisseau.laserT > 0) parts.push("LASER " + Math.ceil(vaisseau.laserT / 60));
   if (vaisseau.catchT > 0) parts.push("ATTRAP " + Math.ceil(vaisseau.catchT / 60));
   if (slowMult < 1) parts.push("×" + slowMult.toFixed(1));
@@ -1307,6 +1373,12 @@ function drawHUD() {
     ctx.fillStyle = "#ffd93a";
     ctx.textAlign = "right";
     ctx.fillText(parts.join(" · "), W - 12, 42);
+  }
+  if (comboMult() > 1) {
+    ctx.font = "bold 11px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd93a";
+    ctx.fillText("COMBO ×" + comboMult(), W / 2, 42);
   }
 }
 function drawBanner() {
@@ -1381,6 +1453,15 @@ window.__arkanoid = {
   version: GAME_VERSION,
   state: () => state, score: () => score, lives: () => lives, manche: () => manche,
   newGame, startRound, applyCap, loseLife, damageBrick, roundClear, dohHit, victory,
+  bricks: () => bricks.map(b => ({ c: b.c, r: b.r, type: b.type, hp: b.hp })),
+  hit: (c, r) => { const b = grid[c + "," + r]; if (b) damageBrick(b, false); },
+  setWall: rows => buildWallFromRows(rows),
+  combo: () => comboMult(),
+  comboCount: () => comboCount,
+  paddleHit: () => { if (balls.length) onPaddleHit(balls[0]); },
+  megaT: () => megaT,
+  balls: () => balls.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, stuck: b.stuck })),
+  setBall: o => { balls = [{ x: o.x, y: o.y, vx: o.vx, vy: o.vy, stuck: false, off: 0, trail: [] }]; },
 };
 startRound(1);
 state = "menu";
