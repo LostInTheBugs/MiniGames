@@ -59,7 +59,7 @@
   #overlay {
     position: absolute; inset: 0;
     display: none;
-    align-items: center; justify-content: center;
+    align-items: center; justify-content: safe center;
     text-align: center;
     background: rgba(4,7,13,.82);
     flex-direction: column;
@@ -91,6 +91,11 @@
   .menu-btn:hover { background: #182430; border-color: #2c4050; }
   .menu-btn b { color: #4ad9e8; letter-spacing: 1px; }
   .menu-btn small { color: #6a7a8a; }
+  .pub { display: flex; gap: 8px; align-items: center; justify-content: center; max-width: 280px; margin: 10px auto; }
+  .pub label { margin: 0; }
+  #pub-name { width: 140px; padding: 10px; border: 2px solid #22303a; border-radius: 8px; background: #101820; color: #cfe0e8; font-family: inherit; font-size: 15px; }
+  #pub-go { padding: 10px; border: 2px solid #22303a; border-radius: 8px; background: #101820; color: #cfe0e8; font-family: inherit; font-size: 15px; cursor: pointer; white-space: nowrap; }
+  #pub-go:hover { background: #182430; border-color: #2c4050; }
   /* ---------- Mises à jour ---------- */
   #ver-btn { position: fixed; right: 8px; bottom: 6px; border: 1px solid #2c3a52; border-radius: 8px; background: #16202e; color: #5a7aa8; font: 11px "Courier New", monospace; padding: 3px 8px; cursor: pointer; }
   #ver-btn.new { color: #0a1420; background: #4ad9e8; font-weight: bold; }
@@ -347,6 +352,7 @@ let banner = null;   // {t,max,text,sub}
 let shakeT = 0, dieT = 0, thenGameOver = false;
 let winT = 0, bossT = 0;
 let gemT = 600, boltCd = 0;
+let lastHitBoss = null; // dernier boss touché (explosion de bossdie)
 let comboCount = 0, megaT = 0;
 let idleSteps = 0; // pas écoulés en « play » sans contact Vaus ni destruction de brique
 let targetX = null;
@@ -489,7 +495,8 @@ function addScore(n) {
   }
 }
 function saveHi() {
-  if (score > hiScore) { hiScore = score; localStorage.setItem("arkanoid-hi", String(hiScore)); }
+  if (dailyMode) return;
+  if (score > hiScore) { hiScore = score; try { localStorage.setItem("arkanoid-hi", String(hiScore)); } catch (e) {} }
 }
 
 // ============ Manches ============
@@ -574,7 +581,7 @@ function startRound(n) {
   if (!dailyMode && n >= 2) { try { localStorage.setItem("arkanoid-save", JSON.stringify({ manche: n, score: score, lives: lives })); } catch (e) {} }
   hitBonus = 0; slowMult = 1;
   perfectRound = true;
-  capsules = []; bolts = []; gems = []; portal = null;
+  capsules = []; bolts = []; gems = []; portal = null; lastHitBoss = null;
   resetVaisseau();
   const rd = ROUNDS[n - 1];
   if (rd.type === "wall") {
@@ -790,16 +797,25 @@ function victory() {
 
 // ============ Boss ============
 function makeBosses(kind) {
-  if (kind === "sentinel") return [{ kind, x: W / 2, y: 62, w: 110, h: 48, hp: 8, maxHp: 8, t: 0, flashT: 0, spitT: 150, vx: 3.2, angle: 0, speedMul: 1 }];
+  if (kind === "sentinel") return [{ kind, x: W / 2, y: 84, w: 110, h: 48, hp: 8, maxHp: 8, t: 0, flashT: 0, spitT: 150, vx: 3.2, angle: 0, speedMul: 1, capLost: 0 }];
   if (kind === "twins") return [
-    { kind, x: W / 2, y: 110, w: 56, h: 56, hp: 7, maxHp: 7, t: 0, flashT: 0, spitT: 0, vx: 0, angle: 0, speedMul: 1, twin: 0, cx: W / 2, cy: 110, radius: 78 },
-    { kind, x: W / 2, y: 110, w: 56, h: 56, hp: 7, maxHp: 7, t: 0, flashT: 0, spitT: 0, vx: 0, angle: Math.PI, speedMul: 1, twin: 1, cx: W / 2, cy: 110, radius: 78 },
+    { kind, x: W / 2, y: 110, w: 56, h: 56, hp: 7, maxHp: 7, t: 0, flashT: 0, spitT: 0, vx: 0, angle: 0, speedMul: 1, twin: 0, cx: W / 2, cy: 110, radius: 78, capLost: 0 },
+    { kind, x: W / 2, y: 110, w: 56, h: 56, hp: 7, maxHp: 7, t: 0, flashT: 0, spitT: 0, vx: 0, angle: Math.PI, speedMul: 1, twin: 1, cx: W / 2, cy: 110, radius: 78, capLost: 0 },
   ];
-  return [{ kind: "doh", x: W / 2, y: 84, w: 150, h: 110, hp: 16, maxHp: 16, t: 0, flashT: 0, spitT: 170, vx: 0, angle: 0, speedMul: 1 }];
+  return [{ kind: "doh", x: W / 2, y: 84, w: 134, h: 110, hp: 16, maxHp: 16, t: 0, flashT: 0, spitT: 170, vx: 0, angle: 0, speedMul: 1, capLost: 0 }];
+}
+function pickBossCap() {
+  const pool = CAP_WEIGHTS.filter(([t]) => t !== "B" && t !== "P");
+  let r = Math.random() * pool.reduce((a, [, w]) => a + w, 0);
+  for (const [t, w] of pool) { if ((r -= w) < 0) return t; }
+  return pool[pool.length - 1][0];
 }
 function bossHit(b) {
   if (!b || b.hp <= 0 || b.flashT > 0) return;
+  lastHitBoss = b;
   b.hp--; b.flashT = 25;
+  b.capLost = (b.capLost || 0) + 1;
+  if (b.capLost % 4 === 0) capsules.push({ x: b.x, y: b.y + b.h / 2, type: pickBossCap(), t: 0 });
   addScore(1000);
   popup(b.x, b.y + b.h * 0.4, "+1000", "#ff7ad9");
   sfx.doh(); shakeT = 6;
@@ -1116,15 +1132,16 @@ function updateBolts() {
     if (hit) { bolts.splice(i, 1); continue; }
     // boss
     for (const d of bosses) {
-      if (d.hp <= 0 || d.flashT > 0) continue;
+      if (d.hp <= 0) continue;
       if (bo.x > d.x - d.w / 2 && bo.x < d.x + d.w / 2 && bo.y > d.y && bo.y < d.y + d.h) {
+        if (d.flashT > 0) { bolts.splice(i, 1); break; } // absorbé, sans dégât
         bossHit(d); bolts.splice(i, 1); break;
       }
     }
   }
 }
 function updateGems() {
-  // diamants flottants des manches 2-8 (inoffensifs, à abattre pour des points)
+  // diamants flottants : manches mur 2 à 14 (hors manches boss), inoffensifs, destructibles pour des points.
   if (!dailyMode && ROUNDS[manche - 1].type === "wall" && manche >= 2) {
     if (--gemT <= 0) {
       gemT = 540 + (Math.random() * 300) | 0;
@@ -1234,7 +1251,7 @@ function update() {
       startRound(manche + 1);
     }
   } else if (state === "bossdie") {
-    const dead = bosses[0];
+    const dead = lastHitBoss && bosses.includes(lastHitBoss) ? lastHitBoss : bosses[0];
     if (dead && frame % 4 === 0) {
       burst(dead.x + (Math.random() * 130 - 65), dead.y + Math.random() * dead.h,
         Math.random() < 0.5 ? "#ff8c42" : "#b45aff", 6, 3);
@@ -1446,6 +1463,7 @@ function drawBosses() {
     else if (d.kind === "twins") drawTwin(d);
     else drawDohBody(d);
   }
+  drawTwinsBar();
 }
 function drawSentinel(d) {
   const dmg = 1 - d.hp / d.maxHp;
@@ -1470,7 +1488,6 @@ function drawTwin(d) {
   ctx.fillStyle = "#0a0a12"; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill();
   ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill();
   ctx.restore();
-  if (d.twin === 0) drawBossBar(d, "LES JUMEAUX", 58);
 }
 function drawDohBody(d) {
   const dmg = 1 - d.hp / d.maxHp;
@@ -1526,6 +1543,14 @@ function drawDohBody(d) {
   }
   ctx.restore();
   drawBossBar(d, "DOH", 58);
+}
+function twinsBarTotals() {
+  const twins = bosses.filter(d => d.kind === "twins");
+  return { hp: twins.reduce((a, d) => a + d.hp, 0), maxHp: twins.reduce((a, d) => a + d.maxHp, 0), alive: twins.some(d => d.hp > 0) };
+}
+function drawTwinsBar() {
+  const t = twinsBarTotals(); if (!t.alive) return;
+  drawBossBar({ hp: t.hp, maxHp: t.maxHp }, "LES JUMEAUX", 58);
 }
 function drawBossBar(d, label, by) {
   const bw2 = 160, bx = W / 2 - bw2 / 2;
@@ -1585,10 +1610,10 @@ function drawHUD() {
   ctx.fillText(pad6(score), 12, 30);
   ctx.textAlign = "center";
   ctx.fillStyle = "#4ad9e8";
-  ctx.fillText(pad6(Math.max(hiScore, score)), W / 2, 30);
+  ctx.fillText(dailyMode ? pad6(hiScore) : pad6(Math.max(hiScore, score)), W / 2, 30);
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(dailyMode ? "DÉFI" : manche + "/" + TOTAL_ROUNDS, W - 12, 30);
+  ctx.fillText(dailyMode ? Math.max(0, Math.ceil(dailyT / 60)) + " s" : manche + "/" + TOTAL_ROUNDS, W - 12, 30);
   // ligne 2 : vies + effets actifs — décalée sous le SCORE/MANCHE
   ctx.font = "bold 9px 'Courier New', monospace";
   ctx.textAlign = "left";
@@ -1600,7 +1625,6 @@ function drawHUD() {
     ctx.fillRect(lx, ly, 3, 4);
     ctx.fillRect(lx + 11, ly, 3, 4);
   }
-  if (dailyMode) { ctx.font = "bold 13px 'Courier New', monospace"; ctx.fillStyle = "#4ad9e8"; ctx.textAlign = "left"; ctx.fillText("⏱ " + Math.max(0, Math.ceil(dailyT / 60)) + "s", 14, 62); }
   const parts = [];
   if (megaT > 0) parts.push("MÉGA " + Math.ceil(megaT / 60));
   if (vaisseau.laserT > 0) parts.push("LASER " + Math.ceil(vaisseau.laserT / 60));
@@ -1707,7 +1731,7 @@ const BOARDS = { classique: "🏆 Classique", defi: "📅 Défi du jour" };
 function publishHtml(board, day) {
   if (!score) return "";
   const saved = localStorage.getItem("arkanoid_name") || "";
-  return '<div class="pub"><label>Ton nom <input id="pub-name" maxlength="20" value="' + saved.replace(/"/g, "&quot;") + '"></label> <button id="pub-go">Publier</button><span id="pub-msg"></span></div>';
+  return '<div class="pub"><input id="pub-name" placeholder="Ton nom" maxlength="20" value="' + saved.replace(/"/g, "&quot;") + '"><button id="pub-go">Publier</button><span id="pub-msg"></span></div>';
 }
 function bindPublish(board, day) {
   const inp = document.getElementById("pub-name"), btn = document.getElementById("pub-go");
@@ -1771,9 +1795,16 @@ window.__arkanoid = {
   balls: () => balls.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, stuck: b.stuck })),
   boss: () => bosses.filter(b => b.hp > 0).map(b => ({ x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, kind: b.kind, speedMul: b.speedMul })),
   bosses: () => bosses.map(b => ({ x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, kind: b.kind, speedMul: b.speedMul })),
+  hiScore: () => hiScore, bossHit, twinsBarTotals, pickBossCap,
+  lastBossHit: () => lastHitBoss ? { x: lastHitBoss.x, y: lastHitBoss.y, hp: lastHitBoss.hp, kind: lastHitBoss.kind, twin: lastHitBoss.twin } : null,
+  hitBoss: i => { if (bosses[i]) bossHit(bosses[i]); },
+  clearBossFlash: i => { if (bosses[i]) bosses[i].flashT = 0; },
+  capsules: () => capsules.map(c => ({ x: c.x, y: c.y, type: c.type })),
+  bolts: () => bolts.map(b => ({ x: b.x, y: b.y })),
+  pushBolt: o => bolts.push({ x: o.x, y: o.y }),
   rounds: () => ROUNDS.map(r => ({ ...r })),
   setBall: o => { idleSteps = 0; balls = [{ x: o.x, y: o.y, vx: o.vx, vy: o.vy, stuck: false, off: 0, trail: [] }]; },
-  endDaily, dailyCap, publishHtml, topHtml,
+  endDaily, dailyCap, publishHtml, topHtml, showMenu,
 };
 // ---------- Mises à jour ----------
 // GitHub Releases (tags arkanoid-*) dit ce qui est publié ; version.json dit ce qui est installé ici.

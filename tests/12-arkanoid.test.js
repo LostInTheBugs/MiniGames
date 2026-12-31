@@ -478,14 +478,14 @@ exports.tests = {
     check(html.includes('Classique') && html.includes('Aucun score pour l’instant'), 'empty topHtml: ' + html);
   },
 
-  async 'daily HUD shows DÉFI instead of MANCHE and timer in score font'() {
+  async 'daily HUD shows DÉFI label, chrono value, no left timer, RECORD is hiScore alone'() {
     const src = fs.readFileSync(path.join(__dirname, '..', 'arkanoid', 'index.html'), 'utf8');
     const start = src.indexOf('function drawHUD');
     const hud = src.slice(start, src.indexOf('\nfunction ', start + 1));
     check(hud.includes('dailyMode ? "DÉFI" : "MANCHE"'), 'HUD label uses DÉFI in daily');
-    check(hud.includes('dailyMode ? "DÉFI" : manche + "/" + TOTAL_ROUNDS'), 'HUD value uses DÉFI in daily');
-    const timer = hud.slice(Math.max(0, hud.indexOf('⏱') - 200), hud.indexOf('⏱') + 60);
-    check(timer.includes("bold 13px"), 'daily timer uses 13px font like score: ' + timer.slice(0, 120));
+    check(hud.includes('dailyMode ? Math.max(0, Math.ceil(dailyT / 60)) + " s" : manche + "/" + TOTAL_ROUNDS'), 'HUD value is the chrono in daily');
+    check(!hud.includes('⏱'), 'no left-side ⏱ timer in HUD');
+    check(hud.includes('dailyMode ? pad6(hiScore) : pad6(Math.max(hiScore, score))'), 'RECORD shows hiScore alone in daily');
   },
 
   async 'mode is a property: menu without #defi, defi during daily'() {

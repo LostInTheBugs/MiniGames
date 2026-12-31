@@ -7,10 +7,18 @@ All notable changes to Arkanoid are documented in this file.
 ### Added
 
 - 15 rounds: four new walls (LA MÈCHE, DEUX CHAMBRES, LE CŒUR, ESCALIERS) and two new bosses — LA SENTINELLE (round 5, 8 HP) and LES JUMEAUX (round 10, two 7 HP bodies orbiting each other). DOH is now round 15. Ball speed ramp recalibrated so round 15 keeps the old round-9 speed.
+- Bosses drop a capsule every 4 HP lost (L, E, C, S, D or M — never B or P).
 - Resume codes (prefix `AK`, history, shown on the game-over screen).
 - Online rankings on the `classique` and `defi` boards, with a publish form at game over and victory.
 - Daily challenge: seeded 7×13 symmetric wall, 3 lives, 180 seconds, time bonus, `defi` board, `Plus.daily`.
 - Update client (version button, hourly check, `version.json`, automatic option).
+
+### Fixed
+
+- LES JUMEAUX now show a single combined HP bar (both bodies, maxHp 14) until both are dead, and the boss-death explosion happens on the last-hit twin.
+- LA SENTINELLE starts at y=84, below the HP bar, and DOH's hitbox width is back to 134.
+- A laser bolt hitting a flashing boss is absorbed without damage instead of passing through.
+- Daily HUD: the right-hand value is the chrono (e.g. `180 s`), the record shows the stored high score alone, and the daily challenge no longer touches the high score. The publish form fields share the menu-button style on one line, and the overlay uses `justify-content: safe center` so tall menus stay scrollable on phones.
 
 ## [2026.12.002] — 2026-12-31
 
