@@ -17,7 +17,7 @@ Smash through **9 rounds** of bricks with the Vaus (the paddle) and its ball: cl
 - Score, high score (`localStorage`), lives and floating `+points` popups
 - Procedurally drawn pixel-art world (bricks, Vaus, boss, particles, starfield) — no image assets
 - **WebAudio music and sound effects** with a mute toggle (🔊, preference persisted in `localStorage`)
-- **Touch D-pad** shown automatically on coarse pointers / small screens; mouse/touch drag also works
+- **Touch drag**: drag your finger (or the mouse) to move the paddle
 - Keyboard: arrow keys (or Q/D on AZERTY) to move; `Espace` / click to launch; `P` to pause; `M` to mute
 
 ## Run it locally

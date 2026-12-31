@@ -11,6 +11,15 @@ All notable changes to Arkanoid are documented in this file.
 - Combo multiplier (×2 from the 5th brick, ×3 from the 10th) shown in the HUD.
 - Save and resume: the game is saved at the start of each round from round 2 and can be resumed from the menu.
 
+### Fixed
+
+- Explosive chain reactions now damage every neighbour for each explosive that goes off: a silver brick next to two explosives loses two hit points instead of one.
+- Fixed a 120 Hz / 144 Hz display making the game run twice as fast: the simulation now runs at a fixed 60 Hz step (accumulator, capped at 250 ms of elapsed time).
+- A ball trapped bouncing between bricks and walls is now deviated by a small random angle after 12 seconds without touching the Vaus or destroying a brick, keeping its speed and at least 25% vertical velocity.
+- Losing a life now clears the mega-ball effect, which previously leaked onto the next ball.
+- The game now grows up to 720 px wide (limited by the available height) instead of being capped at 480 px; on a 390 px phone the layout no longer overflows horizontally.
+- The `M` key now toggles the music, like the 🔊 button, and the README no longer mentions a non-existent touch D-pad (touch works by dragging).
+
 ## [2026.12.001] — 2026-12-28
 
 ### Added

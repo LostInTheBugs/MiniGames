@@ -44,7 +44,7 @@ exports.tests = {
     check(errors.length === 0, 'no JS error: ' + none(errors));
   },
 
-  async 'explosive chain triggers the second explosive and a shared neighbour is hit once'() {
+  async 'explosive chain triggers the second explosive and a shared neighbour is hit by both and destroyed'() {
     const errors = [];
     const p = await page(exports._browser, errors, 'arkanoid');
     await p.goto(exports._server.url + '/arkanoid/');
@@ -63,9 +63,8 @@ exports.tests = {
       A.hit(4, 2);
       return { bricks: A.bricks(), comboCount: A.comboCount() };
     });
-    check(r.bricks.length === 1, 'only silver remains, got ' + JSON.stringify(r.bricks));
-    check(r.bricks[0].type === 'silver' && r.bricks[0].hp === 1, 'shared silver hit once (hp 1), got ' + JSON.stringify(r.bricks[0]));
-    check(r.comboCount === 5, '5 destructions, got ' + r.comboCount);
+    check(r.bricks.length === 0, 'shared silver destroyed by both explosives, got ' + JSON.stringify(r.bricks));
+    check(r.comboCount === 6, '6 destructions, got ' + r.comboCount);
     check(errors.length === 0, 'no JS error: ' + none(errors));
   },
 
@@ -221,6 +220,85 @@ exports.tests = {
     check(r.before.manche === r.after.manche && r.before.score === r.after.score && r.before.state === r.after.state, 'setWall preserves manche/score/state');
     check(r.after.bricks.length === 1 && r.after.bricks[0].type === 'color' && r.after.bricks[0].hp === 1, 'setWall builds the wall: ' + JSON.stringify(r.after.bricks));
     check(r.ball.x === 100 && r.ball.y === 200 && r.ball.vx === 1 && r.ball.vy === 2 && r.ball.stuck === false, 'setBall/balls roundtrip: ' + JSON.stringify(r.ball));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'explosion chain: a silver beside two explosives is destroyed, others survive as specified'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      const A = window.__arkanoid;
+      A.newGame();
+      A.setWall(['.............','....1SG3.....','....2XX4.....','....S1S5.....','.............','..........6..']);
+      A.hit(5, 2);
+      return A.bricks();
+    });
+    const find = (c, rr) => r.find(b => b.c === c && b.r === rr);
+    check(r.length === 3, 'exactly 3 bricks remain, got ' + JSON.stringify(r));
+    check(find(10, 5) && find(10, 5).type === 'color' && find(10, 5).hp === 1, '10,5 color hp1, got ' + JSON.stringify(find(10, 5)));
+    check(find(4, 3) && find(4, 3).type === 'silver' && find(4, 3).hp === 1, '4,3 silver hp1, got ' + JSON.stringify(find(4, 3)));
+    check(find(6, 1) && find(6, 1).type === 'gold', '6,1 gold remains, got ' + JSON.stringify(find(6, 1)));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'fixed 60 Hz step: update count follows elapsed time, not tick call count'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      const f0 = A.frame();
+      A.tick(0);
+      const fBase = A.frame();
+      for (let t = 1; t <= 10; t++) A.tick(t);
+      const fSmall = A.frame();
+      A.tick(30);
+      A.tick(51);
+      const fElapsed = A.frame();
+      const fBeforeStep = A.frame();
+      A.step(2);
+      return { f0, fBase, fSmall, fElapsed, fBeforeStep, fAfterStep: A.frame() };
+    });
+    check(r.fBase === r.f0, 'baseline tick(0) does no update: ' + JSON.stringify(r));
+    check(r.fSmall === r.fBase, '10 tick calls over 10 ms do no update, got ' + JSON.stringify(r));
+    check(r.fElapsed - r.fBase === 3, 'elapsed 51 ms gives 3 updates, got ' + JSON.stringify(r));
+    check(r.fAfterStep - r.fBeforeStep === 2, 'step(2) runs 2 updates, got ' + JSON.stringify(r));
+    check(errors.length === 0, 'no JS error: ' + none(errors));
+  },
+
+  async 'trapped ball is deviated after 720 idle steps, speed preserved, |vy| >= 25%'() {
+    const errors = [];
+    const p = await page(exports._browser, errors, 'arkanoid');
+    await p.goto(exports._server.url + '/arkanoid/');
+    await p.waitForFunction(() => window.__arkanoid);
+    await p.evaluate(() => {
+      localStorage.removeItem('arkanoid-save');
+      const A = window.__arkanoid;
+      A.newGame();
+      A.step(200);
+    });
+    const r = await p.evaluate(() => {
+      const A = window.__arkanoid;
+      if (A.state() !== 'play') throw new Error('not in play: ' + A.state());
+      A.setWall(Array(9).fill('.............'));
+      A.setBall({ x: 220, y: 200, vx: 4, vy: 0 });
+      A.step(719);
+      const mid = A.balls()[0];
+      A.step(1);
+      const after = A.balls()[0];
+      return { state: A.state(), mid, after, idle: A.idleSteps() };
+    });
+    check(r.state === 'play', 'still in play, got ' + r.state);
+    check(Math.abs(r.mid.vx) === 4 && r.mid.vy === 0, 'no deviation before 720 steps, got ' + JSON.stringify(r.mid));
+    check(r.after.vy !== 0, 'ball deviated on the 720th step, got ' + JSON.stringify(r.after));
+    const spd = Math.hypot(r.after.vx, r.after.vy);
+    check(Math.abs(spd - 4) < 1e-9, 'speed preserved (4), got ' + spd);
+    check(Math.abs(r.after.vy) >= 0.25 * spd, '|vy| >= 25% of speed, got ' + JSON.stringify(r.after));
+    check(r.idle === 0, 'idle counter reset after deviation, got ' + r.idle);
     check(errors.length === 0, 'no JS error: ' + none(errors));
   },
 };
