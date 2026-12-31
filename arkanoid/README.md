@@ -6,7 +6,7 @@ A self-contained remake of the 1986 Arkanoid arcade classic — pure HTML5 Canva
 
 ## Gameplay
 
-Smash through **9 rounds** of bricks with the Vaus (the paddle) and its ball: clear each wall before losing all 3 lives, then face the **DOH boss** — a multi-hit enemy that moves, fires and drops capsules. Brick rows are color-coded (white → blue, 40 to 100 points), **silver** bricks pay 50 × the round number, **gold** bricks cannot be destroyed, and **explosive** bricks (150 points) damage the 8 neighbouring bricks when destroyed. Broken bricks may drop one of **8 power-up capsules**: laser, wide paddle, ball catch, slow ball, portal, triple-ball, extra life and the mega ball, which smashes through bricks for 10 seconds. Destroyed bricks build a **combo** (×2 from the 5th, ×3 from the 10th since the last paddle contact), and the game is **saved at the start of each round from round 2** and can be resumed from the menu.
+Resume codes, online rankings, a daily challenge, update checks — see the Features list. Smash through **9 rounds** of bricks with the Vaus (the paddle) and its ball: clear each wall before losing all 3 lives, then face the **DOH boss** — a multi-hit enemy that moves, fires and drops capsules. Brick rows are color-coded (white → blue, 40 to 100 points), **silver** bricks pay 50 × the round number, **gold** bricks cannot be destroyed, and **explosive** bricks (150 points) damage the 8 neighbouring bricks when destroyed. Broken bricks may drop one of **8 power-up capsules**: laser, wide paddle, ball catch, slow ball, portal, triple-ball, extra life and the mega ball, which smashes through bricks for 10 seconds. Destroyed bricks build a **combo** (×2 from the 5th, ×3 from the 10th since the last paddle contact), and the game is **saved at the start of each round from round 2** and can be resumed from the menu.
 
 ## Features
 
@@ -16,6 +16,10 @@ Smash through **9 rounds** of bricks with the Vaus (the paddle) and its ball: cl
 - Explosive bricks with chain reactions, combo multiplier in the HUD, and save/resume via `localStorage`
 - Score, high score (`localStorage`), lives and floating `+points` popups
 - Procedurally drawn pixel-art world (bricks, Vaus, boss, particles, starfield) — no image assets
+- Resume codes (`🔑 CODE` in the menu, also shown on the game-over screen) — a short code holds round, lives and score, with a history.
+- Online rankings (`🏆 SCORES` in the menu, publish form at game over and victory) on the `classique` and `defi` boards.
+- Daily challenge (`📅 DÉFI DU JOUR`): the same seeded 7×13 symmetric wall for everyone, 3 lives, 180 seconds, +50 points per remaining second if cleared, published on the `defi` board.
+- Update checks (`v…` button, bottom-right): hourly, version.json, optional automatic update at the menu.
 - **WebAudio music and sound effects** with a mute toggle (🔊, preference persisted in `localStorage`)
 - **Touch drag**: drag your finger (or the mouse) to move the paddle
 - Keyboard: arrow keys (or Q/D on AZERTY) to move; `Espace` / click to launch; `P` to pause; `M` to mute

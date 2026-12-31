@@ -91,6 +91,19 @@
   .menu-btn:hover { background: #182430; border-color: #2c4050; }
   .menu-btn b { color: #4ad9e8; letter-spacing: 1px; }
   .menu-btn small { color: #6a7a8a; }
+  /* ---------- Mises à jour ---------- */
+  #ver-btn { position: fixed; right: 8px; bottom: 6px; border: 1px solid #2c3a52; border-radius: 8px; background: #16202e; color: #5a7aa8; font: 11px "Courier New", monospace; padding: 3px 8px; cursor: pointer; }
+  #ver-btn.new { color: #0a1420; background: #4ad9e8; font-weight: bold; }
+  #ver-box { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.65); user-select: text; }
+  #ver-box.show { display: flex; }
+  #ver-box > div { width: min(520px, calc(100vw - 32px)); max-height: 80vh; overflow-y: auto; box-sizing: border-box; background: #16202e; border: 2px solid #2c3a52; border-radius: 12px; padding: 16px; font-size: 13px; color: #cfe0e8; }
+  #ver-box h2 { margin: 0 0 8px; font-size: 17px; color: #4ad9e8; }
+  #ver-notes { white-space: pre-wrap; overflow-wrap: anywhere; color: #b9cce0; margin: 10px 0; }
+  #ver-box label { display: block; margin: 6px 0; }
+  #ver-box button { border: 1px solid #2c3a52; border-radius: 8px; background: #1e2c44; color: #4ad9e8; font: inherit; padding: 6px 12px; margin: 8px 6px 0 0; cursor: pointer; }
+  .tops { display: flex; flex-wrap: wrap; gap: 16px; } .tops ol.top { margin: 4px 0; padding-left: 18px; }
+  .pub input { font: inherit; padding: 4px 6px; background: #16202e; color: #cfe0e8; border: 1px solid #2c3a52; border-radius: 8px; }
+  .pub button { font: inherit; padding: 4px 10px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -108,6 +121,16 @@
 </div>
 <div class="hint">Souris / ← → : déplacer · Espace / clic : lancer &amp; tirer · P : pause</div>
 
+<button id="ver-btn" title="Version et mises à jour"></button>
+<div id="ver-box"><div role="dialog" aria-label="Mises à jour">
+  <h2>Mises à jour</h2>
+  <div id="ver-state"></div>
+  <div id="ver-notes"></div>
+  <label><input type="checkbox" id="ver-check"> Vérifier toutes les heures</label>
+  <label><input type="checkbox" id="ver-auto"> Mettre à jour tout seul (au menu, jamais en pleine partie)</label>
+  <button id="ver-now">Vérifier</button><button id="ver-go">Mettre à jour</button><button id="ver-close">Fermer</button>
+</div></div>
+<script src="codes.js?v=2026.12.002"></script>
 <script src="plus.js?v=2026.12.002"></script>
 <script>
 "use strict";
@@ -242,6 +265,7 @@ const WALLS = [
 let state = "menu"; // menu | banner | play | dying | roundwin | bossdie | victory | over | pause
 let prevState = "menu";
 let score = 0, lives = START_LIVES, manche = 1, nextExtra = EXTRA_EVERY;
+let dailyMode = false, dailyDay = null, dailyT = 0, lastCode = "";
 let perfectRound = true;   // manche en cours sans perte de vie (trophée)
 let hiScore = parseInt(localStorage.getItem("arkanoid-hi") || "0", 10) || 0;
 let hitBonus = 0, slowMult = 1;
@@ -407,7 +431,7 @@ function saveHi() {
 
 // ============ Manches ============
 function buildWall(n) { buildWallFromRows(WALLS[n - 1]); }
-function buildWallFromRows(rows) {
+function buildWallFromRows(rows, daily) {
   bricks = []; grid = {};
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -418,6 +442,7 @@ function buildWallFromRows(rows) {
       else if (ch === "G") brick = { c, r, type: "gold", hp: Infinity, flashT: 0 };
       else if (ch === "X") brick = { c, r, type: "explosive", hp: 1, flashT: 0 };
       else brick = { c, r, type: "color", v: +ch, hp: 1, flashT: 0 };
+      if (daily) brick.cap = dailyCap(c, r);
       bricks.push(brick);
       grid[c + "," + r] = brick;
     }
@@ -434,10 +459,55 @@ function resetVaisseau() {
 function newBall(stuck) {
   return { x: vaisseau.x, y: VAUS_Y - BALL_R - 1, vx: 0, vy: 0, stuck: !!stuck, off: 0, trail: [] };
 }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const dayNum = d => { const [y, m, dd] = d.split("-").map(Number); return Date.UTC(y, m - 1, dd) / 864e5; };
+function dailyRows(day) {
+  const rng = mulberry32(dayNum(day)), rows = [];
+  for (let r = 0; r < 7; r++) {
+    const row = new Array(COLS).fill(".");
+    for (let c = 0; c < 7; c++) {
+      const x = rng(); let v = ".";
+      if (x < 0.70) v = String(1 + Math.floor(rng() * 8));
+      else if (x < 0.82) v = "S"; else if (x < 0.90) v = "X"; else if (x < 0.94) v = "G";
+      if (v !== ".") row[c] = row[COLS - 1 - c] = v;
+    }
+    rows.push(row.join(""));
+  }
+  return rows;
+}
+function dailyCap(c, r) {
+  const rng = mulberry32((dayNum(dailyDay) ^ Math.imul(c + 1, 73856093) ^ Math.imul(r + 1, 19349663)) >>> 0);
+  return rng() < CAP_DROP ? pickCap(rng) : null;
+}
+function startDaily() {
+  dailyMode = true; dailyDay = Plus.day(); dailyT = 180 * 60;
+  score = 0; lives = 3; manche = 1; nextExtra = EXTRA_EVERY; lastCode = "";
+  buildWallFromRows(dailyRows(dailyDay), true);
+  vaisseau.w = BASE_W; vaisseau.x = W / 2; vaisseau.laserT = 0; vaisseau.catchT = 0;
+  megaT = 0; slowMult = 1; comboCount = 0; hitBonus = 0;
+  capsules = []; gems = []; bolts = []; popups = []; particles = []; doh = null;
+  balls = [newBall(true)]; banner = { text: "📅 DÉFI DU JOUR", sub: "Mur du " + dailyDay + " · 3 vies · 180 s", t: 110, max: 110 };
+  state = "banner"; hideOverlay();
+}
+function endDaily(won) {
+  if (!dailyMode) return;
+  dailyMode = false;
+  let bonus = 0;
+  if (won) { bonus = 50 * Math.ceil(dailyT / 60); score += bonus; }
+  state = "over"; sfx("over");
+  const day = dailyDay; Plus.daily(day, score);
+  showOverlay(won ? "📅 DÉFI RÉUSSI !" : "📅 DÉFI DU JOUR",
+    "Score final : <b>" + score + "</b>" + (won ? " (bonus temps : +" + bonus + ")" : "") + " · " + day + publishHtml("defi", day));
+  ovButtons.innerHTML = '<button class="menu-btn" id="again"><b>↻ Rejouer le défi</b></button><button class="menu-btn" id="back"><b>☰ Menu</b></button>';
+  document.getElementById("again").onclick = e => { e.stopPropagation(); startDaily(); };
+  document.getElementById("back").onclick = e => { e.stopPropagation(); showMenu(); };
+  bindPublish("defi", day);
+}
 function startRound(n) {
+  if (!dailyMode && n >= 2) lastCode = Codes.save("AK", { manche: n, lives, score });
   manche = n;
   comboCount = 0; megaT = 0;
-  if (n >= 2) { try { localStorage.setItem("arkanoid-save", JSON.stringify({ manche: n, score: score, lives: lives })); } catch (e) {} }
+  if (!dailyMode && n >= 2) { try { localStorage.setItem("arkanoid-save", JSON.stringify({ manche: n, score: score, lives: lives })); } catch (e) {} }
   hitBonus = 0; slowMult = 1;
   perfectRound = true;
   capsules = []; bolts = []; gems = []; portal = null;
@@ -474,6 +544,7 @@ function portalUsed() {
 function checkClear() {
   if (state !== "play" || manche > 8) return;
   for (const b of bricks) if (b.type !== "gold") return;
+  if (dailyMode) { endDaily(true); return; }
   roundClear();
 }
 
@@ -505,8 +576,9 @@ function damageBrick(brick, byLaser) {
   sfx.brick(brick.type === "silver" ? 100 : brickScore(brick));
   idleSteps = 0;
   if (brick.type === "explosive") explodeNeighbours(brick);
-  // libère une capsule (une seule à l'écran, comme l'original)
-  if (!capsules.length && Math.random() < CAP_DROP) {
+  // libère une capsule (une seule à l'écran, comme l'original) ; en défi, la capsule est décidée par brique
+  if (dailyMode) { if (brick.cap) capsules.push({ x: brickC_x(brick) + BW / 2, y: brickC_y(brick) + BH / 2, type: brick.cap, t: 0 }); }
+  else if (!capsules.length && Math.random() < CAP_DROP) {
     capsules.push({ x: brickC_x(brick) + BW / 2, y: brickC_y(brick) + BH / 2, type: pickCap(), t: 0 });
   }
   checkClear();
@@ -523,10 +595,10 @@ function explodeNeighbours(brick) {
 }
 const brickC_x = b => X0 + b.c * BW;
 const brickC_y = b => Y0 + b.r * BH;
-function pickCap() {
+function pickCap(rng) {
   let tot = 0;
   for (const w of CAP_WEIGHTS) tot += w[1];
-  let r = Math.random() * tot;
+  let r = (rng || Math.random)() * tot;
   for (const w of CAP_WEIGHTS) { r -= w[1]; if (r <= 0) return w[0]; }
   return "D";
 }
@@ -616,15 +688,18 @@ function afterDeath() {
   state = "play";
 }
 function gameOver() {
+  if (dailyMode) { endDaily(false); return; }
   state = "over";
   try { localStorage.removeItem("arkanoid-save"); } catch (e) {}
   Plus.max("score", score);
   saveHi();
   showOverlay("GAME OVER",
-    "SCORE : <b>" + score + "</b><br>RECORD : <b>" + hiScore + "</b>",
+    "SCORE : <b>" + score + "</b><br>RECORD : <b>" + hiScore + "</b>" + publishHtml("classique") + (lastCode ? Codes.chip(lastCode) : ""),
     [{ label: "▶ <b>REJOUER</b>", fn: newGame }, { label: "MENU", fn: toMenu }]);
+  bindPublish("classique");
 }
 function toMenu() {
+  dailyMode = false;
   state = "menu";
   score = 0; lives = START_LIVES;
   startRound(1);
@@ -641,8 +716,9 @@ function victory() {
   sfx.win();
   showOverlay("VICTOIRE !",
     "DOH est anéanti ! Le temps s'écoule à l'envers dans l'Arkanoid…<br>le Vaus regagne sa maison.<br><br>" +
-    "SCORE : <b>" + score + "</b> (dont +" + bonus + " de bonus)<br>RECORD : <b>" + hiScore + "</b>",
+    "SCORE : <b>" + score + "</b> (dont +" + bonus + " de bonus)<br>RECORD : <b>" + hiScore + "</b>" + publishHtml("classique") + (lastCode ? Codes.chip(lastCode) : ""),
     [{ label: "▶ <b>REJOUER</b>", fn: newGame }, { label: "MENU", fn: toMenu }]);
+  bindPublish("classique");
 }
 
 // ============ DOH ============
@@ -674,7 +750,7 @@ function showOverlay(title, html, buttons) {
   for (const b of buttons || []) {
     const el = document.createElement("button");
     el.className = "menu-btn";
-    if (b.id) el.id = b.id;
+    if (b.id) el.id = b.id; if (b.cd) el.setAttribute("data-cd-open", "");
     el.innerHTML = b.label;
     el.addEventListener("click", () => { initAudio(); b.fn(); });
     ovButtons.appendChild(el);
@@ -700,6 +776,9 @@ function showMenu() {
   const btns = [{ label: "▶ <b>JOUER</b>", fn: newGame }];
   const sv = readSave();
   if (sv) btns.push({ label: "Continuer — manche " + sv.manche, id: "btn-continue", fn: continueGame });
+  btns.push({ label: "📅 <b>DÉFI DU JOUR</b>", fn: startDaily });
+  btns.push({ label: "🏆 <b>SCORES</b>", fn: showTop });
+  btns.push({ label: "🔑 <b>CODE</b>", cd: true });
   btns.push({ label: "? <b>COMMENT JOUER</b>", fn: showGuide });
   showOverlay("ARKANOID",
     "L'Arkanoid est attaqué par le monstre <b>DOH</b>. À bord du vaisseau <b>Vaus</b> : détruis les blocs, attrape les capsules magiques et abats le gardien final.<br><br>RECORD : <b>" + hiScore + "</b>", btns);
@@ -1029,6 +1108,7 @@ function updateParticles() {
 }
 function update() {
   frame++;
+  if (dailyMode && (state === "play" || state === "banner" || state === "dying") && --dailyT <= 0) { endDaily(false); return; }
   updateParticles();
   if (state === "banner") {
     updateVaisseau();
@@ -1382,6 +1462,7 @@ function drawHUD() {
     ctx.fillRect(lx, ly, 3, 4);
     ctx.fillRect(lx + 11, ly, 3, 4);
   }
+  if (dailyMode) { ctx.fillStyle = "#4ad9e8"; ctx.textAlign = "left"; ctx.fillText("⏱ " + Math.max(0, Math.ceil(dailyT / 60)) + "s", 14, 62); }
   const parts = [];
   if (megaT > 0) parts.push("MÉGA " + Math.ceil(megaT / 60));
   if (vaisseau.laserT > 0) parts.push("LASER " + Math.ceil(vaisseau.laserT / 60));
@@ -1478,7 +1559,59 @@ window.addEventListener("resize", fit);
 fit();
 
 // ============ Démarrage ============
-Plus.init({ id: "arkanoid", pad: { menu: ["#overlay.show"] } });
+// ---------- Classement en ligne ----------
+function scoresApi() {
+  const q = new URLSearchParams(location.search);
+  const relay = q.get("relay");
+  return relay ? relay.replace(/^wss?:/, m => m === "wss:" ? "https:" : "http:") + "/scores" : location.origin + "/firefighter/ws" + "/scores";
+}
+const BOARDS = { classique: "🏆 Classique", defi: "📅 Défi du jour" };
+function publishHtml(board, day) {
+  const saved = localStorage.getItem("arkanoid_name") || "";
+  return '<div class="pub"><label>Ton nom <input id="pub-name" maxlength="20" value="' + saved.replace(/"/g, "&quot;") + '"></label> <button id="pub-go">Publier</button><span id="pub-msg"></span></div>';
+}
+function bindPublish(board, day) {
+  const inp = document.getElementById("pub-name"), btn = document.getElementById("pub-go");
+  if (!inp || !btn) return;
+  inp.addEventListener("keydown", e => e.stopPropagation());
+  const sc = score;
+  btn.onclick = async () => {
+    const name = (inp.value || "").trim() || "Anonyme";
+    localStorage.setItem("arkanoid_name", name);
+    btn.disabled = true;
+    try {
+      const r = await fetch(scoresApi(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game: "arkanoid", board, name, score: sc, ...(day ? { day } : {}) }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      document.getElementById("pub-msg").textContent = j.ok ? "✅ Enregistré : " + j.rank + "e au classement !" : "Pas assez haut pour le top 10.";
+      if (j.top) document.getElementById("pub-msg").insertAdjacentHTML("afterend", topHtml(j.top, board));
+    } catch (e) { document.getElementById("pub-msg").textContent = "Publication impossible (" + e.message + ")."; btn.disabled = false; }
+  };
+}
+function topHtml(top, board) {
+  if (!top || !top.length) return "";
+  return '<div class="top"><h3>' + (BOARDS[board] || board) + '</h3><ol>' + top.map(e => "<li>" + e.name.replace(/</g, "&lt;") + " — " + e.score + "</li>").join("") + "</ol></div>";
+}
+async function showTop() {
+  showOverlay("🏆 CLASSEMENTS", "Chargement…", [{ label: "MENU", fn: showMenu }]);
+  let html = "";
+  for (const board of Object.keys(BOARDS)) {
+    try {
+      const r = await fetch(scoresApi() + "?game=arkanoid&board=" + board + (board === "defi" ? "&day=" + Plus.day() : ""));
+      const j = await r.json();
+      html += topHtml(j.top || [], board);
+    } catch (e) { html += "<p>Classement indisponible.</p>"; }
+  }
+  showOverlay("🏆 CLASSEMENTS", html, [{ label: "MENU", fn: showMenu }]);
+}
+// ---------- Codes de reprise ----------
+Codes.init({ key: "arkanoid_codes", hint: "Rien pour l'instant : un code arrive à chaque manche à partir de la 2.", kinds: { AK: {
+  enc: s => [[s.manche, 100], [s.lives, 8], [s.score, 10000001]],
+  dec: r => ({ manche: Math.max(1, r(100)), lives: Math.max(1, r(8)), score: r(10000001) }),
+  label: s => "Manche " + s.manche + ", " + s.score + " pts, " + s.lives + (s.lives > 1 ? " vies" : " vie"),
+  apply: s => { dailyMode = false; score = s.score; lives = s.lives; nextExtra = EXTRA_EVERY + Math.floor(score / EXTRA_EVERY) * EXTRA_EVERY; startRound(s.manche); hideOverlay(); lastCode = Codes.code("AK", s); },
+} } });
+Plus.init({ id: "arkanoid", pad: { menu: ["#ver-box.show", "#overlay.show"] }, daily: () => startDaily() });
 window.__arkanoid = {
   version: GAME_VERSION,
   state: () => state, score: () => score, lives: () => lives, manche: () => manche,
@@ -1486,6 +1619,10 @@ window.__arkanoid = {
   bricks: () => bricks.map(b => ({ c: b.c, r: b.r, type: b.type, hp: b.hp })),
   hit: (c, r) => { const b = grid[c + "," + r]; if (b) damageBrick(b, false); },
   setWall: rows => buildWallFromRows(rows),
+  mode: () => dailyMode ? "defi" : state,
+  dailyMode: () => dailyMode,
+  startDaily, dailyRows, dailyDay: () => dailyDay, dailyT: () => dailyT,
+  lastCode: () => lastCode, gameOver, victory,
   combo: () => comboMult(),
   comboCount: () => comboCount,
   paddleHit: () => { if (balls.length) onPaddleHit(balls[0]); },
@@ -1495,6 +1632,64 @@ window.__arkanoid = {
   balls: () => balls.map(b => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, stuck: b.stuck })),
   setBall: o => { idleSteps = 0; balls = [{ x: o.x, y: o.y, vx: o.vx, vy: o.vy, stuck: false, off: 0, trail: [] }]; },
 };
+// ---------- Mises à jour ----------
+// GitHub Releases (tags arkanoid-*) dit ce qui est publié ; version.json dit ce qui est installé ici.
+// On ne recharge que si le serveur a vraiment une version plus récente : jamais de boucle.
+(function () {
+  const API = "https://api.github.com/repos/LostInTheBugs/MiniGames/releases?per_page=50", TAG = "arkanoid-";
+  const HOUR = 3600 * 1000;
+  const $ = id => document.getElementById("ver-" + id);
+  const get = (k, d) => { try { const v = localStorage.getItem("arkanoid_" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const set = (k, v) => { try { localStorage.setItem("arkanoid_" + k, JSON.stringify(v)); } catch (e) {} };
+  const parse = v => { const m = /^(\d{4})\.(\d{2})\.(\d{3})(?:-c(\d+))?$/.exec(v || ""); return m ? [+m[1], +m[2], +m[3], +(m[4] || 0)] : null; };
+  const newer = (a, b) => { const x = parse(a), y = parse(b); if (!x || !y) return false; for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+  let served = null, list = [], failed = false;
+  async function releases(force) {
+    const c = get("releases", null);
+    if (!force && c && Date.now() - c.t < HOUR - 60000) return c.list;
+    const r = await fetch(API, { headers: c && c.etag ? { "If-None-Match": c.etag } : {} });
+    if (r.status === 304 && c) { set("releases", { ...c, t: Date.now() }); return c.list; }
+    if (!r.ok) throw new Error("GitHub " + r.status);
+    const l = (await r.json()).filter(x => x.tag_name.startsWith(TAG) && !x.draft && !x.prerelease)
+      .map(x => ({ v: x.tag_name.slice(TAG.length), body: String(x.body || "").slice(0, 4000) })).filter(x => parse(x.v));
+    set("releases", { t: Date.now(), etag: r.headers.get("etag"), list: l });
+    return l;
+  }
+  async function check(force) {
+    failed = false;
+    try { const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) served = (await r.json()).version; } catch (e) {}
+    try { list = await releases(force); } catch (e) { failed = true; }
+    render(); auto();
+  }
+  const ready = () => newer(served, GAME_VERSION);
+  function render() {
+    const news = list.filter(x => newer(x.v, GAME_VERSION)).sort((a, b) => newer(a.v, b.v) ? -1 : 1);
+    $("btn").textContent = "v" + GAME_VERSION + (ready() || news.length ? " ↑" : "");
+    $("btn").classList.toggle("new", ready() || news.length > 0);
+    $("state").textContent = "Version installée : " + GAME_VERSION + ". " + (ready() ? "La " + served + " est prête : recharge la page pour l'avoir."
+      : news.length ? "La " + news[0].v + " est publiée, mais pas encore installée sur ce serveur."
+      : failed ? "Impossible de joindre GitHub pour le moment." : "Le jeu est à jour.");
+    $("notes").textContent = news.map(x => x.body.trim() || x.v).join("\n\n");
+    $("go").style.display = ready() ? "" : "none";
+  }
+  function auto() {
+    if (!get("auto", false) || !ready() || state !== "menu" || $("box").classList.contains("show")) return;
+    if (get("tried", "") === served) return;
+    set("tried", served); location.reload();
+  }
+  $("btn").onclick = () => { render(); $("box").classList.add("show"); };
+  $("close").onclick = () => $("box").classList.remove("show");
+  $("box").onclick = e => { if (e.target === $("box")) $("box").classList.remove("show"); };
+  $("now").onclick = () => check(true);
+  $("go").onclick = () => location.reload();
+  $("check").checked = get("check", true); $("check").onchange = e => set("check", e.target.checked);
+  $("auto").checked = get("auto", false); $("auto").onchange = e => set("auto", e.target.checked);
+  render();
+  setTimeout(() => { if (get("check", true)) check(); }, 2000 + Math.random() * 8000);
+  setInterval(() => { if (get("check", true)) check(); }, HOUR);
+  setInterval(auto, 5000);
+})();
+
 startRound(1);
 state = "menu";
 showMenu();

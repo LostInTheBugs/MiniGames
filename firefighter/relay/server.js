@@ -91,7 +91,7 @@ const DAY_OK = /^\d{4}-\d\d-\d\d$/;
 // Jour courant à Paris (les défis changent à minuit, heure française), décalé de n jours
 const day = n => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + (n || 0) * 864e5));
 // Autres jeux du dépôt : tableaux libres « jeu|<jeu>|<tableau>[|jour] », une ligne par nom
-const GAMES_OK = /^(tour|floodcity|panne|neige|drones|frogger|catadventure|serveurs|potager|aiguilleur|illuminations)$/, BOARD_OK = /^[a-z0-9_-]{1,24}$/;
+const GAMES_OK = /^(tour|floodcity|panne|neige|drones|frogger|arkanoid|catadventure|serveurs|potager|aiguilleur|illuminations)$/, BOARD_OK = /^[a-z0-9_-]{1,24}$/;
 let scores = {};
 try { scores = JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')) || {}; } catch (_) { scores = {}; }
 let saveT = null;

@@ -2,6 +2,15 @@
 
 All notable changes to Arkanoid are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Resume codes (prefix `AK`, history, shown on the game-over screen).
+- Online rankings on the `classique` and `defi` boards, with a publish form at game over and victory.
+- Daily challenge: seeded 7×13 symmetric wall, 3 lives, 180 seconds, time bonus, `defi` board, `Plus.daily`.
+- Update client (version button, hourly check, `version.json`, automatic option).
+
 ## [2026.12.002] — 2026-12-31
 
 ### Added
